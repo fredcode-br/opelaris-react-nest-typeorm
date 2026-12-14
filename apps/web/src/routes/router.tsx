@@ -5,18 +5,6 @@ import { RedirectIfAuthenticated, RequireAuth } from './guards';
 /** Áreas ainda não implementadas: página honesta indicando a etapa de entrega. */
 const PENDING_AREAS: { path: string; title: string; description: string; stage: number }[] = [
   {
-    path: 'movimentacoes',
-    title: 'Movimentações',
-    description: 'Receitas, despesas e transferências.',
-    stage: 5,
-  },
-  {
-    path: 'contas',
-    title: 'Contas',
-    description: 'Contas bancárias, carteiras e saldos.',
-    stage: 5,
-  },
-  {
     path: 'cartoes',
     title: 'Cartões',
     description: 'Cartões de crédito, compras e faturas.',
@@ -38,6 +26,30 @@ const PENDING_AREAS: { path: string; title: string; description: string; stage: 
 
 const appRoutes: RouteObject[] = [
   { index: true, lazy: async () => ({ Component: (await import('@/pages/home-page')).default }) },
+  {
+    path: 'movimentacoes',
+    lazy: async () => ({
+      Component: (await import('@/features/finance/pages/transactions-page')).default,
+    }),
+  },
+  {
+    path: 'contas',
+    lazy: async () => ({
+      Component: (await import('@/features/finance/pages/accounts-page')).default,
+    }),
+  },
+  {
+    path: 'contas/:accountId',
+    lazy: async () => ({
+      Component: (await import('@/features/finance/pages/account-statement-page')).default,
+    }),
+  },
+  {
+    path: 'categorias',
+    lazy: async () => ({
+      Component: (await import('@/features/finance/pages/categories-page')).default,
+    }),
+  },
   ...PENDING_AREAS.map(({ path, ...props }): RouteObject => ({
     path,
     lazy: async () => {

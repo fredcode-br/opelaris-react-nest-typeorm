@@ -1,0 +1,262 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  type TransactionCreateData,
+  type TransactionCreateInput,
+  transactionCreateSchema,
+  type TransactionDetail,
+} from '@opelaris/shared';
+import { useState } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { toast } from 'sonner';
+import { FormField } from '@/components/form/form-field';
+import { MoneyInput } from '@/components/money/money-input';
+import { MoneyValue } from '@/components/money/money-value';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { FormAlert } from '@/features/auth/components/auth-card';
+import { applyApiErrors } from '@/lib/form-errors';
+import { useCreateTransaction, useUpdateTransaction } from '../api/finance-api';
+import { todayIso } from '../lib/finance-format';
+import type { TransactionDraft } from './finance-forms-context';
+import { AccountSelect, CategorySelect } from './finance-selects';
+import { SideSheet } from './side-sheet';
+
+const FIELDS = [
+  'type',
+  'description',
+  'amountCents',
+  'categoryId',
+  'accountId',
+  'date',
+  'dueDate',
+  'notes',
+  'settledOn',
+] as const;
+
+type Props = { onClose: () => void } & (
+  { draft: TransactionDraft; editing?: never } | { editing: TransactionDetail; draft?: never }
+);
+
+/** Nova receita/despesa, duplicação (RF035) ou edição com recálculo pelo ledger (Q-15). */
+export function TransactionFormSheet({ draft, editing, onClose }: Props) {
+  const create = useCreateTransaction();
+  const update = useUpdateTransaction();
+  const [formError, setFormError] = useState<string | null>(null);
+  const [settleNow, setSettleNow] = useState(false);
+  const today = todayIso();
+
+  const form = useForm<TransactionCreateInput, unknown, TransactionCreateData>({
+    resolver: zodResolver(transactionCreateSchema),
+    defaultValues: editing
+      ? {
+          type: editing.type,
+          description: editing.description,
+          amountCents: editing.amountCents,
+          categoryId: editing.category.id,
+          accountId: editing.account.id,
+          date: editing.date,
+          dueDate: editing.dueDate,
+          notes: editing.notes ?? '',
+          settledOn: null,
+        }
+      : {
+          type: draft.type,
+          description: draft.description ?? '',
+          amountCents: draft.amountCents ?? (undefined as unknown as number),
+          categoryId: draft.categoryId ?? '',
+          accountId: draft.accountId ?? '',
+          date: today,
+          dueDate: today,
+          notes: draft.notes ?? '',
+          settledOn: null,
+        },
+  });
+  const { errors, isSubmitting } = form.formState;
+  const type = useWatch({ control: form.control, name: 'type' });
+  const noun = type === 'income' ? 'receita' : 'despesa';
+  const paidWord = type === 'income' ? 'recebida' : 'paga';
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    setFormError(null);
+    try {
+      if (editing) {
+        const { type: _type, settledOn: _settled, ...fields } = values;
+        await update.mutateAsync({
+          ...fields,
+          transactionId: editing.id,
+          version: editing.version,
+        });
+        toast.success('Lançamento atualizado.');
+      } else {
+        await create.mutateAsync({ ...values, settledOn: settleNow ? values.settledOn : null });
+        toast.success(type === 'income' ? 'Receita registrada.' : 'Despesa registrada.');
+      }
+      onClose();
+    } catch (error) {
+      setFormError(applyApiErrors(error, form.setError, FIELDS));
+    }
+  });
+
+  return (
+    <SideSheet
+      title={editing ? `Editar ${noun}` : `Nova ${noun}`}
+      description={
+        editing && editing.settledCents > 0
+          ? 'Os pagamentos já feitos são recalculados no saldo automaticamente.'
+          : undefined
+      }
+      onClose={onClose}
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" form="transaction-form" disabled={isSubmitting}>
+            {isSubmitting ? 'Salvando…' : 'Salvar'}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="transaction-form"
+        onSubmit={onSubmit}
+        noValidate
+        className="grid items-start gap-4 sm:grid-cols-2"
+      >
+        <div className="sm:col-span-2">
+          <FormAlert message={formError} />
+        </div>
+        {!editing && (
+          <div className="sm:col-span-2">
+            <Controller
+              control={form.control}
+              name="type"
+              render={({ field }) => (
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  className="w-full"
+                  aria-label="Tipo de lançamento"
+                  value={field.value}
+                  onValueChange={(value) => {
+                    if (!value) return;
+                    field.onChange(value);
+                    form.setValue('categoryId', '');
+                  }}
+                >
+                  <ToggleGroupItem value="expense" className="flex-1">
+                    Despesa
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="income" className="flex-1">
+                    Receita
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              )}
+            />
+          </div>
+        )}
+        <FormField label="Valor" error={errors.amountCents?.message} required>
+          {(control) => (
+            <Controller
+              control={form.control}
+              name="amountCents"
+              render={({ field }) => (
+                <MoneyInput
+                  {...control}
+                  autoFocus={!editing}
+                  value={field.value ?? null}
+                  onValueChange={(cents) => field.onChange(cents ?? undefined)}
+                />
+              )}
+            />
+          )}
+        </FormField>
+        <FormField label="Descrição" error={errors.description?.message} required>
+          {(control) => <Input {...control} maxLength={120} {...form.register('description')} />}
+        </FormField>
+        <FormField label="Categoria" error={errors.categoryId?.message} required>
+          {(control) => (
+            <Controller
+              control={form.control}
+              name="categoryId"
+              render={({ field }) => (
+                <CategorySelect
+                  {...control}
+                  type={type}
+                  value={field.value || null}
+                  onChange={field.onChange}
+                />
+              )}
+            />
+          )}
+        </FormField>
+        <FormField label="Conta" error={errors.accountId?.message} required>
+          {(control) => (
+            <Controller
+              control={form.control}
+              name="accountId"
+              render={({ field }) => (
+                <AccountSelect {...control} value={field.value || null} onChange={field.onChange} />
+              )}
+            />
+          )}
+        </FormField>
+        <FormField label="Data" error={errors.date?.message} required>
+          {(control) => <Input {...control} type="date" {...form.register('date')} />}
+        </FormField>
+        <FormField label="Vencimento" error={errors.dueDate?.message} required>
+          {(control) => <Input {...control} type="date" {...form.register('dueDate')} />}
+        </FormField>
+
+        {editing ? (
+          editing.settledCents > 0 && (
+            <p className="rounded-lg bg-muted px-3 py-2 text-sm sm:col-span-2">
+              Já {paidWord}: <MoneyValue cents={editing.settledCents} />. O valor não pode ficar
+              abaixo disso.
+            </p>
+          )
+        ) : (
+          <div className="grid gap-3 rounded-lg border p-3 sm:col-span-2">
+            <label className="flex items-center gap-3 text-sm font-medium">
+              <Switch
+                checked={settleNow}
+                onCheckedChange={(checked) => {
+                  setSettleNow(checked);
+                  form.setValue('settledOn', checked ? today : null);
+                }}
+              />
+              Já foi {paidWord}
+            </label>
+            {settleNow && (
+              <FormField
+                label={type === 'income' ? 'Data do recebimento' : 'Data do pagamento'}
+                error={errors.settledOn?.message}
+                required
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    type="date"
+                    max={today}
+                    {...form.register('settledOn', {
+                      setValueAs: (value: string) => value || null,
+                    })}
+                  />
+                )}
+              </FormField>
+            )}
+          </div>
+        )}
+
+        <FormField label="Observações" error={errors.notes?.message} className="sm:col-span-2">
+          {(control) => (
+            <Textarea {...control} rows={3} maxLength={1000} {...form.register('notes')} />
+          )}
+        </FormField>
+      </form>
+    </SideSheet>
+  );
+}

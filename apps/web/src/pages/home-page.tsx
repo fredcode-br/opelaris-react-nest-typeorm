@@ -15,7 +15,7 @@ export default function HomePage() {
       <EmptyState
         icon={Landmark}
         title="Seu painel aparece aqui"
-        description="Quando você cadastrar contas e lançamentos, o Opelaris mostra saldo, receitas, despesas e previsões. O cadastro chega nas próximas etapas."
+        description="Cadastre suas contas e registre receitas, despesas e transferências. O painel com saldo, resultados e previsões chega na Etapa 8."
         action={
           <Button asChild variant="outline">
             <Link to="/movimentacoes">

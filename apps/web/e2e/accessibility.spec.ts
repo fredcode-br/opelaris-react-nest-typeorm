@@ -2,7 +2,15 @@ import AxeBuilder from '@axe-core/playwright';
 import { test as publicTest, type Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
 
-const APP_ROUTES = ['/', '/movimentacoes', '/configuracoes', '/design', '/rota-inexistente'];
+const APP_ROUTES = [
+  '/',
+  '/movimentacoes',
+  '/contas',
+  '/categorias',
+  '/configuracoes',
+  '/design',
+  '/rota-inexistente',
+];
 const PUBLIC_ROUTES = [
   '/entrar',
   '/cadastro',

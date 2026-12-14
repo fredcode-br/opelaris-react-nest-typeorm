@@ -83,3 +83,11 @@ export function currentYearMonth(
   const [year, month] = todayInTimezone(timezone, now).split('-').map(Number);
   return { year: year ?? now.getUTCFullYear(), month: month ?? now.getUTCMonth() + 1 };
 }
+
+/** Soma (ou subtrai) dias a uma data "AAAA-MM-DD", sem depender de fuso. */
+export function addDays(isoDate: string, days: number): string {
+  const parsed = parseIsoDate(isoDate);
+  if (!parsed) throw new RangeError(`Data inválida: ${isoDate}`);
+  const date = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day + days));
+  return toIsoDate(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+}

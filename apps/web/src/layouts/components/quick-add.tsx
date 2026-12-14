@@ -14,6 +14,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { useFinanceForms } from '@/features/finance/components/finance-forms-context';
 import { useIsMobile } from '@/hooks/use-media-query';
 
 interface QuickAddOption {
@@ -21,7 +22,7 @@ interface QuickAddOption {
   label: string;
   description: string;
   icon: LucideIcon;
-  /** Disponibilidade real: os formulários chegam com os módulos financeiros (Etapas 5 e 6). */
+  /** Disponibilidade real: a compra no cartão chega com o módulo de cartões (Etapa 6). */
   available: boolean;
 }
 
@@ -32,21 +33,21 @@ const OPTIONS: QuickAddOption[] = [
     label: 'Despesa',
     description: 'Algo que você pagou ou vai pagar',
     icon: ArrowUpRight,
-    available: false,
+    available: true,
   },
   {
     id: 'income',
     label: 'Receita',
     description: 'Dinheiro que entrou ou vai entrar',
     icon: ArrowDownLeft,
-    available: false,
+    available: true,
   },
   {
     id: 'transfer',
     label: 'Transferência',
     description: 'Entre as suas contas',
     icon: ArrowLeftRight,
-    available: false,
+    available: true,
   },
   {
     id: 'card-purchase',
@@ -67,6 +68,7 @@ const QuickAddContext = createContext<QuickAddContextValue | null>(null);
 export function QuickAddProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const isMobile = useIsMobile();
+  const forms = useFinanceForms();
   const value = useMemo(() => ({ open: () => setIsOpen(true) }), []);
 
   return (
@@ -87,6 +89,13 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   disabled={!available}
+                  onClick={() => {
+                    setIsOpen(false);
+                    if (id === 'transfer') forms.open({ kind: 'transfer-form', draft: {} });
+                    else if (id === 'expense' || id === 'income') {
+                      forms.open({ kind: 'transaction-form', draft: { type: id } });
+                    }
+                  }}
                   className="flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-left transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/70 disabled:cursor-not-allowed disabled:hover:bg-card"
                 >
                   <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-primary">

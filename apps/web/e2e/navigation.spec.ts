@@ -1,8 +1,14 @@
 import { expect, test } from './support/fixtures';
 
+/** Áreas já entregues (Etapa 5). */
+const READY = [
+  { name: 'Movimentações', url: '/movimentacoes' },
+  { name: 'Contas', url: '/contas' },
+  { name: 'Categorias', url: '/categorias' },
+];
+
+/** Áreas das próximas etapas: página honesta com a etapa de entrega. */
 const AREAS = [
-  { name: 'Movimentações', url: '/movimentacoes', stage: 5 },
-  { name: 'Contas', url: '/contas', stage: 5 },
   { name: 'Cartões', url: '/cartoes', stage: 6 },
   { name: 'Gastos por categoria', url: '/gastos', stage: 7 },
   { name: 'Planejamento', url: '/planejamento', stage: 7 },
@@ -17,6 +23,12 @@ test.describe('Navegação', () => {
     await page.goto('/');
     const sidebar = page.getByRole('complementary');
 
+    for (const area of READY) {
+      await sidebar.getByRole('link', { name: area.name }).click();
+      await expect(page).toHaveURL(area.url);
+      await expect(page.getByRole('heading', { level: 1, name: area.name })).toBeVisible();
+      await expect(page).toHaveTitle(`${area.name} — Opelaris`);
+    }
     for (const area of AREAS) {
       await sidebar.getByRole('link', { name: area.name }).click();
       await expect(page).toHaveURL(area.url);
@@ -57,9 +69,11 @@ test.describe('Navegação', () => {
     await page.getByRole('button', { name: 'Novo lançamento' }).click();
     const dialog = page.getByRole('dialog', { name: 'Novo lançamento' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText('Em breve')).toHaveCount(4);
+    await expect(dialog.getByText('Em breve')).toHaveCount(1);
+    await dialog.getByRole('button', { name: /Receita/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Nova receita' })).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('dialog')).toBeHidden();
   });
 
   test('teclado: o primeiro Tab revela o link para pular ao conteúdo', async ({
@@ -79,7 +93,14 @@ test.describe('Navegação', () => {
 
   test('não tem rolagem horizontal a partir de 360 px (RNF001)', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    for (const url of ['/', '/configuracoes', '/design']) {
+    for (const url of [
+      '/',
+      '/movimentacoes',
+      '/contas',
+      '/categorias',
+      '/configuracoes',
+      '/design',
+    ]) {
       await page.goto(url);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       const overflow = await page.evaluate(

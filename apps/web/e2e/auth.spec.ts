@@ -89,6 +89,8 @@ test.describe('Autenticação', () => {
     await page.context().clearCookies();
     await page.goto('/entrar');
     await page.getByRole('link', { name: 'Esqueci minha senha' }).click();
+    // Espera a troca de tela: a de login também tem um campo "E-mail".
+    await expect(page.getByRole('heading', { level: 1, name: 'Recuperar senha' })).toBeVisible();
     await page.getByLabel('E-mail').fill(user.email);
     await page.getByRole('button', { name: 'Enviar link' }).click();
     await expect(page.getByRole('heading', { name: 'Verifique seu e-mail' })).toBeVisible();

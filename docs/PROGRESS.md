@@ -37,25 +37,35 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 - `@opelaris/shared`: telefone brasileiro (E.164), esquemas e contratos de autenticação.
 - Testes: shared 39, API 21 unitários + 37 de integração, web 53, E2E 70 (+4 por dispositivo) com a API real.
 
+### Etapa 5 — Contas, categorias e movimentações ✅
+
+- Banco: migration `financial-core` (contas, categorias, lançamentos, pagamentos, transferências, ajustes e o ledger imutável `account_entries`), FKs compostas por workspace, triggers de hierarquia de categorias e de imutabilidade do ledger, categorias padrão por função SQL (também para contas já existentes); `down` testado.
+- API: contas (saldo calculado, total consolidado, arquivar/reativar, excluir sem movimentações, ajuste de saldo, extrato com saldo corrente e filtros), categorias (árvore de um nível, "Outros" de sistema, arquivar em cascata, excluir reclassificando), receitas e despesas (pagamento total/parcial, estorno de um pagamento, cancelamento, exclusão de pendentes, edição com recálculo — Q-13 a Q-15), transferências (efetivada ou agendada, tarifa vinculada, efetivar, estornar, editar), histórico de alterações em pt-BR e isolamento 404 em todos os endpoints. Trava de linha + versão contra edições concorrentes.
+- Web: telas Movimentações (receitas e despesas com filtros, pesquisa, situação "Atrasada", paginação; transferências), Contas (total, ativas e arquivadas), Extrato da conta (mês, saldo inicial/final, saldo após cada linha) e Categorias (abas, árvore, arquivadas); formulários em painel lateral (receita, despesa, transferência, conta, ajuste, categoria, pagamento), detalhes com pagamentos e histórico, duplicar; lançamento rápido abre receita, despesa e transferência de qualquer tela. Novo item de menu "Categorias".
+- `@opelaris/shared`: esquemas e contratos financeiros, `addDays`.
+- Testes: shared 45, API 21 unitários + 61 de integração, web 53, E2E 84 (+4 por dispositivo) com a API real.
+
 ## Em andamento
 
 Nada.
 
 ## Pendências
 
-| #    | Pendência                                                                | Motivo                                                         | Ação                                                                  |
-| ---- | ------------------------------------------------------------------------ | -------------------------------------------------------------- | --------------------------------------------------------------------- |
-| P-2  | CI nunca executado                                                       | Repositório ainda não está no GitHub (push só com autorização) | Criar repositório e enviar quando o PO autorizar                      |
-| P-3  | `docker-compose.yml` não validado localmente                             | Sem Docker na máquina                                          | Validado indiretamente pelo CI (mesma imagem) ou quando houver Docker |
-| P-4  | Dockerfiles de produção da API e da web                                  | Dependem do destino de hospedagem                              | Etapa 9                                                               |
-| P-5  | Atualizar o documento oficial v0.3 (Express → NestJS, decisões Q-1…Q-12) | Documento é do PO                                              | Próxima revisão do documento                                          |
-| P-7  | Opções do lançamento rápido desabilitadas ("Em breve")                   | Formulários dependem dos módulos financeiros                   | Etapas 5 e 6                                                          |
-| P-8  | Provedor de e-mail de produção (SMTP) não definido                       | Q-6: decisão na implantação                                    | Etapa 9                                                               |
-| P-9  | Termos de uso e política de privacidade em versão preliminar             | L-16: precisam de revisão jurídica antes da publicação         | Revisão pelo PO/jurídico antes da Etapa 9                             |
-| P-10 | Fotos de perfil em disco local                                           | Armazenamento de objetos depende da hospedagem                 | Etapa 9                                                               |
-| P-11 | Envio de foto não tem teste E2E (coberto na integração)                  | Seleção de arquivo pelo navegador não automatizada nesta etapa | Avaliar na Etapa 9                                                    |
+| #    | Pendência                                                                                                | Motivo                                                         | Ação                                                                  |
+| ---- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------- |
+| P-2  | CI nunca executado                                                                                       | Repositório ainda não está no GitHub (push só com autorização) | Criar repositório e enviar quando o PO autorizar                      |
+| P-3  | `docker-compose.yml` não validado localmente                                                             | Sem Docker na máquina                                          | Validado indiretamente pelo CI (mesma imagem) ou quando houver Docker |
+| P-4  | Dockerfiles de produção da API e da web                                                                  | Dependem do destino de hospedagem                              | Etapa 9                                                               |
+| P-5  | Atualizar o documento oficial v0.3 (Express → NestJS, decisões Q-1…Q-12)                                 | Documento é do PO                                              | Próxima revisão do documento                                          |
+| P-7  | "Compra no cartão" do lançamento rápido segue "Em breve" (receita, despesa e transferência já funcionam) | Depende do módulo de cartões                                   | Etapa 6                                                               |
+| P-8  | Provedor de e-mail de produção (SMTP) não definido                                                       | Q-6: decisão na implantação                                    | Etapa 9                                                               |
+| P-9  | Termos de uso e política de privacidade em versão preliminar                                             | L-16: precisam de revisão jurídica antes da publicação         | Revisão pelo PO/jurídico antes da Etapa 9                             |
+| P-10 | Fotos de perfil em disco local                                                                           | Armazenamento de objetos depende da hospedagem                 | Etapa 9                                                               |
+| P-11 | Envio de foto não tem teste E2E (coberto na integração)                                                  | Seleção de arquivo pelo navegador não automatizada nesta etapa | Avaliar na Etapa 9                                                    |
 
 ## Problemas identificados
+
+- Etapa 5: o PostgreSQL fixa `now()` no início da transação, embaralhando a ordem de eventos do histórico gravados juntos (corrigido com `clock_timestamp()`, ADR-039); o driver `pg` convertia `date` em `Date` com fuso (lido como texto, ADR-040); "Esqueci minha senha" no E2E às vezes preenchia o campo da tela anterior (teste agora espera a troca de tela).
 
 - Etapa 4: `getByLabel` exato não casa com rótulos que têm o asterisco de obrigatório (E2E usam o papel `textbox`); axe acusou as iniciais visíveis no botão com `aria-label` (trocado por texto oculto); o `multer` não é dependência direta (tipo local do arquivo recebido).
 - shadcn CLI adicionou um pacote npm inexistente "cn" e o next-themes: removidos (imports para `@/lib/cn`; tema próprio).
@@ -68,7 +78,7 @@ Nada.
 
 ## Próximas etapas
 
-1. Etapa 5 — Contas, categorias e movimentações.
+1. Etapa 6 — Cartões de crédito, faturas e parcelas.
 
 ## Histórico
 

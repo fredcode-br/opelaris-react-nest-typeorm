@@ -121,3 +121,51 @@ Conforme o plano aprovado: a conta funciona sem confirmar; um aviso com "Reenvia
 ## ADR-030 — Termos e política de privacidade em versão preliminar
 
 Textos redigidos a partir do comportamento real do sistema (dados coletados, finalidade, cookie essencial, exclusão), marcados na própria página como "versão preliminar, sujeita a revisão jurídica" (L-16). O cadastro grava `terms_accepted_at` e `privacy_policy_version = 2026-12-14`.
+
+## ADR-031 — Ledger imutável com estorno compensatório na mesma data
+
+`account_entries` só recebe INSERT (trigger bloqueia UPDATE; DELETE fica só para a cascata da exclusão de conta — LGPD). Pagamentos, transferências e ajustes geram entradas; estornos e recálculos (Q-13, Q-15) geram entradas opostas com `reverses_entry_id` e a **mesma data** da original, desfazendo o efeito sem reescrever o passado. Saldo = saldo inicial + Σ entradas; o extrato oculta pares estornados e calcula o saldo corrente com função de janela.
+
+## ADR-032 — Integridade por FKs compostas (id, workspace_id)
+
+Toda referência financeira (conta, categoria, lançamento, transferência, pagamento, ajuste) usa FK composta com `workspace_id`: mesmo um erro na aplicação não consegue ligar dados de ambientes diferentes. Ids alheios em qualquer endpoint respondem 404 (RNF002), coberto por teste de integração em todos os endpoints financeiros.
+
+## ADR-033 — Transferência: data define efetivada × agendada; tarifa vinculada
+
+Data até hoje → efetivada (débito e crédito na mesma transação — RF043). Data futura → agendada, sem efeito no saldo, efetivada manualmente com a data real (RF042). A tarifa é uma despesa separada (RF045) com `transfer_id`, na conta de origem, categoria escolhida ou "Tarifas bancárias" (se removida, "Outros"); é paga, alterada e estornada junto com a transferência (RN019) e não pode ser mexida pela tela de lançamentos.
+
+## ADR-034 — Contas arquivadas e exclusão
+
+Arquivada não recebe novos lançamentos nem transferências (RN015), mas pagamentos de pendentes já existentes continuam possíveis e o saldo continua no total (RF017). Exclusão só sem nenhuma movimentação, inclusive pendentes (RF016). Nome único entre contas ativas.
+
+## ADR-035 — Saldo inicial imutável; correção por ajuste
+
+O saldo inicial e a data não mudam depois do cadastro (RF015). A tela pede o **saldo correto** e registra a diferença como ajuste com motivo e data (até hoje, não anterior ao saldo inicial), visível no extrato e no histórico da conta.
+
+## ADR-036 — Regras de categorias
+
+Um nível de subcategorias, mesmo tipo da principal (trigger no banco). "Outros" (um por tipo) é de sistema: só cor, ícone e descrição mudam. Arquivar a principal arquiva as subcategorias; reativar uma subcategoria exige a principal ativa. Excluir com lançamentos exige reclassificar para outra categoria ativa do mesmo tipo (RF024); com subcategorias, a exclusão é bloqueada. O tipo só muda sem lançamentos e sem subcategorias. Categorias padrão (Q-10) vêm de uma função SQL usada no cadastro e na migration (para ambientes existentes).
+
+## ADR-037 — Exclusão × cancelamento de lançamentos
+
+Excluir só vale para pendente que **nunca** teve pagamento (RF034); com qualquer pagamento (mesmo estornado), o caminho é cancelar, que estorna todos os pagamentos e mantém o histórico (Q-13). O registro de auditoria da exclusão é mantido.
+
+## ADR-038 — Concorrência: trava pessimista + versão
+
+Pagar, estornar, cancelar e editar travam a linha (`SELECT … FOR UPDATE`) antes de calcular o restante. Edições enviam `version`; divergência responde 409 `VERSION_CONFLICT` ("alterado em outra tela"). Teste de integração dispara pagamentos simultâneos do mesmo restante: só um passa.
+
+## ADR-039 — Histórico visível a partir de `audit_events`
+
+Cada alteração financeira registra ação e campos alterados (sem dados sensíveis) em `audit_events`; `GET /{accounts|categories|transactions|transfers}/:id/history` devolve resumos prontos em pt-BR. `created_at` de `audit_events` e do ledger passou a `clock_timestamp()` para ordenar eventos da mesma transação (ex.: "Criado" antes de "Pagamento").
+
+## ADR-040 — Datas financeiras como texto `AAAA-MM-DD`
+
+O driver `pg` devolve colunas `date` como texto, sem conversão de fuso (evita o dia "voltar" ao converter para `Date`). "Hoje" é sempre calculado em America/Sao_Paulo (`todayInTimezone`), na API e na web.
+
+## ADR-041 — Telas financeiras: painéis laterais e lançamento rápido
+
+Formulários e detalhes abrem em painel lateral (de baixo para cima no celular) a partir de qualquer tela, por um provedor único carregado sob demanda; o lançamento rápido do cabeçalho e do "+" passa a abrir receita, despesa e transferência (compra no cartão segue "Em breve" até a Etapa 6). Duplicar abre o formulário de novo lançamento pré-preenchido (RF035, RF049). A nova área "Categorias" entrou no menu (grupo "Mais" no celular).
+
+## ADR-042 — Filtros e pesquisa
+
+Lista de receitas e despesas filtra por mês, tipo, situação (inclui "Atrasadas", calculada: pendente com vencimento antes de hoje — RF038), conta, categoria (a principal inclui as subcategorias), faixa de valores e texto (descrição e observações, `ILIKE` com curingas escapados e índice trigrama); ordenação e paginação no servidor. Filtro de categoria aparece quando o tipo é escolhido, porque categorias são de um tipo só.

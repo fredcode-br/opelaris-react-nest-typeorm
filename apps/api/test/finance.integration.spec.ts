@@ -1,0 +1,1001 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import {
+  addDays,
+  type Account,
+  type AccountList,
+  type Category,
+  DEFAULT_TIMEZONE,
+  type HistoryEvent,
+  type Statement,
+  todayInTimezone,
+  type TransactionDetail,
+  type TransactionList,
+  type Transfer,
+} from '@opelaris/shared';
+import { DataSource } from 'typeorm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { authed, count, errorCode, registerUser } from './support/auth-helpers.js';
+import { createTestApp } from './support/create-test-app.js';
+
+const today = () => todayInTimezone(DEFAULT_TIMEZONE);
+const START = '2026-01-01';
+
+describe('Núcleo financeiro (integração com PostgreSQL)', () => {
+  let app: NestExpressApplication;
+  let db: DataSource;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    db = app.get(DataSource);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  /** Usuário novo com helpers da API e as categorias padrão. */
+  async function setup() {
+    const user = await registerUser(app);
+    const api = authed(app, user.accessToken);
+    const categories = (await api.get('/api/v1/categories').expect(200)).body as Category[];
+    const find = (type: 'income' | 'expense', name: string) => {
+      for (const root of categories.filter((item) => item.type === type)) {
+        if (root.name === name) return root;
+        const child = root.children.find((item) => item.name === name);
+        if (child) return child;
+      }
+      throw new Error(`Categoria ${name} ausente`);
+    };
+    const createAccount = async (
+      name: string,
+      initialBalanceCents = 0,
+      initialBalanceDate = START,
+    ) =>
+      (
+        await api
+          .post('/api/v1/accounts')
+          .send({
+            name,
+            type: 'checking',
+            initialBalanceCents,
+            initialBalanceDate,
+            color: 'blue',
+            icon: 'landmark',
+          })
+          .expect(201)
+      ).body as Account;
+    const balance = async (id: string) =>
+      ((await api.get(`/api/v1/accounts/${id}`).expect(200)).body as Account).balanceCents;
+    const createTransaction = (body: Record<string, unknown>) =>
+      api.post('/api/v1/transactions').send({
+        type: 'expense',
+        description: 'Despesa',
+        date: today(),
+        dueDate: today(),
+        ...body,
+      });
+    return { user, api, categories, find, createAccount, balance, createTransaction };
+  }
+
+  /** Saldo = inicial + Σ ledger, recalculado direto no banco (ADR-008). */
+  async function ledgerBalance(accountId: string): Promise<number> {
+    const [row] = (await db.query(
+      `SELECT a.initial_balance_cents + COALESCE(SUM(e.amount_cents), 0) AS balance
+         FROM accounts a LEFT JOIN account_entries e ON e.account_id = a.id
+        WHERE a.id = $1 GROUP BY a.id`,
+      [accountId],
+    )) as { balance: string }[];
+    return Number(row?.balance);
+  }
+
+  describe('categorias (LR003, CT006)', () => {
+    it('cria as categorias padrão no cadastro, com "Outros" por tipo', async () => {
+      const { categories, find } = await setup();
+      expect(find('expense', 'Supermercado').parentId).toBe(find('expense', 'Alimentação').id);
+      const system = categories.filter((item) => item.isSystem);
+      expect(system.map((item) => item.type).sort()).toEqual(['expense', 'income']);
+      expect(system.every((item) => item.name === 'Outros')).toBe(true);
+    });
+
+    it('rejeita nome duplicado no mesmo tipo e nível, sem diferenciar maiúsculas', async () => {
+      const { api, find } = await setup();
+      const parent = find('expense', 'Moradia');
+      const body = {
+        name: 'aluguel',
+        type: 'expense',
+        parentId: parent.id,
+        color: 'blue',
+        icon: 'house',
+      };
+      const duplicate = await api.post('/api/v1/categories').send(body).expect(409);
+      expect(errorCode(duplicate)).toBe('NAME_IN_USE');
+      // Mesmo nome em outro nível é permitido.
+      await api
+        .post('/api/v1/categories')
+        .send({ ...body, parentId: null })
+        .expect(201);
+    });
+
+    it('permite só um nível de subcategorias, do mesmo tipo', async () => {
+      const { api, find } = await setup();
+      const child = find('expense', 'Aluguel');
+      const deep = await api
+        .post('/api/v1/categories')
+        .send({ name: 'Neta', type: 'expense', parentId: child.id, color: 'blue', icon: 'house' })
+        .expect(422);
+      expect(errorCode(deep)).toBe('CATEGORY_LEVEL');
+      const mixed = await api
+        .post('/api/v1/categories')
+        .send({
+          name: 'Mista',
+          type: 'income',
+          parentId: find('expense', 'Moradia').id,
+          color: 'blue',
+          icon: 'house',
+        })
+        .expect(422);
+      expect(errorCode(mixed)).toBe('CATEGORY_TYPE_MISMATCH');
+    });
+
+    it('"Outros" não pode ser arquivada, renomeada nem excluída', async () => {
+      const { api, categories } = await setup();
+      const others = categories.find((item) => item.isSystem && item.type === 'expense');
+      if (!others) throw new Error('sem Outros');
+      await api.post(`/api/v1/categories/${others.id}/archive`).expect(422);
+      await api.delete(`/api/v1/categories/${others.id}`).expect(422);
+      await api
+        .put(`/api/v1/categories/${others.id}`)
+        .send({
+          name: 'Diversos',
+          type: 'expense',
+          color: 'slate',
+          icon: 'circle-ellipsis',
+          version: others.version,
+        })
+        .expect(422);
+      // Cor e ícone podem mudar.
+      await api
+        .put(`/api/v1/categories/${others.id}`)
+        .send({
+          name: 'Outros',
+          type: 'expense',
+          color: 'rose',
+          icon: 'gift',
+          version: others.version,
+        })
+        .expect(200);
+    });
+
+    it('arquivada some da seleção, mas permanece nos lançamentos (histórico)', async () => {
+      const { api, find, createAccount, createTransaction } = await setup();
+      const account = await createAccount('Conta');
+      const category = find('expense', 'Lazer');
+      const created = await createTransaction({
+        amountCents: 1000,
+        categoryId: category.id,
+        accountId: account.id,
+      }).expect(201);
+      await api.post(`/api/v1/categories/${category.id}/archive`).expect(200);
+      const blocked = await createTransaction({
+        amountCents: 1000,
+        categoryId: category.id,
+        accountId: account.id,
+      }).expect(422);
+      expect(errorCode(blocked)).toBe('CATEGORY_ARCHIVED');
+      const detail = (
+        await api.get(`/api/v1/transactions/${(created.body as TransactionDetail).id}`).expect(200)
+      ).body as TransactionDetail;
+      expect(detail.category).toMatchObject({ id: category.id, archived: true });
+    });
+
+    it('excluir com lançamentos exige reclassificar para categoria do mesmo tipo', async () => {
+      const { api, find, createAccount, createTransaction } = await setup();
+      const account = await createAccount('Conta');
+      const source = find('expense', 'Educação');
+      const target = find('expense', 'Compras');
+      const created = (
+        await createTransaction({
+          amountCents: 500,
+          categoryId: source.id,
+          accountId: account.id,
+        }).expect(201)
+      ).body as TransactionDetail;
+      const inUse = await api.delete(`/api/v1/categories/${source.id}`).expect(409);
+      expect(errorCode(inUse)).toBe('CATEGORY_IN_USE');
+      await api
+        .post(`/api/v1/categories/${source.id}/delete`)
+        .send({ reassignToId: find('income', 'Salário').id })
+        .expect(422);
+      await api
+        .post(`/api/v1/categories/${source.id}/delete`)
+        .send({ reassignToId: target.id })
+        .expect(204);
+      const moved = (await api.get(`/api/v1/transactions/${created.id}`).expect(200))
+        .body as TransactionDetail;
+      expect(moved.category.id).toBe(target.id);
+    });
+
+    it('com subcategorias, a exclusão é bloqueada; arquivar a principal arquiva as filhas', async () => {
+      const { api, find } = await setup();
+      const parent = find('expense', 'Transporte');
+      await api.delete(`/api/v1/categories/${parent.id}`).expect(409);
+      await api.post(`/api/v1/categories/${parent.id}/archive`).expect(200);
+      const child = (
+        await api.get(`/api/v1/categories/${find('expense', 'Combustível').id}`).expect(200)
+      ).body as Category;
+      expect(child.archived).toBe(true);
+      await api.post(`/api/v1/categories/${child.id}/unarchive`).expect(409);
+    });
+  });
+
+  describe('contas e ajustes (LR002, CT005)', () => {
+    it('saldo inicial pode ser negativo e é imutável; ajuste preserva histórico', async () => {
+      const { api, createAccount } = await setup();
+      const account = await createAccount('Conta', -5000);
+      expect(account.balanceCents).toBe(-5000);
+
+      // Saldo inicial não é editável: campos extras são ignorados pelo esquema.
+      const updated = (
+        await api
+          .patch(`/api/v1/accounts/${account.id}`)
+          .send({
+            name: 'Conta principal',
+            type: 'checking',
+            color: 'teal',
+            icon: 'landmark',
+            initialBalanceCents: 0,
+            version: account.version,
+          })
+          .expect(200)
+      ).body as Account;
+      expect(updated).toMatchObject({ name: 'Conta principal', initialBalanceCents: -5000 });
+
+      await api
+        .post(`/api/v1/accounts/${account.id}/adjustments`)
+        .send({ amountCents: 7500, date: today(), reason: 'Conferência com o banco' })
+        .expect(201);
+      const statement = (await api.get(`/api/v1/accounts/${account.id}/statement`).expect(200))
+        .body as Statement;
+      expect(statement.account.initialBalanceCents).toBe(-5000);
+      expect(statement.closingBalanceCents).toBe(2500);
+      expect(statement.items[0]).toMatchObject({
+        kind: 'adjustment',
+        amountCents: 7500,
+        balanceAfterCents: 2500,
+      });
+      const history = (await api.get(`/api/v1/accounts/${account.id}/history`).expect(200))
+        .body as HistoryEvent[];
+      expect(history.map((event) => event.action)).toEqual(['adjusted', 'updated', 'created']);
+    });
+
+    it('versão desatualizada gera conflito (lock otimista)', async () => {
+      const { api, createAccount } = await setup();
+      const account = await createAccount('Conta');
+      const body = {
+        name: 'A',
+        type: 'checking',
+        color: 'blue',
+        icon: 'landmark',
+        version: account.version,
+      };
+      await api.patch(`/api/v1/accounts/${account.id}`).send(body).expect(200);
+      const stale = await api
+        .patch(`/api/v1/accounts/${account.id}`)
+        .send({ ...body, name: 'B' })
+        .expect(409);
+      expect(errorCode(stale)).toBe('VERSION_CONFLICT');
+    });
+
+    it('nome ativo é único; exclusão só sem movimentações; arquivada entra no total', async () => {
+      const { api, createAccount } = await setup();
+      const account = await createAccount('Carteira', 1000);
+      const duplicate = await api
+        .post('/api/v1/accounts')
+        .send({
+          name: 'carteira',
+          type: 'wallet',
+          initialBalanceCents: 0,
+          initialBalanceDate: START,
+          color: 'blue',
+          icon: 'wallet',
+        })
+        .expect(409);
+      expect(errorCode(duplicate)).toBe('NAME_IN_USE');
+
+      await api
+        .post(`/api/v1/accounts/${account.id}/adjustments`)
+        .send({ amountCents: -200, date: today(), reason: 'Troco' })
+        .expect(201);
+      const blocked = await api.delete(`/api/v1/accounts/${account.id}`).expect(409);
+      expect(errorCode(blocked)).toBe('ACCOUNT_HAS_MOVEMENTS');
+
+      await api.post(`/api/v1/accounts/${account.id}/archive`).expect(200);
+      const list = (await api.get('/api/v1/accounts').expect(200)).body as AccountList;
+      expect(list.totalBalanceCents).toBe(800);
+
+      const empty = await createAccount('Vazia');
+      await api.delete(`/api/v1/accounts/${empty.id}`).expect(204);
+    });
+
+    it('conta arquivada não recebe novos lançamentos', async () => {
+      const { api, find, createAccount, createTransaction } = await setup();
+      const account = await createAccount('Antiga');
+      await api.post(`/api/v1/accounts/${account.id}/archive`).expect(200);
+      const response = await createTransaction({
+        amountCents: 100,
+        categoryId: find('expense', 'Lazer').id,
+        accountId: account.id,
+      }).expect(422);
+      expect(errorCode(response)).toBe('ACCOUNT_ARCHIVED');
+    });
+  });
+
+  describe('receitas e despesas (LR004, CT007)', () => {
+    it('pagamento parcial altera o saldo só pelo valor pago; o restante fica pendente', async () => {
+      const { api, find, createAccount, balance, createTransaction } = await setup();
+      const account = await createAccount('Conta', 100_000);
+      const created = (
+        await createTransaction({
+          description: 'Aluguel',
+          amountCents: 150_000,
+          categoryId: find('expense', 'Aluguel').id,
+          accountId: account.id,
+          dueDate: addDays(today(), 5),
+        }).expect(201)
+      ).body as TransactionDetail;
+      expect(created).toMatchObject({
+        status: 'pending',
+        settledCents: 0,
+        remainingCents: 150_000,
+      });
+      expect(await balance(account.id)).toBe(100_000); // pendente não altera saldo (RF031)
+
+      const partial = (
+        await api
+          .post(`/api/v1/transactions/${created.id}/settlements`)
+          .send({ amountCents: 40_000, settledOn: today() })
+          .expect(201)
+      ).body as TransactionDetail;
+      expect(partial).toMatchObject({
+        status: 'pending',
+        settledCents: 40_000,
+        remainingCents: 110_000,
+      });
+      expect(await balance(account.id)).toBe(60_000);
+
+      const tooMuch = await api
+        .post(`/api/v1/transactions/${created.id}/settlements`)
+        .send({ amountCents: 110_001, settledOn: today() })
+        .expect(422);
+      expect(errorCode(tooMuch)).toBe('AMOUNT_EXCEEDS_REMAINING');
+
+      const paid = (
+        await api
+          .post(`/api/v1/transactions/${created.id}/settlements`)
+          .send({ amountCents: 110_000, settledOn: today() })
+          .expect(201)
+      ).body as TransactionDetail;
+      expect(paid).toMatchObject({ status: 'paid', remainingCents: 0 });
+      expect(await balance(account.id)).toBe(-50_000);
+      expect(await ledgerBalance(account.id)).toBe(-50_000);
+    });
+
+    it('Q-14: data de pagamento até hoje e não anterior ao saldo inicial', async () => {
+      const { api, find, createAccount, createTransaction } = await setup();
+      const account = await createAccount('Conta', 0, today());
+      const created = (
+        await createTransaction({
+          amountCents: 1000,
+          categoryId: find('expense', 'Lazer').id,
+          accountId: account.id,
+        }).expect(201)
+      ).body as TransactionDetail;
+      const future = await api
+        .post(`/api/v1/transactions/${created.id}/settlements`)
+        .send({ amountCents: 1000, settledOn: addDays(today(), 1) })
+        .expect(422);
+      expect(errorCode(future)).toBe('DATE_IN_FUTURE');
+      const before = await api
+        .post(`/api/v1/transactions/${created.id}/settlements`)
+        .send({ amountCents: 1000, settledOn: addDays(today(), -1) })
+        .expect(422);
+      expect(errorCode(before)).toBe('DATE_BEFORE_INITIAL_BALANCE');
+    });
+
+    it('Q-13: estornar um pagamento volta a pendente; cancelar estorna todos', async () => {
+      const { api, find, createAccount, balance, createTransaction } = await setup();
+      const account = await createAccount('Conta', 10_000);
+      const income = (
+        await createTransaction({
+          type: 'income',
+          description: 'Freela',
+          amountCents: 5000,
+          categoryId: find('income', 'Trabalho autônomo').id,
+          accountId: account.id,
+          settledOn: today(),
+        }).expect(201)
+      ).body as TransactionDetail;
+      expect(income.status).toBe('received');
+      const created = (await api.get(`/api/v1/transactions/${income.id}/history`).expect(200))
+        .body as HistoryEvent[];
+      // Eventos da mesma operação ficam na ordem em que ocorreram.
+      expect(created.map((event) => event.action)).toEqual(['settled', 'created']);
+      expect(await balance(account.id)).toBe(15_000);
+
+      const settlementId = income.settlements[0]?.id;
+      const reversed = (
+        await api
+          .post(`/api/v1/transactions/${income.id}/settlements/${settlementId}/reverse`)
+          .expect(200)
+      ).body as TransactionDetail;
+      expect(reversed).toMatchObject({ status: 'pending', settledCents: 0 });
+      expect(reversed.settlements[0]?.reversedAt).not.toBeNull();
+      expect(await balance(account.id)).toBe(10_000);
+
+      await api
+        .post(`/api/v1/transactions/${income.id}/settlements`)
+        .send({ amountCents: 2000, settledOn: today() })
+        .expect(201);
+      await api
+        .post(`/api/v1/transactions/${income.id}/settlements`)
+        .send({ amountCents: 1000, settledOn: today() })
+        .expect(201);
+      expect(await balance(account.id)).toBe(13_000);
+      const canceled = (await api.post(`/api/v1/transactions/${income.id}/cancel`).expect(200))
+        .body as TransactionDetail;
+      expect(canceled.status).toBe('canceled');
+      expect(await balance(account.id)).toBe(10_000);
+      expect(await ledgerBalance(account.id)).toBe(10_000);
+
+      // Ledger só cresce: estornos são entradas compensatórias.
+      expect(
+        await count(app, 'SELECT COUNT(*)::int AS n FROM account_entries WHERE account_id = $1', [
+          account.id,
+        ]),
+      ).toBe(6);
+      await expect(
+        db.query('UPDATE account_entries SET amount_cents = 1 WHERE account_id = $1', [account.id]),
+      ).rejects.toThrow(/append-only/);
+    });
+
+    it('Q-15: edição recalcula pelo ledger (troca de conta, aumento e redução de valor)', async () => {
+      const { api, find, createAccount, balance, createTransaction } = await setup();
+      const a = await createAccount('Conta A', 10_000);
+      const b = await createAccount('Conta B', 10_000);
+      const tx = (
+        await createTransaction({
+          amountCents: 3000,
+          categoryId: find('expense', 'Supermercado').id,
+          accountId: a.id,
+          settledOn: today(),
+        }).expect(201)
+      ).body as TransactionDetail;
+      expect(await balance(a.id)).toBe(7000);
+
+      const body = {
+        description: tx.description,
+        amountCents: 3000,
+        categoryId: tx.category.id,
+        accountId: b.id,
+        date: tx.date,
+        dueDate: tx.dueDate,
+        version: tx.version,
+      };
+      const moved = (await api.put(`/api/v1/transactions/${tx.id}`).send(body).expect(200))
+        .body as TransactionDetail;
+      expect(await balance(a.id)).toBe(10_000);
+      expect(await balance(b.id)).toBe(7000);
+      expect(moved.status).toBe('paid');
+
+      const raised = (
+        await api
+          .put(`/api/v1/transactions/${tx.id}`)
+          .send({ ...body, amountCents: 4000, version: moved.version })
+          .expect(200)
+      ).body as TransactionDetail;
+      expect(raised).toMatchObject({ status: 'pending', settledCents: 3000, remainingCents: 1000 });
+      expect(await balance(b.id)).toBe(7000);
+
+      const lowered = await api
+        .put(`/api/v1/transactions/${tx.id}`)
+        .send({ ...body, amountCents: 2000, version: raised.version })
+        .expect(422);
+      expect(errorCode(lowered)).toBe('AMOUNT_BELOW_SETTLED');
+
+      const history = (await api.get(`/api/v1/transactions/${tx.id}/history`).expect(200))
+        .body as HistoryEvent[];
+      expect(history.map((event) => event.action)).toContain('settlements_moved');
+      expect(history[0]?.summary).toContain('valor');
+    });
+
+    it('RNF004: pagamentos simultâneos do mesmo restante não ultrapassam o valor', async () => {
+      const { api, find, createAccount, balance, createTransaction } = await setup();
+      const account = await createAccount('Conta', 10_000);
+      const tx = (
+        await createTransaction({
+          amountCents: 1000,
+          categoryId: find('expense', 'Lazer').id,
+          accountId: account.id,
+        }).expect(201)
+      ).body as TransactionDetail;
+      const pay = () =>
+        api
+          .post(`/api/v1/transactions/${tx.id}/settlements`)
+          .send({ amountCents: 1000, settledOn: today() })
+          .then((response) => response.status);
+      const statuses = await Promise.all([pay(), pay(), pay()]);
+      expect(statuses.sort()).toEqual([201, 409, 409]);
+      expect(await balance(account.id)).toBe(9000);
+      expect(await ledgerBalance(account.id)).toBe(9000);
+    });
+
+    it('exclui só pendente sem pagamentos (RF034)', async () => {
+      const { api, find, createAccount, createTransaction } = await setup();
+      const account = await createAccount('Conta');
+      const category = find('expense', 'Lazer').id;
+      const pending = (
+        await createTransaction({
+          amountCents: 100,
+          categoryId: category,
+          accountId: account.id,
+        }).expect(201)
+      ).body as TransactionDetail;
+      await api.delete(`/api/v1/transactions/${pending.id}`).expect(204);
+      const paid = (
+        await createTransaction({
+          amountCents: 100,
+          categoryId: category,
+          accountId: account.id,
+          settledOn: today(),
+        }).expect(201)
+      ).body as TransactionDetail;
+      await api.delete(`/api/v1/transactions/${paid.id}`).expect(409);
+    });
+
+    it('lista com filtros, pesquisa, atraso, ordenação e paginação (RF036–RF038)', async () => {
+      const { api, find, createAccount, createTransaction } = await setup();
+      const account = await createAccount('Conta');
+      const food = find('expense', 'Alimentação').id;
+      const market = find('expense', 'Supermercado').id;
+      await createTransaction({
+        description: 'Feira 50%',
+        amountCents: 5000,
+        categoryId: market,
+        accountId: account.id,
+        dueDate: addDays(today(), -3),
+      }).expect(201);
+      await createTransaction({
+        description: 'Padaria',
+        amountCents: 800,
+        categoryId: food,
+        accountId: account.id,
+        notes: 'pão de queijo',
+      }).expect(201);
+      await createTransaction({
+        type: 'income',
+        description: 'Salário',
+        amountCents: 900_000,
+        categoryId: find('income', 'Salário').id,
+        accountId: account.id,
+        settledOn: today(),
+      }).expect(201);
+
+      const list = async (query: string) =>
+        (await api.get(`/api/v1/transactions?${query}`).expect(200)).body as TransactionList;
+
+      expect((await list('categoryId=' + food)).total).toBe(2); // inclui subcategorias
+      expect((await list('status=overdue')).items.map((item) => item.description)).toEqual([
+        'Feira 50%',
+      ]);
+      expect((await list('q=queijo')).items.map((item) => item.description)).toEqual(['Padaria']);
+      expect((await list('q=50%25')).total).toBe(1); // curinga escapado
+      expect((await list('type=income')).total).toBe(1);
+      expect((await list('minCents=1000&maxCents=10000')).total).toBe(1);
+      const sorted = await list('sort=amount&order=asc&pageSize=2&page=1');
+      expect(sorted).toMatchObject({ total: 3, pageSize: 2 });
+      expect(sorted.items.map((item) => item.amountCents)).toEqual([800, 5000]);
+      await api.get('/api/v1/transactions?minCents=10&maxCents=1').expect(400);
+    });
+  });
+
+  describe('transferências (LR005, CT001, CT002, CT008)', () => {
+    it('débito e crédito juntos; não é receita nem despesa; tarifa é despesa separada', async () => {
+      const { api, createAccount, balance } = await setup();
+      const from = await createAccount('Origem', 50_000);
+      const to = await createAccount('Destino', 0);
+      const transfer = (
+        await api
+          .post('/api/v1/transfers')
+          .send({
+            fromAccountId: from.id,
+            toAccountId: to.id,
+            amountCents: 20_000,
+            date: today(),
+            feeCents: 350,
+          })
+          .expect(201)
+      ).body as Transfer;
+      expect(transfer).toMatchObject({
+        status: 'completed',
+        description: 'Transferência para Destino',
+      });
+      expect(transfer.fee).toMatchObject({
+        amountCents: 350,
+        category: { name: 'Tarifas bancárias' },
+      });
+      expect(await balance(from.id)).toBe(50_000 - 20_000 - 350);
+      expect(await balance(to.id)).toBe(20_000);
+
+      // CT001: transferência não vira receita/despesa; só a tarifa aparece como despesa.
+      const transactions = (await api.get('/api/v1/transactions').expect(200))
+        .body as TransactionList;
+      expect(transactions.items).toHaveLength(1);
+      expect(transactions.items[0]).toMatchObject({
+        type: 'expense',
+        amountCents: 350,
+        status: 'paid',
+        transferId: transfer.id,
+      });
+      const fee = transactions.items[0];
+      await api.post(`/api/v1/transactions/${fee?.id}/cancel`).expect(422);
+
+      const statement = (await api.get(`/api/v1/accounts/${to.id}/statement`).expect(200))
+        .body as Statement;
+      expect(statement.items[0]).toMatchObject({
+        kind: 'transfer',
+        amountCents: 20_000,
+        counterpartAccount: { id: from.id },
+      });
+    });
+
+    it('CT002: falha no meio da operação reverte tudo', async () => {
+      const { api, createAccount, find, balance } = await setup();
+      const from = await createAccount('Origem', 10_000);
+      const to = await createAccount('Destino', 0);
+      // Tarifa com categoria de receita falha depois de a transferência ter sido lançada.
+      await api
+        .post('/api/v1/transfers')
+        .send({
+          fromAccountId: from.id,
+          toAccountId: to.id,
+          amountCents: 1000,
+          date: today(),
+          feeCents: 100,
+          feeCategoryId: find('income', 'Salário').id,
+        })
+        .expect(422);
+      expect(
+        await count(app, 'SELECT COUNT(*)::int AS n FROM transfers WHERE from_account_id = $1', [
+          from.id,
+        ]),
+      ).toBe(0);
+      expect(
+        await count(
+          app,
+          'SELECT COUNT(*)::int AS n FROM account_entries WHERE account_id IN ($1, $2)',
+          [from.id, to.id],
+        ),
+      ).toBe(0);
+      expect(await balance(from.id)).toBe(10_000);
+      expect(await balance(to.id)).toBe(0);
+    });
+
+    it('agendada não altera saldo até a confirmação manual; pode ser excluída', async () => {
+      const { api, createAccount, balance } = await setup();
+      const from = await createAccount('Origem', 10_000);
+      const to = await createAccount('Destino', 0);
+      const scheduled = (
+        await api
+          .post('/api/v1/transfers')
+          .send({
+            fromAccountId: from.id,
+            toAccountId: to.id,
+            amountCents: 3000,
+            date: addDays(today(), 10),
+            feeCents: 100,
+          })
+          .expect(201)
+      ).body as Transfer;
+      expect(scheduled.status).toBe('scheduled');
+      expect(await balance(from.id)).toBe(10_000);
+
+      const future = await api
+        .post(`/api/v1/transfers/${scheduled.id}/confirm`)
+        .send({ date: addDays(today(), 1) })
+        .expect(422);
+      expect(errorCode(future)).toBe('DATE_IN_FUTURE');
+      const confirmed = (
+        await api
+          .post(`/api/v1/transfers/${scheduled.id}/confirm`)
+          .send({ date: today() })
+          .expect(200)
+      ).body as Transfer;
+      expect(confirmed).toMatchObject({ status: 'completed', date: today() });
+      expect(await balance(from.id)).toBe(6900);
+      expect(await balance(to.id)).toBe(3000);
+      await api.delete(`/api/v1/transfers/${scheduled.id}`).expect(409);
+
+      const other = (
+        await api
+          .post('/api/v1/transfers')
+          .send({
+            fromAccountId: from.id,
+            toAccountId: to.id,
+            amountCents: 1,
+            date: addDays(today(), 3),
+            feeCents: 50,
+          })
+          .expect(201)
+      ).body as Transfer;
+      await api.delete(`/api/v1/transfers/${other.id}`).expect(204);
+      expect(
+        await count(app, 'SELECT COUNT(*)::int AS n FROM transactions WHERE transfer_id = $1', [
+          other.id,
+        ]),
+      ).toBe(0);
+    });
+
+    it('edição recalcula os dois saldos; estorno desfaz transferência e tarifa', async () => {
+      const { api, createAccount, balance } = await setup();
+      const a = await createAccount('A', 10_000);
+      const b = await createAccount('B', 0);
+      const c = await createAccount('C', 0);
+      const transfer = (
+        await api
+          .post('/api/v1/transfers')
+          .send({
+            fromAccountId: a.id,
+            toAccountId: b.id,
+            amountCents: 2000,
+            date: today(),
+            feeCents: 100,
+          })
+          .expect(201)
+      ).body as Transfer;
+      const edited = (
+        await api
+          .put(`/api/v1/transfers/${transfer.id}`)
+          .send({
+            fromAccountId: a.id,
+            toAccountId: c.id,
+            amountCents: 2500,
+            date: today(),
+            feeCents: 200,
+            version: transfer.version,
+          })
+          .expect(200)
+      ).body as Transfer;
+      expect(edited.fee?.amountCents).toBe(200);
+      expect(await balance(a.id)).toBe(10_000 - 2500 - 200);
+      expect(await balance(b.id)).toBe(0);
+      expect(await balance(c.id)).toBe(2500);
+
+      const reversed = (await api.post(`/api/v1/transfers/${transfer.id}/reverse`).expect(200))
+        .body as Transfer;
+      expect(reversed.status).toBe('reversed');
+      for (const account of [a, b, c]) {
+        expect(await balance(account.id)).toBe(account.initialBalanceCents);
+        expect(await ledgerBalance(account.id)).toBe(account.initialBalanceCents);
+      }
+      const history = (await api.get(`/api/v1/transfers/${transfer.id}/history`).expect(200))
+        .body as HistoryEvent[];
+      expect(history.map((event) => event.action)).toEqual(['reversed', 'updated', 'created']);
+    });
+
+    it('rejeita contas iguais e contas arquivadas', async () => {
+      const { api, createAccount } = await setup();
+      const a = await createAccount('A', 1000);
+      const b = await createAccount('B', 0);
+      await api
+        .post('/api/v1/transfers')
+        .send({ fromAccountId: a.id, toAccountId: a.id, amountCents: 1, date: today() })
+        .expect(400);
+      await api.post(`/api/v1/accounts/${b.id}/archive`).expect(200);
+      const archived = await api
+        .post('/api/v1/transfers')
+        .send({ fromAccountId: a.id, toAccountId: b.id, amountCents: 1, date: today() })
+        .expect(422);
+      expect(errorCode(archived)).toBe('ACCOUNT_ARCHIVED');
+    });
+  });
+
+  describe('isolamento entre usuários (RNF002, CT003)', () => {
+    it('recursos de outro usuário respondem 404 em todos os endpoints financeiros', async () => {
+      const owner = await setup();
+      const intruder = await setup();
+      const account = await owner.createAccount('Privada', 1000);
+      const other = await owner.createAccount('Outra', 0);
+      const category = owner.find('expense', 'Lazer');
+      const tx = (
+        await owner
+          .createTransaction({
+            amountCents: 100,
+            categoryId: category.id,
+            accountId: account.id,
+            settledOn: today(),
+          })
+          .expect(201)
+      ).body as TransactionDetail;
+      const transfer = (
+        await owner.api
+          .post('/api/v1/transfers')
+          .send({
+            fromAccountId: account.id,
+            toAccountId: other.id,
+            amountCents: 10,
+            date: today(),
+          })
+          .expect(201)
+      ).body as Transfer;
+      const api = intruder.api;
+      const mine = await intruder.createAccount('Minha', 0);
+
+      const attempts: { label: string; request: PromiseLike<{ status: number }> }[] = [
+        {
+          label: 'GET /api/v1/accounts/:id',
+          request: api.get(`/api/v1/accounts/${account.id}`),
+        },
+        {
+          label: 'PATCH /api/v1/accounts/:id',
+          request: api
+            .patch(`/api/v1/accounts/${account.id}`)
+            .send({ name: 'x', type: 'checking', color: 'blue', icon: 'wallet', version: 1 }),
+        },
+        {
+          label: 'POST /api/v1/accounts/:id/archive',
+          request: api.post(`/api/v1/accounts/${account.id}/archive`),
+        },
+        {
+          label: 'DELETE /api/v1/accounts/:id',
+          request: api.delete(`/api/v1/accounts/${account.id}`),
+        },
+        {
+          label: 'POST /api/v1/accounts/:id/adjustments',
+          request: api
+            .post(`/api/v1/accounts/${account.id}/adjustments`)
+            .send({ amountCents: 1, date: today(), reason: 'x' }),
+        },
+        {
+          label: 'GET /api/v1/accounts/:id/statement',
+          request: api.get(`/api/v1/accounts/${account.id}/statement`),
+        },
+        {
+          label: 'GET /api/v1/accounts/:id/history',
+          request: api.get(`/api/v1/accounts/${account.id}/history`),
+        },
+        {
+          label: 'GET /api/v1/categories/:id',
+          request: api.get(`/api/v1/categories/${category.id}`),
+        },
+        {
+          label: 'PUT /api/v1/categories/:id',
+          request: api
+            .put(`/api/v1/categories/${category.id}`)
+            .send({ name: 'x', type: 'expense', color: 'blue', icon: 'gift', version: 1 }),
+        },
+        {
+          label: 'POST /api/v1/categories/:id/archive',
+          request: api.post(`/api/v1/categories/${category.id}/archive`),
+        },
+        {
+          label: 'DELETE /api/v1/categories/:id',
+          request: api.delete(`/api/v1/categories/${category.id}`),
+        },
+        {
+          label: 'GET /api/v1/categories/:id/history',
+          request: api.get(`/api/v1/categories/${category.id}/history`),
+        },
+        {
+          label: 'GET /api/v1/transactions/:id',
+          request: api.get(`/api/v1/transactions/${tx.id}`),
+        },
+        {
+          label: 'PUT /api/v1/transactions/:id',
+          request: api.put(`/api/v1/transactions/${tx.id}`).send({
+            description: 'x',
+            amountCents: 1,
+            categoryId: category.id,
+            accountId: account.id,
+            date: today(),
+            dueDate: today(),
+            version: 1,
+          }),
+        },
+        {
+          label: 'POST /api/v1/transactions/:id/settlements',
+          request: api
+            .post(`/api/v1/transactions/${tx.id}/settlements`)
+            .send({ amountCents: 1, settledOn: today() }),
+        },
+        {
+          label: 'POST /api/v1/transactions/:id/settlements/:id/reverse',
+          request: api.post(
+            `/api/v1/transactions/${tx.id}/settlements/${tx.settlements[0]?.id}/reverse`,
+          ),
+        },
+        {
+          label: 'POST /api/v1/transactions/:id/cancel',
+          request: api.post(`/api/v1/transactions/${tx.id}/cancel`),
+        },
+        {
+          label: 'DELETE /api/v1/transactions/:id',
+          request: api.delete(`/api/v1/transactions/${tx.id}`),
+        },
+        {
+          label: 'GET /api/v1/transactions/:id/history',
+          request: api.get(`/api/v1/transactions/${tx.id}/history`),
+        },
+        {
+          label: 'GET /api/v1/transfers/:id',
+          request: api.get(`/api/v1/transfers/${transfer.id}`),
+        },
+        {
+          label: 'PUT /api/v1/transfers/:id',
+          request: api.put(`/api/v1/transfers/${transfer.id}`).send({
+            fromAccountId: account.id,
+            toAccountId: other.id,
+            amountCents: 1,
+            date: today(),
+            version: 1,
+          }),
+        },
+        {
+          label: 'POST /api/v1/transfers/:id/confirm',
+          request: api.post(`/api/v1/transfers/${transfer.id}/confirm`).send({ date: today() }),
+        },
+        {
+          label: 'POST /api/v1/transfers/:id/reverse',
+          request: api.post(`/api/v1/transfers/${transfer.id}/reverse`),
+        },
+        {
+          label: 'DELETE /api/v1/transfers/:id',
+          request: api.delete(`/api/v1/transfers/${transfer.id}`),
+        },
+        {
+          label: 'GET /api/v1/transfers/:id/history',
+          request: api.get(`/api/v1/transfers/${transfer.id}/history`),
+        },
+        {
+          label: 'POST /api/v1/transactions',
+          request: intruder.createTransaction({
+            amountCents: 1,
+            categoryId: category.id,
+            accountId: mine.id,
+          }),
+        },
+        {
+          label: 'POST /api/v1/transactions',
+          request: intruder.createTransaction({
+            amountCents: 1,
+            categoryId: intruder.find('expense', 'Lazer').id,
+            accountId: account.id,
+          }),
+        },
+        {
+          label: 'POST /api/v1/transfers',
+          request: api.post('/api/v1/transfers').send({
+            fromAccountId: mine.id,
+            toAccountId: account.id,
+            amountCents: 1,
+            date: today(),
+          }),
+        },
+        {
+          label: 'GET /api/v1/accounts/nao-e-uuid',
+          request: api.get('/api/v1/accounts/nao-e-uuid'),
+        },
+      ];
+      for (const attempt of attempts) {
+        const response = await attempt.request;
+        expect(response.status, attempt.label).toBe(404);
+      }
+
+      const accounts = (await api.get('/api/v1/accounts').expect(200)).body as AccountList;
+      const transactions = (await api.get('/api/v1/transactions').expect(200))
+        .body as TransactionList;
+      expect(accounts.items.map((item) => item.id)).toEqual([mine.id]);
+      expect(transactions.total).toBe(0);
+      expect(await owner.balance(account.id)).toBe(1000 - 100 - 10);
+    });
+  });
+});

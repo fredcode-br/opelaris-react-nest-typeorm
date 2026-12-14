@@ -1,3 +1,4 @@
+import type { ColorName, IconName } from '@opelaris/shared';
 import {
   Baby,
   BookOpen,
@@ -74,9 +75,9 @@ export const CATEGORY_ICONS = {
   wallet: Wallet,
   'piggy-bank': PiggyBank,
   'circle-ellipsis': CircleEllipsis,
-} satisfies Record<string, LucideIcon>;
+} satisfies Record<IconName, LucideIcon>;
 
-export type CategoryIconName = keyof typeof CATEGORY_ICONS;
+export type CategoryIconName = IconName;
 
 /**
  * Cores de categoria: fundo suave + ícone com contraste ≥ 3:1 nos dois temas.
@@ -93,6 +94,6 @@ export const CATEGORY_COLORS = {
   orange: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300',
   amber: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
   slate: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
-} as const;
+} as const satisfies Record<ColorName, string>;
 
-export type CategoryColor = keyof typeof CATEGORY_COLORS;
+export type CategoryColor = ColorName;

@@ -72,6 +72,8 @@ export class AuthService {
             userId: user.id,
             role: 'owner',
           });
+          // Categorias padrão editáveis (RF021, Q-10), definidas na migration financial-core.
+          await manager.query('SELECT seed_default_categories($1)', [workspace.id]);
           const session = await this.sessions.create(manager, {
             userId: user.id,
             workspaceId: workspace.id,
