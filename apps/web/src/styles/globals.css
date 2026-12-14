@@ -1,0 +1,72 @@
+@import 'tailwindcss';
+
+/*
+ * Tokens de design iniciais do Opelaris (Etapa 2).
+ * A Etapa 3 expande o design system completo; ver docs/DESIGN_SYSTEM.md.
+ * Contraste: textos e botões usam brand-700 (#176B57, 6,4:1 sobre branco);
+ * brand-500 (#29977C, 3,6:1) fica para ícones, gráficos e elementos grandes.
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand-500: #29977c;
+  --color-brand-600: #1f8069;
+  --color-brand-700: #176b57;
+
+  --color-success: #16a34a;
+  --color-success-text: #15803d;
+  --color-warning: #f59e0b;
+  --color-warning-text: #b45309;
+  --color-danger: #dc2626;
+
+  --radius-card: 14px;
+}
+
+:root {
+  --background: #f8fafc;
+  --surface: #ffffff;
+  --border: #e2e8f0;
+  --foreground: #0f172a;
+  --muted-foreground: #64748b;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0b1220;
+  --surface: #111a2e;
+  --border: #1e293b;
+  --foreground: #e2e8f0;
+  --muted-foreground: #94a3b8;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+}
+
+@layer base {
+  html {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

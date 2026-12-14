@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { dateWithClampedDay, lastDayOfMonth, parseIsoDate, todayInTimezone } from './dates.js';
+
+describe('lastDayOfMonth', () => {
+  it('considera anos bissextos', () => {
+    expect(lastDayOfMonth(2028, 2)).toBe(29);
+    expect(lastDayOfMonth(2027, 2)).toBe(28);
+    expect(lastDayOfMonth(2026, 12)).toBe(31);
+    expect(lastDayOfMonth(2026, 4)).toBe(30);
+  });
+});
+
+describe('dateWithClampedDay (RN022 / RN026)', () => {
+  it('usa o último dia quando o dia não existe no mês', () => {
+    expect(dateWithClampedDay(2027, 2, 31)).toBe('2027-02-28');
+    expect(dateWithClampedDay(2028, 2, 30)).toBe('2028-02-29');
+    expect(dateWithClampedDay(2026, 4, 31)).toBe('2026-04-30');
+  });
+
+  it('mantém o dia quando ele existe', () => {
+    expect(dateWithClampedDay(2026, 12, 5)).toBe('2026-12-05');
+  });
+
+  it('rejeita dia ou mês inválidos', () => {
+    expect(() => dateWithClampedDay(2026, 13, 1)).toThrow(RangeError);
+    expect(() => dateWithClampedDay(2026, 1, 0)).toThrow(RangeError);
+  });
+});
+
+describe('parseIsoDate', () => {
+  it('aceita datas válidas e rejeita inexistentes', () => {
+    expect(parseIsoDate('2026-12-14')).toEqual({ year: 2026, month: 12, day: 14 });
+    expect(parseIsoDate('2027-02-29')).toBeNull();
+    expect(parseIsoDate('14/12/2026')).toBeNull();
+  });
+});
+
+describe('todayInTimezone', () => {
+  it('usa o fuso America/Sao_Paulo por padrão', () => {
+    // 02:30 UTC de 15/12 ainda é 14/12 em São Paulo (UTC-3).
+    expect(todayInTimezone(undefined, new Date('2026-12-15T02:30:00Z'))).toBe('2026-12-14');
+  });
+});

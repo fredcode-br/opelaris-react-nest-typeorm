@@ -1,0 +1,37 @@
+{
+  "name": "opelaris",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Opelaris — Seu norte financeiro. SaaS de gestão financeira pessoal.",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" --filter \"./packages/shared\" dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm -r test",
+    "test:integration": "pnpm --filter @opelaris/api test:integration",
+    "test:e2e": "pnpm --filter @opelaris/web test:e2e",
+    "db:migrate": "pnpm --filter @opelaris/api db:migrate",
+    "db:revert": "pnpm --filter @opelaris/api db:revert",
+    "verify": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.8",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
+  }
+}

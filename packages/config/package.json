@@ -1,0 +1,12 @@
+{
+  "name": "@opelaris/config",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Configurações compartilhadas de TypeScript do monorepo Opelaris.",
+  "files": [
+    "tsconfig"
+  ],
+  "exports": {
+    "./tsconfig/*": "./tsconfig/*"
+  }
+}

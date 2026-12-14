@@ -1,0 +1,63 @@
+/**
+ * Utilitários de datas financeiras.
+ *
+ * Datas financeiras (lançamento, vencimento, fechamento) são datas locais no formato
+ * ISO "AAAA-MM-DD", sem horário. Instantes (criação, auditoria) ficam em UTC.
+ */
+
+export const DEFAULT_TIMEZONE = 'America/Sao_Paulo';
+
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Último dia do mês (month de 1 a 12). */
+export function lastDayOfMonth(year: number, month: number): number {
+  assertMonth(month);
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/**
+ * Monta uma data no mês informado usando o dia pedido ou, se ele não existir,
+ * o último dia do mês (RN022 e RN026). Ex.: dia 31 em fevereiro de 2027 → 2027-02-28.
+ */
+export function dateWithClampedDay(year: number, month: number, day: number): string {
+  if (!Number.isInteger(day) || day < 1 || day > 31) {
+    throw new RangeError('O dia deve estar entre 1 e 31.');
+  }
+  const safeDay = Math.min(day, lastDayOfMonth(year, month));
+  return toIsoDate(year, month, safeDay);
+}
+
+export function toIsoDate(year: number, month: number, day: number): string {
+  assertMonth(month);
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** Valida e decompõe uma data ISO "AAAA-MM-DD". */
+export function parseIsoDate(value: string): { year: number; month: number; day: number } | null {
+  const match = ISO_DATE_PATTERN.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > lastDayOfMonth(year, month)) return null;
+  return { year, month, day };
+}
+
+/** Data de hoje ("AAAA-MM-DD") no fuso informado. */
+export function todayInTimezone(
+  timezone: string = DEFAULT_TIMEZONE,
+  now: Date = new Date(),
+): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
+function assertMonth(month: number): void {
+  if (!Number.isInteger(month) || month < 1 || month > 12) {
+    throw new RangeError('O mês deve estar entre 1 e 12.');
+  }
+}
