@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from './env.js';
 
-const base = { DATABASE_URL: 'postgres://user:secret@localhost:5432/opelaris' };
+const base = {
+  DATABASE_URL: 'postgres://user:secret@localhost:5432/opelaris',
+  JWT_ACCESS_SECRET: 'x'.repeat(32),
+};
 
 describe('loadConfig', () => {
   it('aplica valores padrão seguros', () => {
@@ -17,7 +20,14 @@ describe('loadConfig', () => {
   });
 
   it('desativa o Swagger em produção por padrão', () => {
-    expect(loadConfig({ ...base, NODE_ENV: 'production' }).swaggerEnabled).toBe(false);
+    expect(
+      loadConfig({
+        ...base,
+        NODE_ENV: 'production',
+        MAIL_TRANSPORT: 'smtp',
+        SMTP_URL: 'smtp://h:587',
+      }).swaggerEnabled,
+    ).toBe(false);
   });
 
   it('aceita múltiplas origens de CORS', () => {
@@ -26,12 +36,43 @@ describe('loadConfig', () => {
   });
 
   it('falha sem expor o valor das variáveis', () => {
-    const run = () => loadConfig({ DATABASE_URL: 'mysql://user:super-secret@host/db' });
+    const run = () => loadConfig({ ...base, DATABASE_URL: 'mysql://user:super-secret@host/db' });
     expect(run).toThrow(/DATABASE_URL/);
     expect(run).not.toThrow(/super-secret/);
   });
 
-  it('exige DATABASE_URL', () => {
+  it('exige DATABASE_URL e JWT_ACCESS_SECRET', () => {
     expect(() => loadConfig({})).toThrow(/DATABASE_URL/);
+    expect(() => loadConfig({ DATABASE_URL: base.DATABASE_URL })).toThrow(/JWT_ACCESS_SECRET/);
+    expect(() => loadConfig({ ...base, JWT_ACCESS_SECRET: 'curto' })).toThrow(/JWT_ACCESS_SECRET/);
+  });
+
+  it('usa cookies seguros só em produção, por padrão', () => {
+    expect(loadConfig(base).auth.cookieSecure).toBe(false);
+    expect(
+      loadConfig({
+        ...base,
+        NODE_ENV: 'production',
+        MAIL_TRANSPORT: 'smtp',
+        SMTP_URL: 'smtp://h:587',
+      }).auth.cookieSecure,
+    ).toBe(true);
+  });
+
+  it('em produção exige e-mail por SMTP e segredo próprio', () => {
+    expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(/MAIL_TRANSPORT/);
+    expect(() =>
+      loadConfig({
+        ...base,
+        NODE_ENV: 'production',
+        MAIL_TRANSPORT: 'smtp',
+        SMTP_URL: 'smtp://h:587',
+        JWT_ACCESS_SECRET: 'troque-este-segredo-de-desenvolvimento-por-um-aleatorio',
+      }),
+    ).toThrow(/JWT_ACCESS_SECRET/);
+  });
+
+  it('exige SMTP_URL quando o transporte é smtp', () => {
+    expect(() => loadConfig({ ...base, MAIL_TRANSPORT: 'smtp' })).toThrow(/SMTP_URL/);
   });
 });

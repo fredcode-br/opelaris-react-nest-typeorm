@@ -1,27 +1,34 @@
 import { PageHeader } from '@/components/layout/page-header';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { DeleteAccountSection } from '@/features/account/components/delete-account-section';
+import { EmailSection } from '@/features/account/components/email-section';
+import { PasswordSection } from '@/features/account/components/password-section';
+import { ProfileSection } from '@/features/account/components/profile-section';
+import { SessionsSection } from '@/features/account/components/sessions-section';
+import { SettingsSection } from '@/features/account/components/settings-section';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { THEME_OPTIONS } from '@/lib/theme-options';
 import type { ThemePreference } from '@/lib/theme';
 import { useTheme } from '@/providers/theme-provider';
 
-/** Configurações. Perfil, segurança e privacidade entram na Etapa 4; aqui, a aparência. */
+/** Configurações: conta, segurança, aparência e privacidade. */
 export default function SettingsPage() {
   useDocumentTitle('Configurações');
   const { theme, setTheme } = useTheme();
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Configurações" description="Preferências do Opelaris neste dispositivo." />
-      <section
-        aria-labelledby="appearance-title"
-        className="rounded-xl border bg-card p-5 shadow-xs"
+      <PageHeader title="Configurações" description="Sua conta, segurança e preferências." />
+      <ProfileSection />
+      <EmailSection />
+      <PasswordSection />
+      <SessionsSection />
+      <SettingsSection
+        id="appearance"
+        title="Aparência"
+        description="Tema da interface neste dispositivo."
       >
-        <h2 id="appearance-title" className="font-semibold">
-          Aparência
-        </h2>
-        <p className="mb-4 text-sm text-muted-foreground">Escolha o tema da interface.</p>
         <RadioGroup
           aria-labelledby="appearance-title"
           value={theme}
@@ -40,7 +47,8 @@ export default function SettingsPage() {
             </Label>
           ))}
         </RadioGroup>
-      </section>
+      </SettingsSection>
+      <DeleteAccountSection />
     </div>
   );
 }

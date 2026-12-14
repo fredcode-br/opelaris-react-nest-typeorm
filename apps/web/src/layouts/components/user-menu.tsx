@@ -1,6 +1,5 @@
-import { Settings, UserRound } from 'lucide-react';
+import { LogOut, Settings } from 'lucide-react';
 import { Link } from 'react-router';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -10,26 +9,28 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { UserAvatar } from '@/features/account/components/user-avatar';
+import { useLogout } from '@/features/auth/api/auth-api';
+import { useAuth } from '@/providers/use-auth';
 
-/**
- * Menu de perfil. Na Etapa 4 recebe o usuário autenticado (nome, e-mail, foto) e a ação "Sair".
- */
+/** Menu da conta: quem está conectado, configurações e sair. */
 export function UserMenu() {
+  const { user } = useAuth();
+  const logout = useLogout();
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="rounded-full" aria-label="Menu da conta">
-          <Avatar className="size-8">
-            <AvatarFallback className="bg-accent text-primary">
-              <UserRound aria-hidden className="size-4" />
-            </AvatarFallback>
-          </Avatar>
+        {/* Nome pelo texto oculto (não aria-label): as iniciais visíveis são decorativas. */}
+        <Button variant="ghost" size="icon" className="rounded-full">
+          <UserAvatar />
+          <span className="sr-only">Menu da conta</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="font-normal">
-          <span className="block font-medium">Minha conta</span>
-          <span className="block text-xs text-muted-foreground">Entrada com e-mail em breve</span>
+          <span className="block truncate font-medium">{user?.fullName}</span>
+          <span className="block truncate text-xs text-muted-foreground">{user?.email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
@@ -37,6 +38,10 @@ export function UserMenu() {
             <Settings aria-hidden />
             Configurações
           </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={logout.isPending} onSelect={() => logout.mutate()}>
+          <LogOut aria-hidden />
+          Sair
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

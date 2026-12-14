@@ -20,9 +20,16 @@ PostgreSQL 19 + TypeORM 1.x. Modelo lógico completo aprovado: `ETAPA_1_PLANEJAM
 - Toda migration tem `down` funcional — os testes de integração aplicam, revertem todas e reaplicam.
 - Comandos (após `pnpm build`): `pnpm db:migrate`, `pnpm db:revert`, `pnpm --filter @opelaris/api db:migrations` (status).
 
-| Migration                          | Conteúdo                                                                     |
-| ---------------------------------- | ---------------------------------------------------------------------------- |
-| `1797206400000-initial-extensions` | Extensões `citext` (e-mails) e `pg_trgm` (pesquisa em descrição/observações) |
+| Migration                           | Conteúdo                                                                                                                                                                                                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `1797206400000-initial-extensions`  | Extensões `citext` (e-mails) e `pg_trgm` (pesquisa em descrição/observações)                                                                                                                                                                                                                |
+| `1797292800000-identity-and-access` | `users` (e-mail `citext` único, telefone E.164 com `CHECK`, hash Argon2id, consentimento), `workspaces` (moeda BRL), `memberships`, `sessions` (refresh em hash, família por dispositivo, expiração/rotação/revogação), `user_tokens` (tokens de e-mail em hash, uso único), `audit_events` |
+
+## Identidade e acesso (Etapa 4)
+
+- Cadastro cria usuário + workspace "Pessoal" + vínculo `owner` numa transação.
+- Excluir o usuário apaga em cascata workspace, vínculos, sessões e tokens; `audit_events.actor_user_id` vira `NULL`.
+- Não há colunas `theme` (preferência fica no dispositivo) nem `deleted_at` (exclusão é imediata — ADR-026). Categorias padrão do workspace entram na Etapa 5, junto com a tabela de categorias.
 
 ## Bancos locais
 

@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { Outlet } from 'react-router';
 import { PageLoader } from '@/components/page-loader';
+import { VerifyEmailBanner } from '@/features/account/components/verify-email-banner';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { cn } from '@/lib/cn';
 import { AppHeader } from './components/app-header';
@@ -30,6 +31,7 @@ export function AppLayout() {
         )}
       >
         <AppHeader sidebarCollapsed={collapsed} onToggleSidebar={() => setCollapsed(!collapsed)} />
+        <VerifyEmailBanner />
         <main
           id="conteudo"
           tabIndex={-1}

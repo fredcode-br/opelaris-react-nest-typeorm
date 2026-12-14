@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 14/12/2026 — fim da Etapa 3.
+Última atualização: 14/12/2026 — fim da Etapa 4.
 
 ## Concluído
 
@@ -29,22 +29,35 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 - `@opelaris/shared`: `shiftYearMonth`, `currentYearMonth`. Web: 502/503/504 sem corpo padrão → "servidor indisponível".
 - Testes: web 36 unitários/componentes; E2E 36 (+4 ignorados por dispositivo) incluindo axe nos dois temas.
 
+### Etapa 4 — Autenticação e usuários ✅
+
+- Banco: migration `identity-and-access` (usuários, workspaces, vínculos, sessões, tokens de e-mail, auditoria), com `down` testado.
+- API: cadastro (cria o ambiente "Pessoal"), login, "manter conectado", renovação com rotação e detecção de reuso, logout, guard global, CSRF nos endpoints com cookie, limite estrito de tentativas, confirmação de e-mail (não bloqueante), recuperação de senha, perfil (nome, telefone, foto), troca de e-mail confirmada no novo endereço, troca de senha, dispositivos conectados, exclusão imediata da conta com auditoria anônima. E-mails por arquivo (dev), SMTP (produção) ou memória (testes).
+- Web: telas Entrar, Criar conta, Recuperar senha, Criar nova senha, Confirmar e-mail/novo e-mail, Termos e Privacidade (preliminares); rotas protegidas com retorno ao destino; sessão em memória com renovação automática e logout entre abas; aviso para confirmar o e-mail; menu da conta com nome, foto e "Sair"; Configurações com Perfil, E-mail, Senha, Dispositivos conectados, Aparência e Excluir conta.
+- `@opelaris/shared`: telefone brasileiro (E.164), esquemas e contratos de autenticação.
+- Testes: shared 39, API 21 unitários + 37 de integração, web 53, E2E 70 (+4 por dispositivo) com a API real.
+
 ## Em andamento
 
 Nada.
 
 ## Pendências
 
-| #   | Pendência                                                                | Motivo                                                         | Ação                                                                  |
-| --- | ------------------------------------------------------------------------ | -------------------------------------------------------------- | --------------------------------------------------------------------- |
-| P-2 | CI nunca executado                                                       | Repositório ainda não está no GitHub (push só com autorização) | Criar repositório e enviar quando o PO autorizar                      |
-| P-3 | `docker-compose.yml` não validado localmente                             | Sem Docker na máquina                                          | Validado indiretamente pelo CI (mesma imagem) ou quando houver Docker |
-| P-4 | Dockerfiles de produção da API e da web                                  | Dependem do destino de hospedagem                              | Etapa 9                                                               |
-| P-5 | Atualizar o documento oficial v0.3 (Express → NestJS, decisões Q-1…Q-12) | Documento é do PO                                              | Próxima revisão do documento                                          |
-| P-7 | Opções do lançamento rápido desabilitadas ("Em breve")                   | Formulários dependem dos módulos financeiros                   | Etapas 5 e 6                                                          |
+| #    | Pendência                                                                | Motivo                                                         | Ação                                                                  |
+| ---- | ------------------------------------------------------------------------ | -------------------------------------------------------------- | --------------------------------------------------------------------- |
+| P-2  | CI nunca executado                                                       | Repositório ainda não está no GitHub (push só com autorização) | Criar repositório e enviar quando o PO autorizar                      |
+| P-3  | `docker-compose.yml` não validado localmente                             | Sem Docker na máquina                                          | Validado indiretamente pelo CI (mesma imagem) ou quando houver Docker |
+| P-4  | Dockerfiles de produção da API e da web                                  | Dependem do destino de hospedagem                              | Etapa 9                                                               |
+| P-5  | Atualizar o documento oficial v0.3 (Express → NestJS, decisões Q-1…Q-12) | Documento é do PO                                              | Próxima revisão do documento                                          |
+| P-7  | Opções do lançamento rápido desabilitadas ("Em breve")                   | Formulários dependem dos módulos financeiros                   | Etapas 5 e 6                                                          |
+| P-8  | Provedor de e-mail de produção (SMTP) não definido                       | Q-6: decisão na implantação                                    | Etapa 9                                                               |
+| P-9  | Termos de uso e política de privacidade em versão preliminar             | L-16: precisam de revisão jurídica antes da publicação         | Revisão pelo PO/jurídico antes da Etapa 9                             |
+| P-10 | Fotos de perfil em disco local                                           | Armazenamento de objetos depende da hospedagem                 | Etapa 9                                                               |
+| P-11 | Envio de foto não tem teste E2E (coberto na integração)                  | Seleção de arquivo pelo navegador não automatizada nesta etapa | Avaliar na Etapa 9                                                    |
 
 ## Problemas identificados
 
+- Etapa 4: `getByLabel` exato não casa com rótulos que têm o asterisco de obrigatório (E2E usam o papel `textbox`); axe acusou as iniciais visíveis no botão com `aria-label` (trocado por texto oculto); o `multer` não é dependência direta (tipo local do arquivo recebido).
 - shadcn CLI adicionou um pacote npm inexistente "cn" e o next-themes: removidos (imports para `@/lib/cn`; tema próprio).
 - Vite 8 bloqueia dois servidores de desenvolvimento do mesmo projeto: E2E usa `--bypass-lock` (porta própria).
 - axe encontrou: SVG do Recharts focável dentro de área oculta, `aria-label` em `div` sem papel e etiquetas de situação com contraste < 4,5:1 — todos corrigidos.
@@ -55,7 +68,7 @@ Nada.
 
 ## Próximas etapas
 
-1. Etapa 4 — Autenticação e usuários.
+1. Etapa 5 — Contas, categorias e movimentações.
 
 ## Histórico
 

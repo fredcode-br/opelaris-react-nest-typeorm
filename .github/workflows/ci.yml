@@ -36,6 +36,9 @@ jobs:
     env:
       DATABASE_URL: postgres://opelaris:opelaris_ci@localhost:5432/opelaris_test
       DATABASE_URL_TEST: postgres://opelaris:opelaris_ci@localhost:5432/opelaris_test
+      # Segredo só para o CI (valor descartável, não é usado em nenhum ambiente real).
+      JWT_ACCESS_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+      MAIL_TRANSPORT: memory
 
     steps:
       - uses: actions/checkout@v5

@@ -26,6 +26,10 @@
 - Prefira o terminal com Git Bash ou PowerShell 7 para scripts; no PowerShell 5.1 não use `Set-Content` em arquivos UTF-8.
 - Mantenha o projeto fora do OneDrive (sincronizar `node_modules` quebra o pnpm).
 
+## E-mails em desenvolvimento
+
+Com `MAIL_TRANSPORT=file` (padrão), cada e-mail vira um arquivo `.eml` em `apps/api/.data/outbox/` — abra no cliente de e-mail ou copie o link (`…#token=…`). A pasta `.data/` (e-mails e fotos de perfil) não vai para o git.
+
 ## Variáveis de ambiente
 
 Documentadas em `.env.example`. A API valida tudo na inicialização (`apps/api/src/config/env.ts`) e falha com o nome da variável inválida, sem mostrar o valor.

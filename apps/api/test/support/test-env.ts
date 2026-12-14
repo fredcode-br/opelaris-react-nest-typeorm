@@ -1,4 +1,6 @@
 import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT_ENV_FILE = fileURLToPath(new URL('../../../../.env', import.meta.url));
@@ -26,5 +28,12 @@ export function applyTestEnv(): string {
   process.env.LOG_LEVEL = 'silent';
   process.env.SWAGGER_ENABLED = 'true';
   process.env.CORS_ORIGINS = 'http://localhost:5173';
+  process.env.JWT_ACCESS_SECRET ??= 'test-only-secret-with-at-least-32-characters';
+  process.env.MAIL_TRANSPORT = 'memory';
+  process.env.APP_URL = 'http://localhost:5173';
+  // Limite alto: cada teste cadastra usuários; o limite real tem teste próprio.
+  process.env.AUTH_RATE_LIMIT = '10000';
+  process.env.COOKIE_SECURE = 'false';
+  process.env.STORAGE_DIR = join(tmpdir(), 'opelaris-test-uploads');
   return testUrl;
 }

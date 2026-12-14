@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/fixtures';
 
 test.describe('Aplicação web', () => {
   test('carrega o início com a identidade do produto', async ({ page }) => {

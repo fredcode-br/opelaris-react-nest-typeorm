@@ -81,3 +81,43 @@ Rotas do menu já existem para a navegação ser testável, mas mostram somente 
 ## ADR-020 — Situação de limites e metas vem da API
 
 `BudgetProgress` recebe situação (dentro, atenção, atingido, excedido, em andamento, atingida) e saldo calculados pelo backend (regra 4 do CLAUDE.md); o componente só apresenta.
+
+## ADR-021 — Sessões: access token em memória + refresh opaco rotativo em cookie
+
+Access token JWT HS256 de 15 min (`sub`, `wid`, `sid`), guardado só em memória no navegador (nunca em `localStorage`). Refresh token opaco de 256 bits, salvo no banco apenas como SHA-256, em cookie `HttpOnly; SameSite=Strict; Path=/api/v1/auth` (`Secure` em produção). Cada uso gira o token; cada `family_id` é um dispositivo. Reuso de token já girado revoga a família inteira (roubo provável), exceto numa janela de 15 s, que só recusa (abas/requisições simultâneas). "Manter conectado": cookie persistente de 30 dias renovado a cada uso; sem ele, cookie de sessão do navegador e validade absoluta de 12 h. O guard global confere no banco se a sessão segue ativa, para logout, troca de senha e exclusão valerem na hora. No navegador, uma renovação por vez (Web Locks + promessa única) e logout propagado entre abas (BroadcastChannel).
+
+## ADR-022 — CSRF nos endpoints com cookie
+
+`/auth/refresh` e `/auth/logout` exigem o cabeçalho `X-Opelaris-Client: web` (força preflight CORS) e, quando há `Origin`, que ela esteja em `CORS_ORIGINS`/`APP_URL`, além do `SameSite=Strict`. Os demais endpoints usam Bearer e não são suscetíveis a CSRF.
+
+## ADR-023 — Argon2id via `@node-rs/argon2`
+
+Binário pré-compilado (sem etapa de compilação nem script de instalação), parâmetros OWASP (m = 19 MiB, t = 2, p = 1; ~17 ms por hash nesta máquina). Login com e-mail inexistente verifica um hash fictício para igualar o tempo de resposta (não revela contas).
+
+## ADR-024 — E-mails: transportes `file`, `smtp` e `memory`
+
+Desenvolvimento grava `.eml` em `.data/outbox` (sem Docker/Mailpit na máquina do PO); produção exige `smtp` (provedor definido na Etapa 9, Q-6); testes usam memória. Links levam o token no fragmento (`#token=`), que não vai a servidores nem ao cabeçalho Referer, e o app o remove da barra de endereço ao ler. Tokens de uso único, salvos como hash; confirmação e troca de e-mail valem 24 h, recuperação 30 min (RN029); um novo pedido invalida o anterior.
+
+## ADR-025 — Troca de e-mail confirmada no novo endereço
+
+O e-mail só muda depois do clique no link enviado ao novo endereço; o endereço atual recebe um aviso do pedido. Evita perder a conta por erro de digitação e tomada de conta com sessão aberta. Exige a senha atual.
+
+## ADR-026 — Exclusão imediata e definitiva da conta (Q-9)
+
+Requer senha atual e digitar "EXCLUIR". Apaga usuário, workspace (em cascata, inclusive dados financeiros futuros), sessões, tokens e a foto; resta só um registro anônimo `account_deleted` em `audit_events` (sem usuário, workspace ou e-mail). Sem `deleted_at` — não há período de retenção aprovado.
+
+## ADR-027 — Foto de perfil reprocessada no servidor
+
+Upload de até 5 MB (JPG, PNG, WebP) é decodificado e convertido pelo `sharp` em WebP 256×256 (remove metadados como EXIF/GPS e descarta arquivos que não são imagem). Armazenamento local em `STORAGE_DIR` por trás de `StorageService` (troca por armazenamento de objetos na Etapa 9). A foto é servida só ao próprio usuário por `GET /users/me/avatar` autenticado.
+
+## ADR-028 — Limites de requisição configuráveis
+
+Limite global por IP (`RATE_LIMIT`, padrão 120/min) e limite estrito nas rotas de login, cadastro, recuperação e reenvio (`AUTH_RATE_LIMIT`, padrão 10/min). Os E2E sobem uma API própria (porta 3100, banco `_test`) com limites altos, pois cada teste cria uma conta; os limites reais têm teste de integração.
+
+## ADR-029 — Confirmação de e-mail não bloqueante
+
+Conforme o plano aprovado: a conta funciona sem confirmar; um aviso com "Reenviar link" fica no topo até a confirmação. Redefinir a senha pelo e-mail também confirma o endereço (comprova a posse).
+
+## ADR-030 — Termos e política de privacidade em versão preliminar
+
+Textos redigidos a partir do comportamento real do sistema (dados coletados, finalidade, cookie essencial, exclusão), marcados na própria página como "versão preliminar, sujeita a revisão jurídica" (L-16). O cadastro grava `terms_accepted_at` e `privacy_policy_version = 2026-12-14`.

@@ -1,4 +1,5 @@
 import type { ApiErrorBody, ApiErrorDetail } from '@opelaris/shared';
+import { authSession, CLIENT_HEADER } from './auth-session';
 
 export const API_BASE_PATH = '/api/v1';
 
@@ -32,37 +33,63 @@ function isApiErrorBody(value: unknown): value is ApiErrorBody {
   );
 }
 
-/** Cliente HTTP único da aplicação. Toda chamada à API passa por aqui. */
-export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  headers.set('Accept', 'application/json');
-  if (init.body !== undefined && !headers.has('Content-Type')) {
+export interface ApiRequestInit extends RequestInit {
+  /** Resposta binária (ex.: foto de perfil). */
+  responseType?: 'json' | 'blob';
+}
+
+async function send(path: string, init: ApiRequestInit): Promise<Response> {
+  const { responseType, ...requestInit } = init;
+  const headers = new Headers(requestInit.headers);
+  headers.set('Accept', responseType === 'blob' ? 'image/*' : 'application/json');
+  const isForm = typeof FormData !== 'undefined' && requestInit.body instanceof FormData;
+  if (requestInit.body !== undefined && !isForm && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
+  const token = authSession.getAccessToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (path.startsWith('/auth/')) {
+    for (const [name, value] of Object.entries(CLIENT_HEADER)) headers.set(name, value);
+  }
 
-  let response: Response;
   try {
-    response = await fetch(`${API_BASE_PATH}${path}`, {
-      ...init,
+    return await fetch(`${API_BASE_PATH}${path}`, {
+      ...requestInit,
       headers,
       credentials: 'same-origin',
     });
   } catch {
     throw new ApiError(0, 'NETWORK_ERROR', NETWORK_ERROR_MESSAGE);
   }
+}
 
-  if (response.status === 204) return undefined as T;
-
+async function toApiError(response: Response): Promise<ApiError> {
   const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    if (isApiErrorBody(body)) {
-      throw new ApiError(response.status, body.error.code, body.error.message, body.error.details);
-    }
-    // 502/503/504 sem o corpo padrão: o proxy ou gateway não alcançou a API.
-    if (response.status >= 502 && response.status <= 504) {
-      throw new ApiError(response.status, 'SERVICE_UNAVAILABLE', UNAVAILABLE_ERROR_MESSAGE);
-    }
-    throw new ApiError(response.status, 'UNKNOWN_ERROR', UNKNOWN_ERROR_MESSAGE);
+  if (isApiErrorBody(body)) {
+    return new ApiError(response.status, body.error.code, body.error.message, body.error.details);
   }
-  return body as T;
+  // 502/503/504 sem o corpo padrão: o proxy ou gateway não alcançou a API.
+  if (response.status >= 502 && response.status <= 504) {
+    return new ApiError(response.status, 'SERVICE_UNAVAILABLE', UNAVAILABLE_ERROR_MESSAGE);
+  }
+  return new ApiError(response.status, 'UNKNOWN_ERROR', UNKNOWN_ERROR_MESSAGE);
+}
+
+/**
+ * Cliente HTTP único da aplicação. Toda chamada à API passa por aqui.
+ * Com sessão ativa envia o access token; se ele expirou, renova uma vez e repete.
+ */
+export async function apiRequest<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
+  const hadToken = authSession.getAccessToken() !== null;
+  let response = await send(path, init);
+
+  if (response.status === 401 && hadToken && !path.startsWith('/auth/')) {
+    if (await authSession.refresh()) response = await send(path, init);
+    else if (authSession.getSnapshot().status === 'authenticated') authSession.end('expired');
+  }
+
+  if (!response.ok) throw await toApiError(response);
+  if (response.status === 204) return undefined as T;
+  if (init.responseType === 'blob') return (await response.blob()) as T;
+  return (await response.json()) as T;
 }

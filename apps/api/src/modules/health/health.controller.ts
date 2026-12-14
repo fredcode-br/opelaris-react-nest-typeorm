@@ -8,10 +8,12 @@ import {
 import { SkipThrottle } from '@nestjs/throttler';
 import type { HealthResponse } from '@opelaris/shared';
 import { DataSource } from 'typeorm';
+import { Public } from '../../common/auth/decorators.js';
 import { AppException } from '../../common/exceptions/app.exception.js';
 
 @ApiTags('Sistema')
 @SkipThrottle()
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(private readonly dataSource: DataSource) {}

@@ -2,7 +2,7 @@
 
 - Base: `/api/v1` · Documentação interativa: `/api/docs` (JSON em `/api/docs-json`), ligada por padrão fora de produção (`SWAGGER_ENABLED`).
 - Formato: JSON. Corpo máximo: 100 KB.
-- Autenticação (Etapa 4): `Authorization: Bearer <access token>`; refresh por cookie HttpOnly restrito a `/api/v1/auth`.
+- Autenticação: `Authorization: Bearer <access token>` (15 min) em todas as rotas, exceto as marcadas como públicas abaixo. Renovação por cookie `opelaris_refresh` (HttpOnly, restrito a `/api/v1/auth`); `refresh` e `logout` exigem o cabeçalho `X-Opelaris-Client: web` (ADR-021/022).
 
 ## Padrão de erro
 
@@ -16,18 +16,18 @@
 }
 ```
 
-| Status | Código                            | Quando                               |
-| ------ | --------------------------------- | ------------------------------------ |
-| 400    | `VALIDATION_ERROR`, `BAD_REQUEST` | Dados inválidos / JSON malformado    |
-| 401    | `UNAUTHORIZED`                    | Sem sessão válida                    |
-| 403    | `FORBIDDEN`                       | Ação não permitida                   |
-| 404    | `NOT_FOUND`                       | Inexistente **ou de outro usuário**  |
-| 409    | `CONFLICT` + códigos de domínio   | Duplicidade, estado incompatível     |
-| 413    | `PAYLOAD_TOO_LARGE`               | Corpo acima do limite                |
-| 422    | códigos de domínio                | Regra de negócio violada             |
-| 429    | `TOO_MANY_REQUESTS`               | Rate limit (global: 120/min por IP)  |
-| 500    | `INTERNAL_ERROR`                  | Erro inesperado (detalhes só no log) |
-| 503    | `SERVICE_UNAVAILABLE`             | Banco indisponível                   |
+| Status | Código                                   | Quando                                                                            |
+| ------ | ---------------------------------------- | --------------------------------------------------------------------------------- |
+| 400    | `VALIDATION_ERROR`, `BAD_REQUEST`        | Dados inválidos / JSON malformado                                                 |
+| 401    | `SESSION_INVALID`, `INVALID_CREDENTIALS` | Sem sessão válida / login incorreto                                               |
+| 403    | `FORBIDDEN`                              | Ação não permitida (inclui CSRF)                                                  |
+| 404    | `NOT_FOUND`                              | Inexistente **ou de outro usuário**                                               |
+| 409    | `CONFLICT` + códigos de domínio          | Duplicidade, estado incompatível                                                  |
+| 413    | `PAYLOAD_TOO_LARGE`                      | Corpo acima do limite                                                             |
+| 422    | códigos de domínio                       | Regra de negócio violada                                                          |
+| 429    | `TOO_MANY_REQUESTS`                      | Rate limit (global `RATE_LIMIT`, 120/min; autenticação `AUTH_RATE_LIMIT`, 10/min) |
+| 500    | `INTERNAL_ERROR`                         | Erro inesperado (detalhes só no log)                                              |
+| 503    | `SERVICE_UNAVAILABLE`                    | Banco indisponível                                                                |
 
 Mensagens são sempre em pt-BR e prontas para exibir. Cada resposta traz `x-request-id` para correlacionar com os logs.
 
@@ -42,8 +42,33 @@ Query `page` (≥1, padrão 1) e `pageSize` (1–100, padrão 20); resposta `{ i
 
 ## Endpoints
 
-| Método | Rota      | Descrição                         | Etapa |
-| ------ | --------- | --------------------------------- | ----- |
-| GET    | `/health` | Disponibilidade da API e do banco | 2 ✅  |
+Pública = não exige access token. Limite estrito = `AUTH_RATE_LIMIT`.
 
-Contratos planejados (doc §8.4): `/auth/*`, `/me`, `/demo`, `/accounts`, `/categories`, `/transactions`, `/transfers`, `/cards`, `/purchases`, `/invoices`, `/budgets`, `/dashboard`.
+| Método | Rota                         | Descrição                                                           | Acesso                      | Etapa |
+| ------ | ---------------------------- | ------------------------------------------------------------------- | --------------------------- | ----- |
+| GET    | `/health`                    | Disponibilidade da API e do banco                                   | Pública                     | 2 ✅  |
+| POST   | `/auth/register`             | Cadastro (nome, e-mail, telefone, senha, aceite) → sessão           | Pública, limite estrito     | 4 ✅  |
+| POST   | `/auth/login`                | Entrar (`rememberMe` opcional) → `{ accessToken, expiresIn, user }` | Pública, limite estrito     | 4 ✅  |
+| POST   | `/auth/refresh`              | Novo access token (gira o cookie)                                   | Cookie + cabeçalho CSRF     | 4 ✅  |
+| POST   | `/auth/logout`               | Encerra a sessão deste dispositivo (204)                            | Cookie + cabeçalho CSRF     | 4 ✅  |
+| POST   | `/auth/verify-email`         | Confirma o e-mail `{ token }` (204)                                 | Pública                     | 4 ✅  |
+| POST   | `/auth/verify-email/resend`  | Reenvia a confirmação (204)                                         | Autenticada, limite estrito | 4 ✅  |
+| POST   | `/auth/forgot-password`      | Envia link de recuperação; sempre 204                               | Pública, limite estrito     | 4 ✅  |
+| POST   | `/auth/reset-password`       | Nova senha `{ token, password }`; encerra todas as sessões (204)    | Pública, limite estrito     | 4 ✅  |
+| POST   | `/auth/confirm-email-change` | Confirma o novo e-mail `{ token }` (204)                            | Pública                     | 4 ✅  |
+| GET    | `/users/me`                  | Perfil (`UserProfile`)                                              | Autenticada                 | 4 ✅  |
+| PATCH  | `/users/me`                  | Atualiza nome e telefone                                            | Autenticada                 | 4 ✅  |
+| POST   | `/users/me/email-change`     | Pede troca de e-mail `{ newEmail, currentPassword }`                | Autenticada                 | 4 ✅  |
+| DELETE | `/users/me/email-change`     | Cancela a troca pendente                                            | Autenticada                 | 4 ✅  |
+| POST   | `/users/me/password`         | Troca a senha; encerra as outras sessões (204)                      | Autenticada                 | 4 ✅  |
+| PUT    | `/users/me/avatar`           | Foto (multipart `file`, ≤ 5 MB, JPG/PNG/WebP)                       | Autenticada                 | 4 ✅  |
+| GET    | `/users/me/avatar`           | Foto em WebP 256×256                                                | Autenticada                 | 4 ✅  |
+| DELETE | `/users/me/avatar`           | Remove a foto                                                       | Autenticada                 | 4 ✅  |
+| DELETE | `/users/me`                  | Exclui a conta `{ currentPassword, confirmation: "EXCLUIR" }` (204) | Autenticada                 | 4 ✅  |
+| GET    | `/sessions`                  | Dispositivos conectados (`SessionInfo[]`, atual primeiro)           | Autenticada                 | 4 ✅  |
+| DELETE | `/sessions/:id`              | Desconecta um dispositivo (de outro usuário → 404)                  | Autenticada                 | 4 ✅  |
+| DELETE | `/sessions`                  | Desconecta todos os outros dispositivos                             | Autenticada                 | 4 ✅  |
+
+Códigos de domínio da Etapa 4: `EMAIL_IN_USE` (409), `SAME_EMAIL`, `WRONG_PASSWORD`, `INVALID_LINK`, `INVALID_IMAGE` (422).
+
+Contratos planejados (doc §8.4): `/demo`, `/accounts`, `/categories`, `/transactions`, `/transfers`, `/cards`, `/purchases`, `/invoices`, `/budgets`, `/dashboard`.
