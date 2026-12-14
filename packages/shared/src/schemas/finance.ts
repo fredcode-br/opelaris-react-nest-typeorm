@@ -39,6 +39,7 @@ export const ICON_NAMES = [
   'wallet',
   'piggy-bank',
   'circle-ellipsis',
+  'credit-card',
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
@@ -273,9 +274,178 @@ export const transferListQuerySchema = z.object({
   status: z.enum(TRANSFER_STATUSES).optional(),
 });
 
+// ---------- Cartões de crédito (LR007) ----------
+
+export const CARD_BRANDS = ['visa', 'mastercard', 'elo', 'amex', 'hipercard', 'other'] as const;
+export type CardBrand = (typeof CARD_BRANDS)[number];
+
+export const CARD_BRAND_LABELS: Record<CardBrand, string> = {
+  visa: 'Visa',
+  mastercard: 'Mastercard',
+  elo: 'Elo',
+  amex: 'American Express',
+  hipercard: 'Hipercard',
+  other: 'Outra',
+};
+
+/** Máximo de parcelas aceito numa compra (decisão técnica, ADR-045). */
+export const MAX_INSTALLMENTS = 48;
+
+const daySchema = (label: string) =>
+  z
+    .number({ message: `Informe o dia de ${label}.` })
+    .int({ message: `Informe o dia de ${label}.` })
+    .min(1, { message: 'Use um dia entre 1 e 31.' })
+    .max(31, { message: 'Use um dia entre 1 e 31.' });
+
+/**
+ * Nunca há campo para número do cartão, CVV ou senha (RF071): só dados de identificação
+ * que não permitem uso do cartão.
+ */
+const cardFields = {
+  name: requiredText('o nome do cartão', 60),
+  institution: optionalText(80),
+  brand: z.enum(CARD_BRANDS, { message: 'Escolha a bandeira.' }),
+  limitCents: positiveCentsSchema,
+  closingDay: daySchema('fechamento'),
+  dueDay: daySchema('vencimento'),
+  /** Conta sugerida para pagar as faturas (RF064). */
+  defaultAccountId: uuidSchema.nullish().transform((value) => value ?? null),
+  color: colorSchema,
+  icon: iconSchema,
+  description: optionalText(255),
+};
+
+export const cardCreateSchema = z.object(cardFields);
+
+/** Q-16: ao mudar fechamento/vencimento, o usuário escolhe se vale já na fatura atual. */
+export const CYCLE_CHANGE_SCOPES = ['current', 'next'] as const;
+export type CycleChangeScope = (typeof CYCLE_CHANGE_SCOPES)[number];
+
+export const cardUpdateSchema = z.object({
+  ...cardFields,
+  cycleChange: z
+    .enum(CYCLE_CHANGE_SCOPES)
+    .nullish()
+    .transform((value) => value ?? null),
+  version: versionSchema,
+});
+
+// ---------- Compras no cartão e parcelas (LR009) ----------
+
+export const PURCHASE_STATUSES = ['active', 'canceled'] as const;
+export type PurchaseStatus = (typeof PURCHASE_STATUSES)[number];
+
+const installmentsSchema = z
+  .number({ message: 'Informe a quantidade de parcelas.' })
+  .int({ message: 'Informe a quantidade de parcelas.' })
+  .min(1, { message: 'Use pelo menos 1 parcela.' })
+  .max(MAX_INSTALLMENTS, { message: `Use até ${MAX_INSTALLMENTS} parcelas.` });
+
+const purchaseFields = {
+  cardId: uuidSchema,
+  description: requiredText('a descrição', 120),
+  totalCents: positiveCentsSchema,
+  date: isoDateSchema,
+  installments: installmentsSchema,
+  categoryId: uuidSchema,
+  notes: optionalText(1000),
+  /** Q-18: parcelas já pagas antes de usar o Opelaris (as primeiras). */
+  paidOutsideCount: z.number().int().min(0).default(0),
+  /** UC004: compra acima do limite disponível só com confirmação. */
+  confirmOverLimit: z.boolean().default(false),
+};
+
+type PurchaseShape = { totalCents: number; installments: number; paidOutsideCount: number };
+const purchaseRefinements = <T extends z.ZodType<PurchaseShape>>(schema: T) =>
+  schema
+    .refine((value) => value.totalCents >= value.installments, {
+      message: 'O total precisa ter pelo menos R$ 0,01 por parcela.',
+      path: ['installments'],
+    })
+    .refine((value) => value.paidOutsideCount <= value.installments, {
+      message: 'Não pode ser maior que a quantidade de parcelas.',
+      path: ['paidOutsideCount'],
+    });
+
+export const purchaseCreateSchema = purchaseRefinements(z.object(purchaseFields));
+
+export const purchaseUpdateSchema = purchaseRefinements(
+  z.object({ ...purchaseFields, version: versionSchema }),
+);
+
+/** Estorno parcial: crédito vinculado na próxima fatura aberta (RF091, RN025). */
+export const purchaseRefundSchema = z.object({ amountCents: positiveCentsSchema });
+
+/** Antecipação feita na instituição (RF092, L-5). */
+export const purchaseAnticipateSchema = z.object({
+  count: z
+    .number({ message: 'Informe quantas parcelas.' })
+    .int()
+    .min(1, { message: 'Antecipe pelo menos 1 parcela.' }),
+  /** Desconto concedido, lançado como crédito vinculado. */
+  discountCents: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
+});
+
+export const purchaseListQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+    cardId: optionalUuid,
+    from: optionalDate,
+    to: optionalDate,
+    categoryId: optionalUuid,
+    status: z.enum(PURCHASE_STATUSES).optional(),
+    minCents: optionalCents,
+    maxCents: optionalCents,
+    q: z.string().trim().max(100).optional(),
+  })
+  .refine((query) => !query.from || !query.to || query.from <= query.to, {
+    message: 'A data inicial deve ser anterior à final.',
+    path: ['to'],
+  });
+
+/** Prévia das parcelas e faturas antes de salvar a compra. */
+export const cardScheduleQuerySchema = z.object({
+  date: isoDateSchema,
+  installments: z.coerce.number().int().min(1).max(MAX_INSTALLMENTS).default(1),
+  totalCents: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
+});
+
+// ---------- Faturas (LR008) ----------
+
+export const INVOICE_STATUSES = ['open', 'closed', 'partial', 'paid'] as const;
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
+  open: 'Aberta',
+  closed: 'Fechada',
+  partial: 'Parcialmente paga',
+  paid: 'Paga',
+};
+
+export const invoicePaymentCreateSchema = z.object({
+  accountId: uuidSchema,
+  amountCents: positiveCentsSchema,
+  paidOn: isoDateSchema,
+});
+
+/** Encargos (juros, multa, IOF, anuidade) lançados manualmente (RF080). */
+export const invoiceChargeCreateSchema = z.object({
+  description: requiredText('a descrição', 120),
+  amountCents: positiveCentsSchema,
+  categoryId: uuidSchema,
+});
+
 // ---------- Extrato ----------
 
-export const STATEMENT_KINDS = ['income', 'expense', 'transfer', 'adjustment'] as const;
+export const STATEMENT_KINDS = [
+  'income',
+  'expense',
+  'transfer',
+  'adjustment',
+  'invoice_payment',
+] as const;
 
 export const statementQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -313,3 +483,19 @@ export type TransferUpdateData = z.output<typeof transferUpdateSchema>;
 export type TransferListQuery = z.output<typeof transferListQuerySchema>;
 export type StatementQuery = z.output<typeof statementQuerySchema>;
 export type StatementKind = (typeof STATEMENT_KINDS)[number];
+
+export type CardCreateInput = z.input<typeof cardCreateSchema>;
+export type CardCreateData = z.output<typeof cardCreateSchema>;
+export type CardUpdateInput = z.input<typeof cardUpdateSchema>;
+export type CardUpdateData = z.output<typeof cardUpdateSchema>;
+export type PurchaseCreateInput = z.input<typeof purchaseCreateSchema>;
+export type PurchaseCreateData = z.output<typeof purchaseCreateSchema>;
+export type PurchaseUpdateInput = z.input<typeof purchaseUpdateSchema>;
+export type PurchaseUpdateData = z.output<typeof purchaseUpdateSchema>;
+export type PurchaseRefundData = z.output<typeof purchaseRefundSchema>;
+export type PurchaseAnticipateInput = z.input<typeof purchaseAnticipateSchema>;
+export type PurchaseAnticipateData = z.output<typeof purchaseAnticipateSchema>;
+export type PurchaseListQuery = z.output<typeof purchaseListQuerySchema>;
+export type CardScheduleQuery = z.output<typeof cardScheduleQuerySchema>;
+export type InvoicePaymentCreateData = z.output<typeof invoicePaymentCreateSchema>;
+export type InvoiceChargeCreateData = z.output<typeof invoiceChargeCreateSchema>;

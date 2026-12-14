@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useAccounts, useCategories } from '../api/finance-api';
+import { useAccounts, useCards, useCategories } from '../api/finance-api';
 import { categoryOptions } from '../lib/category-options';
 
 interface BaseSelectProps {
@@ -25,22 +25,33 @@ interface BaseSelectProps {
 }
 
 /** Contas ativas (a atual continua visível mesmo se arquivada, para edições). */
+const NONE = '__none__';
+
 export function AccountSelect({
   value,
   onChange,
   placeholder = 'Escolha a conta',
+  noneLabel,
   ...props
-}: BaseSelectProps) {
+}: BaseSelectProps & {
+  /** Permite escolher "nenhuma" (valor vazio), com este rótulo. */
+  noneLabel?: string;
+}) {
   const accounts = useAccounts();
   const options = (accounts.data?.items ?? []).filter(
     (item) => !item.archived || item.id === value,
   );
   return (
-    <Select value={value ?? ''} onValueChange={onChange} disabled={props.disabled}>
+    <Select
+      value={value ?? (noneLabel ? NONE : '')}
+      onValueChange={(next) => onChange(next === NONE ? '' : next)}
+      disabled={props.disabled}
+    >
       <SelectTrigger {...props} className="w-full">
         <SelectValue placeholder={accounts.isLoading ? 'Carregando…' : placeholder} />
       </SelectTrigger>
       <SelectContent>
+        {noneLabel && <SelectItem value={NONE}>{noneLabel}</SelectItem>}
         {options.map((account) => (
           <SelectItem key={account.id} value={account.id}>
             <CategoryIcon icon={account.icon} color={account.color} size="sm" />
@@ -92,6 +103,33 @@ export function CategorySelect({
             </SelectGroup>
           ),
         )}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Cartões ativos (o atual continua visível mesmo se arquivado, para edições). */
+export function CardSelect({
+  value,
+  onChange,
+  placeholder = 'Escolha o cartão',
+  ...props
+}: BaseSelectProps) {
+  const cards = useCards();
+  const options = (cards.data?.items ?? []).filter((item) => !item.archived || item.id === value);
+  return (
+    <Select value={value ?? ''} onValueChange={onChange} disabled={props.disabled}>
+      <SelectTrigger {...props} className="w-full">
+        <SelectValue placeholder={cards.isLoading ? 'Carregando…' : placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((card) => (
+          <SelectItem key={card.id} value={card.id}>
+            <CategoryIcon icon={card.icon} color={card.color} size="sm" />
+            {card.name}
+            {card.archived && ' (arquivado)'}
+          </SelectItem>
+        ))}
       </SelectContent>
     </Select>
   );

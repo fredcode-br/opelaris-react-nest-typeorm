@@ -1,5 +1,7 @@
 import type {
   AccountType,
+  CardBrand,
+  PurchaseStatus,
   CategoryType,
   ColorName,
   IconName,
@@ -115,7 +117,7 @@ export class Adjustment {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
-export type EntryKind = 'settlement' | 'transfer' | 'adjustment';
+export type EntryKind = 'settlement' | 'transfer' | 'adjustment' | 'invoice_payment';
 
 /** Ledger imutável: cada linha altera o saldo de uma conta (ADR-008). */
 @Entity({ name: 'account_entries' })
@@ -130,8 +132,110 @@ export class AccountEntry {
   @Column({ name: 'settlement_id', type: 'uuid', nullable: true }) settlementId!: string | null;
   @Column({ name: 'transfer_id', type: 'uuid', nullable: true }) transferId!: string | null;
   @Column({ name: 'adjustment_id', type: 'uuid', nullable: true }) adjustmentId!: string | null;
+  @Column({ name: 'invoice_payment_id', type: 'uuid', nullable: true })
+  invoicePaymentId!: string | null;
   @Column({ name: 'reverses_entry_id', type: 'uuid', nullable: true })
   reversesEntryId!: string | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
+@Entity({ name: 'credit_cards' })
+export class CreditCard {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'workspace_id', type: 'uuid' }) workspaceId!: string;
+  @Column({ type: 'varchar', length: 60 }) name!: string;
+  @Column({ type: 'varchar', length: 80, nullable: true }) institution!: string | null;
+  @Column({ type: 'varchar', length: 20 }) brand!: CardBrand;
+  @Column({ name: 'limit_cents', type: 'bigint', transformer: centsTransformer })
+  limitCents!: number;
+  @Column({ name: 'closing_day', type: 'smallint' }) closingDay!: number;
+  @Column({ name: 'due_day', type: 'smallint' }) dueDay!: number;
+  @Column({ name: 'default_account_id', type: 'uuid', nullable: true })
+  defaultAccountId!: string | null;
+  @Column({ type: 'varchar', length: 20 }) color!: ColorName;
+  @Column({ type: 'varchar', length: 40 }) icon!: IconName;
+  @Column({ type: 'varchar', length: 255, nullable: true }) description!: string | null;
+  @Column({ name: 'archived_at', type: 'timestamptz', nullable: true }) archivedAt!: Date | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
+  @VersionColumn() version!: number;
+}
+
+/** Segmento de ciclo: vale para fechamentos depois de `appliesAfter` (RN023, Q-16). */
+@Entity({ name: 'card_cycles' })
+export class CardCycle {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'workspace_id', type: 'uuid' }) workspaceId!: string;
+  @Column({ name: 'card_id', type: 'uuid' }) cardId!: string;
+  @Column({ name: 'closing_day', type: 'smallint' }) closingDay!: number;
+  @Column({ name: 'due_day', type: 'smallint' }) dueDay!: number;
+  @Column({ name: 'applies_after', type: 'date', nullable: true }) appliesAfter!: string | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
+@Entity({ name: 'invoices' })
+export class Invoice {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'workspace_id', type: 'uuid' }) workspaceId!: string;
+  @Column({ name: 'card_id', type: 'uuid' }) cardId!: string;
+  @Column({ name: 'closing_date', type: 'date' }) closingDate!: string;
+  @Column({ name: 'due_date', type: 'date' }) dueDate!: string;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
+@Entity({ name: 'purchases' })
+export class Purchase {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'workspace_id', type: 'uuid' }) workspaceId!: string;
+  @Column({ name: 'card_id', type: 'uuid' }) cardId!: string;
+  @Column({ name: 'category_id', type: 'uuid' }) categoryId!: string;
+  @Column({ type: 'varchar', length: 120 }) description!: string;
+  @Column({ name: 'total_cents', type: 'bigint', transformer: centsTransformer })
+  totalCents!: number;
+  @Column({ name: 'purchase_date', type: 'date' }) date!: string;
+  @Column({ name: 'installments_count', type: 'smallint' }) installments!: number;
+  @Column({ name: 'paid_outside_count', type: 'smallint' }) paidOutsideCount!: number;
+  @Column({ type: 'varchar', length: 1000, nullable: true }) notes!: string | null;
+  @Column({ type: 'varchar', length: 10 }) status!: PurchaseStatus;
+  @Column({ name: 'canceled_at', type: 'timestamptz', nullable: true }) canceledAt!: Date | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
+  @VersionColumn() version!: number;
+}
+
+export type InvoiceItemKind = 'installment' | 'charge' | 'credit';
+
+@Entity({ name: 'invoice_items' })
+export class InvoiceItem {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'workspace_id', type: 'uuid' }) workspaceId!: string;
+  @Column({ name: 'card_id', type: 'uuid' }) cardId!: string;
+  /** Nulo só para parcela paga fora do Opelaris (Q-18). */
+  @Column({ name: 'invoice_id', type: 'uuid', nullable: true }) invoiceId!: string | null;
+  @Column({ type: 'varchar', length: 12 }) kind!: InvoiceItemKind;
+  @Column({ name: 'purchase_id', type: 'uuid', nullable: true }) purchaseId!: string | null;
+  @Column({ name: 'installment_number', type: 'smallint', nullable: true })
+  installmentNumber!: number | null;
+  /** Créditos são negativos. */
+  @Column({ name: 'amount_cents', type: 'bigint', transformer: centsTransformer })
+  amountCents!: number;
+  @Column({ name: 'category_id', type: 'uuid' }) categoryId!: string;
+  @Column({ type: 'varchar', length: 120 }) description!: string;
+  @Column({ name: 'anticipated_at', type: 'timestamptz', nullable: true })
+  anticipatedAt!: Date | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
+@Entity({ name: 'invoice_payments' })
+export class InvoicePayment {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'workspace_id', type: 'uuid' }) workspaceId!: string;
+  @Column({ name: 'invoice_id', type: 'uuid' }) invoiceId!: string;
+  @Column({ name: 'account_id', type: 'uuid' }) accountId!: string;
+  @Column({ name: 'amount_cents', type: 'bigint', transformer: centsTransformer })
+  amountCents!: number;
+  @Column({ name: 'paid_on', type: 'date' }) paidOn!: string;
+  @Column({ name: 'reversed_at', type: 'timestamptz', nullable: true }) reversedAt!: Date | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
@@ -143,4 +247,10 @@ export const FINANCE_ENTITIES = [
   Transfer,
   Adjustment,
   AccountEntry,
+  CreditCard,
+  CardCycle,
+  Invoice,
+  Purchase,
+  InvoiceItem,
+  InvoicePayment,
 ];

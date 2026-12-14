@@ -22,7 +22,7 @@ interface QuickAddOption {
   label: string;
   description: string;
   icon: LucideIcon;
-  /** Disponibilidade real: a compra no cartão chega com o módulo de cartões (Etapa 6). */
+  /** Disponibilidade real: atalhos de módulos ainda não entregues aparecem como "Em breve". */
   available: boolean;
 }
 
@@ -54,7 +54,7 @@ const OPTIONS: QuickAddOption[] = [
     label: 'Compra no cartão',
     description: 'À vista ou parcelada',
     icon: CreditCard,
-    available: false,
+    available: true,
   },
 ];
 
@@ -92,6 +92,8 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
                   onClick={() => {
                     setIsOpen(false);
                     if (id === 'transfer') forms.open({ kind: 'transfer-form', draft: {} });
+                    else if (id === 'card-purchase')
+                      forms.open({ kind: 'purchase-form', draft: {} });
                     else if (id === 'expense' || id === 'income') {
                       forms.open({ kind: 'transaction-form', draft: { type: id } });
                     }

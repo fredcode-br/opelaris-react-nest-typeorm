@@ -1,15 +1,15 @@
 import { expect, test } from './support/fixtures';
 
-/** Áreas já entregues (Etapa 5). */
+/** Áreas já entregues (Etapas 5 e 6). */
 const READY = [
   { name: 'Movimentações', url: '/movimentacoes' },
   { name: 'Contas', url: '/contas' },
   { name: 'Categorias', url: '/categorias' },
+  { name: 'Cartões', url: '/cartoes' },
 ];
 
 /** Áreas das próximas etapas: página honesta com a etapa de entrega. */
 const AREAS = [
-  { name: 'Cartões', url: '/cartoes', stage: 6 },
   { name: 'Gastos por categoria', url: '/gastos', stage: 7 },
   { name: 'Planejamento', url: '/planejamento', stage: 7 },
 ];
@@ -69,7 +69,7 @@ test.describe('Navegação', () => {
     await page.getByRole('button', { name: 'Novo lançamento' }).click();
     const dialog = page.getByRole('dialog', { name: 'Novo lançamento' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText('Em breve')).toHaveCount(1);
+    await expect(dialog.getByText('Em breve')).toHaveCount(0);
     await dialog.getByRole('button', { name: /Receita/ }).click();
     await expect(page.getByRole('dialog', { name: 'Nova receita' })).toBeVisible();
     await page.keyboard.press('Escape');

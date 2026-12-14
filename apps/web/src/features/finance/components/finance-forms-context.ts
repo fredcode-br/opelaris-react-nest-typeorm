@@ -1,4 +1,4 @@
-import type { CategoryType, TransactionDetail, Transfer } from '@opelaris/shared';
+import type { CategoryType, PurchaseDetail, TransactionDetail, Transfer } from '@opelaris/shared';
 import { createContext, use } from 'react';
 
 /** Valores para pré-preencher um novo lançamento (duplicação — RF035, RF049). */
@@ -21,13 +21,27 @@ export interface TransferDraft {
   feeCategoryId?: string | null;
 }
 
+/** Pré-preenchimento de uma compra no cartão (cartão da tela atual ou duplicação). */
+export interface PurchaseDraft {
+  cardId?: string | null;
+  description?: string;
+  totalCents?: number | null;
+  installments?: number;
+  categoryId?: string | null;
+  notes?: string | null;
+}
+
 export type FinanceSheet =
   | { kind: 'transaction-form'; draft: TransactionDraft }
   | { kind: 'transaction-edit'; transaction: TransactionDetail }
   | { kind: 'transaction-detail'; id: string }
   | { kind: 'transfer-form'; draft: TransferDraft }
   | { kind: 'transfer-edit'; transfer: Transfer }
-  | { kind: 'transfer-detail'; id: string };
+  | { kind: 'transfer-detail'; id: string }
+  | { kind: 'purchase-form'; draft: PurchaseDraft }
+  | { kind: 'purchase-edit'; purchase: PurchaseDetail }
+  | { kind: 'purchase-detail'; id: string }
+  | { kind: 'invoice-detail'; id: string };
 
 export interface FinanceFormsValue {
   open: (sheet: FinanceSheet) => void;

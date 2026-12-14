@@ -9,7 +9,7 @@ PostgreSQL 19 + TypeORM 1.x. Modelo lógico completo aprovado: `ETAPA_1_PLANEJAM
 - Datas financeiras: `date` (local, sem hora). Instantes: `timestamptz` (UTC).
 - `workspace_id` em toda tabela de domínio; índices compostos começam por ele.
 - `created_at`, `updated_at`; `version` (lock otimista) em entidades editáveis.
-- Integridade no banco: FKs, `CHECK` (valores positivos, from ≠ to, dias 1–31), `UNIQUE` (ex.: `invoices(card_id, reference_month)`, `budgets(workspace_id, category_id, month, kind)`).
+- Integridade no banco: FKs, `CHECK` (valores positivos, from ≠ to, dias 1–31), `UNIQUE` (ex.: `invoices(card_id, closing_date)` adiável — ADR-044, `budgets(workspace_id, category_id, month, kind)`).
 - Valores derivados (saldo, total de fatura, limite disponível, status de fatura) **não** são armazenados.
 - Exclusão: arquivar por padrão; excluir só sem histórico; usuário excluído → remoção em cascata do workspace (LGPD).
 
@@ -50,6 +50,23 @@ Migration `financial-core` (com `down` testado):
 - FKs compostas `(id, workspace_id)` em todas as referências (ADR-032). Excluir o workspace apaga tudo em cascata.
 - `seed_default_categories(workspace)` cria as categorias padrão (Q-10); chamada no cadastro e, na migration, para ambientes existentes.
 - `audit_events.created_at` e `account_entries.created_at` usam `clock_timestamp()` (ordem real dentro de uma transação — ADR-039).
+
+## Cartões, faturas e parcelas (Etapa 6)
+
+Migration `credit-cards` (com `down` testado):
+
+| Tabela             | Papel                                                                                                                                                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `credit_cards`     | Nome, instituição, bandeira (CHECK), limite > 0, dias de fechamento/vencimento 1–31, conta padrão opcional (`ON DELETE SET NULL`), cor, ícone, `archived_at`, `version`; nome único entre ativos. Sem número, CVV ou senha (RF071) |
+| `card_cycles`      | Segmentos do ciclo com `applies_after` (`NULL` = desde o início), único por cartão — ADR-043                                                                                                                                       |
+| `invoices`         | Criada sob demanda; `closing_date` < `due_date`; único (cartão, fechamento) `DEFERRABLE INITIALLY DEFERRED` — ADR-044                                                                                                              |
+| `purchases`        | Total, data, parcelas (1–48), `paid_outside_count` (Q-18), situação `active/canceled`, `version`; índice trigrama na descrição                                                                                                     |
+| `invoice_items`    | `installment` (com número; `invoice_id` nulo = paga fora), `charge` e `credit` (valor negativo); parcela única por compra e número; `anticipated`                                                                                  |
+| `invoice_payments` | Pagamentos de fatura (conta, valor, data, `reversed_at`)                                                                                                                                                                           |
+
+- `account_entries` ganhou `invoice_payment_id` e o `kind` `invoice_payment`; o CHECK passou a exigir exatamente uma origem (`num_nonnulls(...) = 1`).
+- Compras nunca tocam o ledger; só o pagamento da fatura muda saldo (RF068, RF079).
+- Total, pago, restante, situação, "vencida" e limite são calculados por consulta (ADR-046).
 
 ## Bancos locais
 

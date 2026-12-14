@@ -209,7 +209,7 @@ export class AccountsService {
     const rows: {
       id: string;
       entry_date: string;
-      kind: 'settlement' | 'transfer' | 'adjustment';
+      kind: 'settlement' | 'transfer' | 'adjustment' | 'invoice_payment';
       amount_cents: string;
       balance_after: string;
       transaction_id: string | null;
@@ -220,6 +220,8 @@ export class AccountsService {
       transfer_description: string | null;
       counterpart: StatementEntry['counterpartAccount'];
       reason: string | null;
+      invoice_id: string | null;
+      card_name: string | null;
       total: string;
     }[] = await manager.query(
       `WITH running AS (
@@ -232,7 +234,7 @@ export class AccountsService {
               CASE WHEN c.id IS NULL THEN NULL ELSE ${categoryRefJson('c', 'p')} END AS category,
               tr.id AS transfer_id, tr.description AS transfer_description,
               CASE WHEN oa.id IS NULL THEN NULL ELSE ${accountRefJson('oa')} END AS counterpart,
-              ad.reason, COUNT(*) OVER () AS total
+              ad.reason, inv.id AS invoice_id, cc.name AS card_name, COUNT(*) OVER () AS total
          FROM running r
          LEFT JOIN settlements s ON s.id = r.settlement_id
          LEFT JOIN transactions t ON t.id = s.transaction_id
@@ -242,6 +244,9 @@ export class AccountsService {
          LEFT JOIN accounts oa ON oa.id = CASE WHEN tr.from_account_id = r.account_id
                                                THEN tr.to_account_id ELSE tr.from_account_id END
          LEFT JOIN adjustments ad ON ad.id = r.adjustment_id
+         LEFT JOIN invoice_payments ip ON ip.id = r.invoice_payment_id
+         LEFT JOIN invoices inv ON inv.id = ip.invoice_id
+         LEFT JOIN credit_cards cc ON cc.id = inv.card_id
         ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}
         ORDER BY r.entry_date DESC, r.created_at DESC, r.id DESC
         LIMIT ${limit} OFFSET ${offset}`,
@@ -270,12 +275,14 @@ export class AccountsService {
         description:
           row.transaction_description ??
           row.transfer_description ??
+          (row.card_name ? `Pagamento da fatura ${row.card_name}` : null) ??
           (row.reason ? `Ajuste: ${row.reason}` : 'Movimentação'),
         amountCents: toCents(row.amount_cents),
         balanceAfterCents: toCents(row.balance_after),
         category: row.category,
         transactionId: row.transaction_id,
         transferId: row.transfer_id,
+        invoiceId: row.invoice_id,
         counterpartAccount: row.counterpart,
       })),
     };

@@ -6,6 +6,7 @@ import {
   Bus,
   Car,
   CircleEllipsis,
+  CreditCard,
   Dog,
   Droplet,
   Dumbbell,
@@ -75,6 +76,7 @@ export const CATEGORY_ICONS = {
   wallet: Wallet,
   'piggy-bank': PiggyBank,
   'circle-ellipsis': CircleEllipsis,
+  'credit-card': CreditCard,
 } satisfies Record<IconName, LucideIcon>;
 
 export type CategoryIconName = IconName;

@@ -169,3 +169,92 @@ Formulários e detalhes abrem em painel lateral (de baixo para cima no celular) 
 ## ADR-042 — Filtros e pesquisa
 
 Lista de receitas e despesas filtra por mês, tipo, situação (inclui "Atrasadas", calculada: pendente com vencimento antes de hoje — RF038), conta, categoria (a principal inclui as subcategorias), faixa de valores e texto (descrição e observações, `ILIKE` com curingas escapados e índice trigrama); ordenação e paginação no servidor. Filtro de categoria aparece quando o tipo é escolhido, porque categorias são de um tipo só.
+
+## ADR-043 — Ciclo do cartão em segmentos e remarcação ordinal das faturas (Q-16)
+
+O ciclo (dia de fechamento e de vencimento) fica em `card_cycles`, uma linha por segmento com `applies_after` (o primeiro tem `NULL`). Uma fatura fecha no dia de fechamento de cada mês, limitado ao último dia do mês. A compra feita no dia do fechamento vai para a fatura seguinte (RN022). O vencimento é a primeira data com o dia de vencimento estritamente depois do fechamento. O cálculo é puro e fica em `@opelaris/shared` (`card-cycle.ts`), usado pela API e pela prévia da tela.
+
+Quando os dias mudam, a API exige `cycleChange`, que o usuário escolhe a cada vez (decisão do PO, Q-16):
+
+- `current`: o novo segmento vale a partir de hoje;
+- `next`: o novo segmento vale a partir do fechamento da fatura atual.
+
+As faturas que fecham depois do novo segmento recebem as datas da mesma posição na nova sequência. Faturas que caem nas mesmas datas são unidas. As parcelas não antecipadas são redistribuídas pelo novo calendário e as faturas vazias são removidas. Faturas fechadas nunca mudam.
+
+Desvio do plano §9.3: a tabela se chama `card_cycles` (e não `card_cycle_changes`) e guarda também o segmento inicial.
+
+## ADR-044 — Faturas criadas sob demanda, identificadas pela data de fechamento
+
+A fatura é gravada quando recebe o primeiro item (upsert por cartão + data de fechamento). A fatura atual sem itens aparece na API com `id: null`.
+
+Desvio do plano §9.3: a chave única é `(card_id, closing_date)`, `DEFERRABLE INITIALLY DEFERRED`, em vez de `(card_id, reference_month)`. Motivo: com a mudança de ciclo (Q-16), duas faturas podem trocar de data dentro da mesma transação e o "mês de referência" deixa de ser estável. A referência exibida ("jan/2027") vem do mês de vencimento.
+
+## ADR-045 — Máximo de 48 parcelas
+
+O documento não define um teto. Adotamos 48 (`MAX_INSTALLMENTS`) para evitar erros de digitação (ex.: 120 em vez de 12) e manter a fatura e o limite legíveis. Decisão técnica de baixo impacto; o PO pode ajustar.
+
+## ADR-046 — Totais, crédito transportado, situação e trava da fatura são calculados
+
+Nada disso é armazenado:
+
+- **Total** = itens (parcelas + encargos − créditos) + crédito vindo da fatura anterior.
+- **Crédito transportado:** um saldo credor (negativo) passa para a fatura seguinte; um saldo devedor não passa (RN024).
+- **Situação:**
+  - "Paga" quando houve pagamento e o restante é zero;
+  - "Parcialmente paga" quando houve pagamento e ainda falta;
+  - "Aberta" enquanto o fechamento é depois de hoje;
+  - depois do fechamento, "Paga" se o total é ≤ 0, senão "Fechada".
+- **"Vencida":** condição calculada (L-15) — fechada, com restante e vencimento antes de hoje.
+- **Fatura travada:** fechada ou com pagamento. Itens de fatura travada só mudam por crédito (Q-17).
+- **Limite usado** = max(0, Σ itens − Σ pagamentos ativos) (RF066, RF087).
+
+## ADR-047 — Destino dos créditos de estorno e cancelamento (L-4)
+
+Um estorno parcial, ou o cancelamento de uma compra já faturada, gera um crédito vinculado à compra. Ele vai para a primeira fatura com fechamento depois de hoje que ainda não tem pagamento. No cancelamento:
+
+- as parcelas que estão em faturas não travadas são removidas;
+- vira crédito o que já foi faturado, menos os créditos anteriores.
+
+Desvio do plano §9.3: não há `reverses_item_id`. O crédito aponta para a compra (`purchase_id`), que é o vínculo útil no histórico (RF088).
+
+## ADR-048 — Pagamento de fatura
+
+- Só a fatura atual e as anteriores podem ser pagas: pagar uma futura responde 409.
+- Valor acima do restante é bloqueado (Q-8). Valem as regras de data da Q-14 e a conta precisa estar ativa.
+- O pagamento gera uma entrada `invoice_payment` no ledger. Ela reduz o saldo, não é despesa (RF079) e aparece no extrato como "Pagamento da fatura {cartão}".
+- O estorno do pagamento cria a entrada compensatória (ADR-031).
+
+Desvio do plano §9.3: a ligação fica em `account_entries.invoice_payment_id` (como nos pagamentos de lançamentos da Etapa 5), e não em `invoice_payments.account_entry_id`.
+
+## ADR-049 — Antecipação registra o que o banco fez (RF092, L-5)
+
+"Antecipar N parcelas" move as últimas N parcelas futuras para a fatura atual e as marca como antecipadas. O desconto informado vira crédito vinculado à compra na mesma fatura.
+
+## ADR-050 — Edição de compra (Q-17), parcelas pagas fora (Q-18) e categorias
+
+**Edição de compra (Q-17).** Com alguma parcela em fatura travada, antecipada ou com crédito, a compra fica travada: só descrição, categoria e observações podem mudar (e são repassadas aos itens). Fora isso, a edição recalcula tudo.
+
+**Parcelas pagas fora do Opelaris (Q-18).**
+
+- A API sugere quantas parcelas já venceram (`suggestedPaidOutside`) e o usuário confirma.
+- Essas parcelas ficam no histórico da compra, mas fora das faturas, do limite e dos saldos.
+
+**Categorias.** Reclassificar uma categoria excluída passa a mover também compras e encargos. A contagem de uso da categoria inclui compras e itens de fatura.
+
+## ADR-051 — Compra acima do limite pede confirmação (UC004)
+
+A API responde 422 `LIMIT_EXCEEDED` com o valor disponível. A tela mostra uma confirmação e reenvia com `confirmOverLimit: true`. O cartão passa a mostrar "Acima do limite em R$ X".
+
+## ADR-052 — Telas de cartões
+
+- **`/cartoes`:**
+  - limite total, usado e disponível dos cartões ativos;
+  - em cada cartão: barra de limite com texto, fatura atual com situação, melhor dia de compra e faturas vencidas.
+- **`/cartoes/:id`:**
+  - navegador de faturas (anteriores, atual e futuras — RF076);
+  - painel da fatura com itens, encargos, créditos, pagamentos e histórico;
+  - compras com filtros por período, categoria, valor, situação e texto (RF069).
+- **Painéis laterais:** a compra (formulário com prévia das faturas e detalhe com parcelas — RF093) e a fatura também abrem em painel lateral de qualquer tela.
+- **Lançamento rápido:** "Compra no cartão" foi habilitado; com um único cartão ativo, ele já vem escolhido.
+
+Desvio do plano §9.3: o campo opcional `last4` (4 últimos dígitos) não foi criado. Ele não consta do RF063, e não guardar nenhum dígito simplifica o RF071. Pode ser incluído a pedido do PO.

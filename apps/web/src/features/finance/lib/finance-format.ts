@@ -1,5 +1,7 @@
 import {
   DEFAULT_TIMEZONE,
+  type InstallmentStatus,
+  type InvoiceSummary,
   todayInTimezone,
   type Transaction,
   type TransferStatus,
@@ -37,6 +39,37 @@ export function monthRange(year: number, month: number): { from: string; to: str
   const pad = (value: number) => String(value).padStart(2, '0');
   const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
   return { from: `${year}-${pad(month)}-01`, to: `${year}-${pad(month)}-${pad(last)}` };
+}
+
+/** Situação da fatura (RF075); "Vencida" é condição calculada (L-15). */
+export function invoiceStatus(invoice: Pick<InvoiceSummary, 'status' | 'overdue'>): DisplayStatus {
+  if (invoice.overdue) return 'invoiceOverdue';
+  switch (invoice.status) {
+    case 'open':
+      return 'open';
+    case 'closed':
+      return 'closed';
+    case 'partial':
+      return 'invoicePartial';
+    case 'paid':
+      return 'invoicePaid';
+  }
+}
+
+export const INSTALLMENT_STATUS_LABELS: Record<InstallmentStatus, string> = {
+  paid_outside: 'Paga fora do Opelaris',
+  paid: 'Paga',
+  billed: 'Faturada',
+  open: 'Na fatura atual',
+  future: 'Futura',
+};
+
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** Nome curto da fatura pelo vencimento: "jan/2027". */
+export function invoiceLabel(dueDate: string): string {
+  const [year, month] = dueDate.split('-');
+  return `${MONTHS[Number(month) - 1] ?? month}/${year}`;
 }
 
 export const TRANSFER_STATUS_LABELS: Record<TransferStatus, string> = {

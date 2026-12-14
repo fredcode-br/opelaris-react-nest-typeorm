@@ -12,6 +12,7 @@ interface PostEntry {
   settlementId?: string;
   transferId?: string;
   adjustmentId?: string;
+  invoicePaymentId?: string;
 }
 
 /**
@@ -31,6 +32,7 @@ export class LedgerService {
         settlementId: entry.settlementId ?? null,
         transferId: entry.transferId ?? null,
         adjustmentId: entry.adjustmentId ?? null,
+        invoicePaymentId: entry.invoicePaymentId ?? null,
         reversesEntryId: null,
       }),
     );
@@ -43,10 +45,14 @@ export class LedgerService {
   async reverseBySource(
     manager: EntityManager,
     workspaceId: string,
-    source: { settlementId: string } | { transferId: string },
+    source: { settlementId: string } | { transferId: string } | { invoicePaymentId: string },
   ): Promise<number> {
-    const column = 'settlementId' in source ? 'settlement_id' : 'transfer_id';
-    const sourceId = 'settlementId' in source ? source.settlementId : source.transferId;
+    const [column, sourceId] =
+      'settlementId' in source
+        ? ['settlement_id', source.settlementId]
+        : 'transferId' in source
+          ? ['transfer_id', source.transferId]
+          : ['invoice_payment_id', source.invoicePaymentId];
     const active = await manager
       .createQueryBuilder(AccountEntry, 'e')
       .where('e.workspace_id = :workspaceId', { workspaceId })
@@ -65,6 +71,7 @@ export class LedgerService {
           settlementId: entry.settlementId,
           transferId: entry.transferId,
           adjustmentId: entry.adjustmentId,
+          invoicePaymentId: entry.invoicePaymentId,
           reversesEntryId: entry.id,
         }),
       );

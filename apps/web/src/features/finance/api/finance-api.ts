@@ -4,10 +4,25 @@ import type {
   AccountList,
   AccountUpdateData,
   AdjustmentCreateData,
+  Card,
+  CardCreateData,
+  CardList,
+  CardSchedule,
+  CardUpdateData,
   Category,
   CategoryCreateData,
   CategoryUpdateData,
   HistoryEvent,
+  InvoiceChargeCreateData,
+  InvoiceDetail,
+  InvoicePaymentCreateData,
+  InvoiceSummary,
+  PurchaseAnticipateInput,
+  PurchaseCreateInput,
+  PurchaseDetail,
+  PurchaseList,
+  PurchaseListQuery,
+  PurchaseUpdateInput,
   SettlementCreateInput,
   Statement,
   StatementQuery,
@@ -39,9 +54,17 @@ const keys = {
   transfers: (query: Partial<TransferListQuery>) => [...financeKey, 'transfers', query] as const,
   transfer: (id: string) => [...financeKey, 'transfer', id] as const,
   history: (kind: HistoryKind, id: string) => [...financeKey, 'history', kind, id] as const,
+  cards: [...financeKey, 'cards'] as const,
+  card: (id: string) => [...financeKey, 'cards', id] as const,
+  cardInvoices: (id: string) => [...financeKey, 'cards', id, 'invoices'] as const,
+  schedule: (id: string, query: object) => [...financeKey, 'schedule', id, query] as const,
+  invoice: (id: string) => [...financeKey, 'invoice', id] as const,
+  purchases: (query: Partial<PurchaseListQuery>) => [...financeKey, 'purchases', query] as const,
+  purchase: (id: string) => [...financeKey, 'purchase', id] as const,
 };
 
-export type HistoryKind = 'accounts' | 'categories' | 'transactions' | 'transfers';
+export type HistoryKind =
+  'accounts' | 'categories' | 'transactions' | 'transfers' | 'cards' | 'purchases' | 'invoices';
 
 const json = (method: string, body?: unknown): RequestInit => ({
   method,
@@ -250,6 +273,131 @@ export const useReverseTransfer = () =>
 export const useDeleteTransfer = () =>
   useFinanceMutation((transferId: string) =>
     apiRequest<undefined>(`/transfers/${id(transferId)}`, json('DELETE')),
+  );
+
+// ---------- Cartões, faturas e compras ----------
+
+export function useCards() {
+  return useQuery({ queryKey: keys.cards, queryFn: () => apiRequest<CardList>('/cards') });
+}
+
+export function useCard(cardId: string) {
+  return useQuery({
+    queryKey: keys.card(cardId),
+    queryFn: () => apiRequest<Card>(`/cards/${id(cardId)}`),
+  });
+}
+
+export function useCardInvoices(cardId: string) {
+  return useQuery({
+    queryKey: keys.cardInvoices(cardId),
+    queryFn: () => apiRequest<InvoiceSummary[]>(`/cards/${id(cardId)}/invoices`),
+  });
+}
+
+export function useCardSchedule(
+  cardId: string | null,
+  query: { date: string; installments: number; totalCents: number },
+) {
+  return useQuery({
+    queryKey: keys.schedule(cardId ?? '', query),
+    queryFn: () => apiRequest<CardSchedule>(`/cards/${id(cardId ?? '')}/schedule${toQuery(query)}`),
+    enabled: Boolean(cardId) && Boolean(query.date),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export const useCreateCard = () =>
+  useFinanceMutation((input: CardCreateData) => apiRequest<Card>('/cards', json('POST', input)));
+
+export const useUpdateCard = () =>
+  useFinanceMutation(({ cardId, ...input }: CardUpdateData & { cardId: string }) =>
+    apiRequest<Card>(`/cards/${id(cardId)}`, json('PUT', input)),
+  );
+
+export const useArchiveCard = () =>
+  useFinanceMutation(({ cardId, archived }: { cardId: string; archived: boolean }) =>
+    apiRequest<Card>(`/cards/${id(cardId)}/${archived ? 'archive' : 'unarchive'}`, json('POST')),
+  );
+
+export const useDeleteCard = () =>
+  useFinanceMutation((cardId: string) =>
+    apiRequest<undefined>(`/cards/${id(cardId)}`, json('DELETE')),
+  );
+
+export function useInvoice(invoiceId: string | null) {
+  return useQuery({
+    queryKey: keys.invoice(invoiceId ?? ''),
+    queryFn: () => apiRequest<InvoiceDetail>(`/invoices/${id(invoiceId ?? '')}`),
+    enabled: Boolean(invoiceId),
+  });
+}
+
+export const usePayInvoice = () =>
+  useFinanceMutation(({ invoiceId, ...input }: InvoicePaymentCreateData & { invoiceId: string }) =>
+    apiRequest<InvoiceDetail>(`/invoices/${id(invoiceId)}/payments`, json('POST', input)),
+  );
+
+export const useReverseInvoicePayment = () =>
+  useFinanceMutation(({ invoiceId, paymentId }: { invoiceId: string; paymentId: string }) =>
+    apiRequest<InvoiceDetail>(
+      `/invoices/${id(invoiceId)}/payments/${id(paymentId)}/reverse`,
+      json('POST'),
+    ),
+  );
+
+export const useAddInvoiceCharge = () =>
+  useFinanceMutation(({ invoiceId, ...input }: InvoiceChargeCreateData & { invoiceId: string }) =>
+    apiRequest<InvoiceDetail>(`/invoices/${id(invoiceId)}/charges`, json('POST', input)),
+  );
+
+export const useRemoveInvoiceCharge = () =>
+  useFinanceMutation(({ invoiceId, itemId }: { invoiceId: string; itemId: string }) =>
+    apiRequest<InvoiceDetail>(`/invoices/${id(invoiceId)}/charges/${id(itemId)}`, json('DELETE')),
+  );
+
+export function usePurchases(query: Partial<PurchaseListQuery>) {
+  return useQuery({
+    queryKey: keys.purchases(query),
+    queryFn: () => apiRequest<PurchaseList>(`/purchases${toQuery(query)}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function usePurchase(purchaseId: string | null) {
+  return useQuery({
+    queryKey: keys.purchase(purchaseId ?? ''),
+    queryFn: () => apiRequest<PurchaseDetail>(`/purchases/${id(purchaseId ?? '')}`),
+    enabled: Boolean(purchaseId),
+  });
+}
+
+export const useCreatePurchase = () =>
+  useFinanceMutation((input: PurchaseCreateInput) =>
+    apiRequest<PurchaseDetail>('/purchases', json('POST', input)),
+  );
+
+export const useUpdatePurchase = () =>
+  useFinanceMutation(({ purchaseId, ...input }: PurchaseUpdateInput & { purchaseId: string }) =>
+    apiRequest<PurchaseDetail>(`/purchases/${id(purchaseId)}`, json('PUT', input)),
+  );
+
+export const useRefundPurchase = () =>
+  useFinanceMutation(({ purchaseId, amountCents }: { purchaseId: string; amountCents: number }) =>
+    apiRequest<PurchaseDetail>(
+      `/purchases/${id(purchaseId)}/refunds`,
+      json('POST', { amountCents }),
+    ),
+  );
+
+export const useCancelPurchase = () =>
+  useFinanceMutation((purchaseId: string) =>
+    apiRequest<PurchaseDetail>(`/purchases/${id(purchaseId)}/cancel`, json('POST')),
+  );
+
+export const useAnticipatePurchase = () =>
+  useFinanceMutation(({ purchaseId, ...input }: PurchaseAnticipateInput & { purchaseId: string }) =>
+    apiRequest<PurchaseDetail>(`/purchases/${id(purchaseId)}/anticipate`, json('POST', input)),
   );
 
 // ---------- Histórico ----------

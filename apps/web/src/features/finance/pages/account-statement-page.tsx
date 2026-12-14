@@ -36,6 +36,7 @@ const KIND_LABELS: Record<StatementKind, string> = {
   expense: 'Despesas',
   transfer: 'Transferências',
   adjustment: 'Ajustes',
+  invoice_payment: 'Pagamentos de fatura',
 };
 
 const ALL = 'all';

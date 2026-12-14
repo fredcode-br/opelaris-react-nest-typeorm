@@ -52,6 +52,7 @@ const ICON_LABELS: Record<IconName, string> = {
   wallet: 'Carteira',
   'piggy-bank': 'Cofrinho',
   'circle-ellipsis': 'Outros',
+  'credit-card': 'Cartão de crédito',
 };
 
 interface AppearancePickerProps {

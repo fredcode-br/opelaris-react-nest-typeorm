@@ -1,0 +1,158 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { expect, test } from './support/fixtures';
+
+async function choose(
+  page: Page,
+  scope: ReturnType<Page['getByRole']>,
+  label: string,
+  option: string,
+) {
+  await scope.getByRole('combobox', { name: label }).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+}
+
+async function createAccount(page: Page, name: string, initial: string) {
+  await page.goto('/contas');
+  await page
+    .getByRole('button', { name: /Nova conta|Criar primeira conta/ })
+    .first()
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Nova conta' });
+  await dialog.getByRole('textbox', { name: 'Nome' }).fill(name);
+  await dialog.getByLabel('Saldo inicial').fill(initial);
+  await dialog.getByRole('button', { name: 'Criar conta' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+async function newPurchase(
+  page: Page,
+  {
+    total,
+    description,
+    installments,
+  }: { total: string; description: string; installments: string },
+) {
+  await page.getByRole('button', { name: 'Nova compra' }).first().click();
+  const form = page.getByRole('dialog', { name: 'Nova compra no cartão' });
+  // Com um único cartão ativo, ele já vem escolhido.
+  await expect(form.getByRole('combobox', { name: 'Cartão' })).toContainText('Cartão Roxo');
+  await form.getByLabel('Valor total').fill(total);
+  await form.getByRole('textbox', { name: 'Descrição' }).fill(description);
+  await choose(page, form, 'Categoria', 'Compras');
+  await form.getByRole('spinbutton', { name: 'Parcelas' }).fill(installments);
+  return form;
+}
+
+test('cartão: compra parcelada, limite, confirmação acima do limite e pagamento da fatura (CT010, CT011, UC004, UC005)', async ({
+  page,
+}) => {
+  await createAccount(page, 'Conta Corrente', '200000');
+
+  // Cadastro do cartão (RF063, RF064): sem número, CVV ou senha (RF071).
+  await page.goto('/cartoes');
+  await page.getByRole('button', { name: 'Cadastrar primeiro cartão' }).click();
+  const cardForm = page.getByRole('dialog', { name: 'Novo cartão' });
+  await expect(
+    cardForm.getByText('Não pedimos número, código de segurança nem senha'),
+  ).toBeVisible();
+  await cardForm.getByRole('textbox', { name: 'Nome' }).fill('Cartão Roxo');
+  await cardForm.getByLabel('Limite').fill('100000');
+  await cardForm.getByRole('spinbutton', { name: 'Dia de fechamento' }).fill('5');
+  await cardForm.getByRole('spinbutton', { name: 'Dia de vencimento' }).fill('12');
+  await choose(page, cardForm, 'Conta para pagar a fatura', 'Conta Corrente');
+  await cardForm.getByRole('button', { name: 'Cadastrar cartão' }).click();
+  await expect(cardForm).toBeHidden();
+
+  await page.getByRole('link', { name: /Cartão Roxo/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Cartão Roxo' })).toBeVisible();
+
+  // Compra em 3x: compromete o valor integral do limite (RF087) e a 1ª parcela entra na fatura atual.
+  const form = await newPurchase(page, {
+    total: '90000',
+    description: 'Geladeira',
+    installments: '3',
+  });
+  await expect(form.getByText('3x de R$ 300,00')).toBeVisible();
+  await form.getByRole('button', { name: 'Salvar' }).click();
+  await expect(form).toBeHidden();
+  await expect(page.getByText('Fatura atual', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('Parcela 1/3').first()).toBeVisible();
+  await expect(page.getByText('Disponível').locator('..')).toContainText('R$ 100,00');
+
+  // Acima do limite: pede confirmação antes de registrar (UC004).
+  const over = await newPurchase(page, { total: '20000', description: 'Fone', installments: '1' });
+  await over.getByRole('button', { name: 'Salvar' }).click();
+  const confirm = page.getByRole('alertdialog', { name: 'Compra acima do limite' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Registrar mesmo assim' }).click();
+  await expect(over).toBeHidden();
+  await expect(page.getByText('Acima do limite em')).toContainText('R$ 100,00');
+
+  // Axe na tela do cartão com fatura, compras e limite excedido.
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations).toEqual([]);
+
+  // Pagamento integral da fatura atual com a conta padrão do cartão (CT011).
+  await page.getByRole('button', { name: 'Pagar fatura' }).click();
+  const pay = page.getByRole('dialog', { name: 'Pagar fatura' });
+  await expect(pay.getByRole('combobox', { name: 'Conta' })).toContainText('Conta Corrente');
+  await expect(pay.getByLabel('Valor')).toHaveValue(/R\$\s500,00/);
+  await pay.getByRole('button', { name: 'Pagar' }).click();
+  await expect(pay).toBeHidden();
+  await expect(page.getByText('Paga', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Pagamento de R$ 500,00')).toBeVisible();
+
+  // O pagamento reduz o saldo da conta sem gerar nova despesa (RF079).
+  await page.goto('/contas');
+  await expect(
+    page
+      .getByRole('main')
+      .getByRole('listitem')
+      .filter({ has: page.getByText('Conta Corrente', { exact: true }) })
+      .locator('[data-money]'),
+  ).toHaveText('R$ 1.500,00');
+  await page.goto('/movimentacoes');
+  await expect(page.getByText('Nenhum lançamento neste mês')).toBeVisible();
+});
+
+test('compra: detalhe com parcelas, estorno parcial como crédito e histórico (RF091, RF093)', async ({
+  page,
+}) => {
+  await page.goto('/cartoes');
+  await page.getByRole('button', { name: 'Cadastrar primeiro cartão' }).click();
+  const cardForm = page.getByRole('dialog', { name: 'Novo cartão' });
+  await cardForm.getByRole('textbox', { name: 'Nome' }).fill('Cartão Roxo');
+  await cardForm.getByLabel('Limite').fill('500000');
+  await cardForm.getByRole('spinbutton', { name: 'Dia de fechamento' }).fill('5');
+  await cardForm.getByRole('spinbutton', { name: 'Dia de vencimento' }).fill('12');
+  await cardForm.getByRole('button', { name: 'Cadastrar cartão' }).click();
+  await expect(cardForm).toBeHidden();
+
+  const form = await newPurchase(page, {
+    total: '60000',
+    description: 'Bicicleta',
+    installments: '2',
+  });
+  await form.getByRole('button', { name: 'Salvar' }).click();
+  await expect(form).toBeHidden();
+
+  await page.getByRole('link', { name: /Cartão Roxo/ }).click();
+  await page.getByRole('button', { name: /^Bicicleta Parcela 1\/2/ }).click();
+  const detail = page.getByRole('dialog', { name: 'Bicicleta' });
+  await expect(detail.getByText('2 parcelas · 0 paga(s)')).toBeVisible();
+  await expect(detail.getByText('1/2')).toBeVisible();
+  await expect(detail.getByText('Na fatura atual')).toBeVisible();
+  await expect(detail.getByText('Futura')).toBeVisible();
+
+  await detail.getByRole('button', { name: 'Estornar parte' }).click();
+  const refund = page.getByRole('dialog', { name: 'Estornar parte da compra' });
+  await refund.getByLabel('Valor estornado').fill('5000');
+  await refund.getByRole('button', { name: 'Estornar' }).click();
+  await expect(refund).toBeHidden();
+  await expect(detail.getByRole('heading', { name: 'Créditos' })).toBeVisible();
+  await expect(detail.getByText('+R$ 50,00')).toBeVisible();
+  await expect(detail.getByText(/Estorno de R\$\s50,00/)).toBeVisible();
+});

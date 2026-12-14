@@ -1,0 +1,410 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  type InvoiceChargeCreateData,
+  invoiceChargeCreateSchema,
+  type InvoiceDetail,
+  type InvoicePaymentCreateData,
+  invoicePaymentCreateSchema,
+  type PurchaseAnticipateData,
+  type PurchaseAnticipateInput,
+  purchaseAnticipateSchema,
+  type PurchaseDetail,
+  type PurchaseRefundData,
+  purchaseRefundSchema,
+} from '@opelaris/shared';
+import { type ReactNode, useState } from 'react';
+import { Controller, type FieldValues, type UseFormReturn, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { FormField } from '@/components/form/form-field';
+import { MoneyInput } from '@/components/money/money-input';
+import { MoneyValue } from '@/components/money/money-value';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { FormAlert } from '@/features/auth/components/auth-card';
+import { applyApiErrors } from '@/lib/form-errors';
+import {
+  useAddInvoiceCharge,
+  useAnticipatePurchase,
+  useCards,
+  useCategories,
+  usePayInvoice,
+  useRefundPurchase,
+} from '../api/finance-api';
+import { formatDate, todayIso } from '../lib/finance-format';
+import { AccountSelect, CategorySelect } from './finance-selects';
+
+interface ShellProps<T extends FieldValues> {
+  id: string;
+  title: string;
+  description: ReactNode;
+  form: UseFormReturn<T>;
+  formError: string | null;
+  submitLabel: string;
+  onSubmit: () => void;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+function DialogShell<T extends FieldValues>({
+  id,
+  title,
+  description,
+  form,
+  formError,
+  submitLabel,
+  onSubmit,
+  onClose,
+  children,
+}: ShellProps<T>) {
+  const { isSubmitting } = form.formState;
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <form
+          id={id}
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit();
+          }}
+          noValidate
+          className="grid gap-4"
+        >
+          <FormAlert message={formError} />
+          {children}
+        </form>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" form={id} disabled={isSubmitting}>
+            {isSubmitting ? 'Salvando…' : submitLabel}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Pagamento integral, parcial ou antecipado da fatura (RF078, UC005). */
+export function InvoicePaymentDialog({
+  invoice,
+  onClose,
+}: {
+  invoice: InvoiceDetail;
+  onClose: () => void;
+}) {
+  const pay = usePayInvoice();
+  const cards = useCards();
+  const defaultAccount = cards.data?.items.find(
+    (card) => card.id === invoice.cardId,
+  )?.defaultAccount;
+  const [formError, setFormError] = useState<string | null>(null);
+  const form = useForm<InvoicePaymentCreateData>({
+    resolver: zodResolver(invoicePaymentCreateSchema),
+    values: {
+      accountId: defaultAccount && !defaultAccount.archived ? defaultAccount.id : '',
+      amountCents: invoice.remainingCents,
+      paidOn: todayIso(),
+    },
+    resetOptions: { keepDirtyValues: true },
+  });
+  const { errors } = form.formState;
+  const onSubmit = form.handleSubmit(async (values) => {
+    setFormError(null);
+    try {
+      const result = await pay.mutateAsync({ ...values, invoiceId: invoice.id ?? '' });
+      toast.success(result.remainingCents > 0 ? 'Pagamento parcial registrado.' : 'Fatura paga.');
+      onClose();
+    } catch (error) {
+      setFormError(applyApiErrors(error, form.setError, ['accountId', 'amountCents', 'paidOn']));
+    }
+  });
+  return (
+    <DialogShell
+      id="invoice-payment-form"
+      title="Pagar fatura"
+      description={
+        <>
+          Restante: <MoneyValue cents={invoice.remainingCents} /> (vence em{' '}
+          {formatDate(invoice.dueDate)}). O valor sai do saldo da conta e não vira despesa: as
+          compras já foram contadas.
+        </>
+      }
+      form={form}
+      formError={formError}
+      submitLabel="Pagar"
+      onSubmit={() => void onSubmit()}
+      onClose={onClose}
+    >
+      <FormField label="Conta" error={errors.accountId?.message} required>
+        {(control) => (
+          <Controller
+            control={form.control}
+            name="accountId"
+            render={({ field }) => (
+              <AccountSelect {...control} value={field.value || null} onChange={field.onChange} />
+            )}
+          />
+        )}
+      </FormField>
+      <FormField label="Valor" error={errors.amountCents?.message} required>
+        {(control) => (
+          <Controller
+            control={form.control}
+            name="amountCents"
+            render={({ field }) => (
+              <MoneyInput
+                {...control}
+                value={field.value ?? null}
+                onValueChange={(cents) => field.onChange(cents ?? undefined)}
+              />
+            )}
+          />
+        )}
+      </FormField>
+      <FormField label="Data do pagamento" error={errors.paidOn?.message} required>
+        {(control) => (
+          <Input {...control} type="date" max={todayIso()} {...form.register('paidOn')} />
+        )}
+      </FormField>
+    </DialogShell>
+  );
+}
+
+/** Encargo manual: juros, multa, IOF, anuidade (RF080). */
+export function InvoiceChargeDialog({
+  invoiceId,
+  onClose,
+}: {
+  invoiceId: string;
+  onClose: () => void;
+}) {
+  const add = useAddInvoiceCharge();
+  const categories = useCategories();
+  const fees = (categories.data ?? []).find(
+    (item) => item.type === 'expense' && item.name === 'Juros e encargos' && !item.archived,
+  );
+  const [formError, setFormError] = useState<string | null>(null);
+  const form = useForm<InvoiceChargeCreateData>({
+    resolver: zodResolver(invoiceChargeCreateSchema),
+    values: {
+      description: '',
+      amountCents: undefined as unknown as number,
+      categoryId: fees?.id ?? '',
+    },
+    resetOptions: { keepDirtyValues: true },
+  });
+  const { errors } = form.formState;
+  const onSubmit = form.handleSubmit(async (values) => {
+    setFormError(null);
+    try {
+      await add.mutateAsync({ ...values, invoiceId });
+      toast.success('Encargo lançado.');
+      onClose();
+    } catch (error) {
+      setFormError(
+        applyApiErrors(error, form.setError, ['description', 'amountCents', 'categoryId']),
+      );
+    }
+  });
+  return (
+    <DialogShell
+      id="invoice-charge-form"
+      title="Lançar encargo"
+      description="Juros, multa, IOF ou anuidade cobrados nesta fatura."
+      form={form}
+      formError={formError}
+      submitLabel="Lançar"
+      onSubmit={() => void onSubmit()}
+      onClose={onClose}
+    >
+      <FormField label="Descrição" error={errors.description?.message} required>
+        {(control) => (
+          <Input
+            {...control}
+            maxLength={120}
+            placeholder="Ex.: Juros do rotativo"
+            {...form.register('description')}
+          />
+        )}
+      </FormField>
+      <FormField label="Valor" error={errors.amountCents?.message} required>
+        {(control) => (
+          <Controller
+            control={form.control}
+            name="amountCents"
+            render={({ field }) => (
+              <MoneyInput
+                {...control}
+                value={field.value ?? null}
+                onValueChange={(cents) => field.onChange(cents ?? undefined)}
+              />
+            )}
+          />
+        )}
+      </FormField>
+      <FormField label="Categoria" error={errors.categoryId?.message} required>
+        {(control) => (
+          <Controller
+            control={form.control}
+            name="categoryId"
+            render={({ field }) => (
+              <CategorySelect
+                {...control}
+                type="expense"
+                value={field.value || null}
+                onChange={field.onChange}
+              />
+            )}
+          />
+        )}
+      </FormField>
+    </DialogShell>
+  );
+}
+
+/** Estorno parcial: crédito vinculado na próxima fatura aberta (RF091, RN025). */
+export function PurchaseRefundDialog({
+  purchase,
+  onClose,
+}: {
+  purchase: PurchaseDetail;
+  onClose: () => void;
+}) {
+  const refund = useRefundPurchase();
+  const max = purchase.totalCents - purchase.creditedCents;
+  const [formError, setFormError] = useState<string | null>(null);
+  const form = useForm<PurchaseRefundData>({
+    resolver: zodResolver(purchaseRefundSchema),
+    defaultValues: { amountCents: undefined as unknown as number },
+  });
+  const { errors } = form.formState;
+  const onSubmit = form.handleSubmit(async (values) => {
+    setFormError(null);
+    try {
+      await refund.mutateAsync({ ...values, purchaseId: purchase.id });
+      toast.success('Estorno lançado como crédito na fatura.');
+      onClose();
+    } catch (error) {
+      setFormError(applyApiErrors(error, form.setError, ['amountCents']));
+    }
+  });
+  return (
+    <DialogShell
+      id="purchase-refund-form"
+      title="Estornar parte da compra"
+      description={
+        <>
+          O valor vira um crédito na próxima fatura ainda não paga. Máximo:{' '}
+          <MoneyValue cents={max} />.
+        </>
+      }
+      form={form}
+      formError={formError}
+      submitLabel="Estornar"
+      onSubmit={() => void onSubmit()}
+      onClose={onClose}
+    >
+      <FormField label="Valor estornado" error={errors.amountCents?.message} required>
+        {(control) => (
+          <Controller
+            control={form.control}
+            name="amountCents"
+            render={({ field }) => (
+              <MoneyInput
+                {...control}
+                autoFocus
+                value={field.value ?? null}
+                onValueChange={(cents) => field.onChange(cents ?? undefined)}
+              />
+            )}
+          />
+        )}
+      </FormField>
+    </DialogShell>
+  );
+}
+
+/** Antecipação feita no banco (RF092, L-5). */
+export function PurchaseAnticipateDialog({
+  purchase,
+  onClose,
+}: {
+  purchase: PurchaseDetail;
+  onClose: () => void;
+}) {
+  const anticipate = useAnticipatePurchase();
+  const future = purchase.installments.filter((item) => item.status === 'future').length;
+  const [formError, setFormError] = useState<string | null>(null);
+  const form = useForm<PurchaseAnticipateInput, unknown, PurchaseAnticipateData>({
+    resolver: zodResolver(purchaseAnticipateSchema),
+    defaultValues: { count: future, discountCents: 0 },
+  });
+  const { errors } = form.formState;
+  const onSubmit = form.handleSubmit(async (values) => {
+    setFormError(null);
+    try {
+      await anticipate.mutateAsync({ ...values, purchaseId: purchase.id });
+      toast.success('Parcelas antecipadas para a fatura atual.');
+      onClose();
+    } catch (error) {
+      setFormError(applyApiErrors(error, form.setError, ['count', 'discountCents']));
+    }
+  });
+  return (
+    <DialogShell
+      id="purchase-anticipate-form"
+      title="Antecipar parcelas"
+      description={`Registre a antecipação feita no banco: as últimas parcelas vão para a fatura atual. Há ${future} parcela(s) futura(s).`}
+      form={form}
+      formError={formError}
+      submitLabel="Antecipar"
+      onSubmit={() => void onSubmit()}
+      onClose={onClose}
+    >
+      <FormField label="Quantas parcelas" error={errors.count?.message} required>
+        {(control) => (
+          <Input
+            {...control}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={future}
+            {...form.register('count', { valueAsNumber: true })}
+          />
+        )}
+      </FormField>
+      <FormField
+        label="Desconto concedido"
+        error={errors.discountCents?.message}
+        description="Opcional: entra como crédito na mesma fatura."
+      >
+        {(control) => (
+          <Controller
+            control={form.control}
+            name="discountCents"
+            render={({ field }) => (
+              <MoneyInput
+                {...control}
+                value={field.value ?? null}
+                onValueChange={(cents) => field.onChange(cents ?? 0)}
+              />
+            )}
+          />
+        )}
+      </FormField>
+    </DialogShell>
+  );
+}

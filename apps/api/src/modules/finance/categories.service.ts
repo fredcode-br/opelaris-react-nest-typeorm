@@ -9,7 +9,7 @@ import type {
 } from '@opelaris/shared';
 import { DataSource, type EntityManager, In } from 'typeorm';
 import type { AuthContext } from '../../common/auth/auth-context.js';
-import { Category, Transaction } from './entities.js';
+import { Category } from './entities.js';
 import { assertVersion } from './finance-dates.js';
 import { FinanceErrors } from './finance-errors.js';
 import { HistoryService } from './history.service.js';
@@ -42,7 +42,10 @@ export class CategoriesService {
     const rows: CategoryRow[] = await manager.query(
       `SELECT c.id, c.parent_id, c.type, c.name, c.color, c.icon, c.description, c.is_system,
               c.archived_at IS NOT NULL AS archived, c.version,
-              (SELECT COUNT(*)::int FROM transactions t WHERE t.category_id = c.id) AS transaction_count
+              (SELECT COUNT(*)::int FROM transactions t WHERE t.category_id = c.id)
+                + (SELECT COUNT(*)::int FROM purchases pu WHERE pu.category_id = c.id)
+                + (SELECT COUNT(*)::int FROM invoice_items it WHERE it.category_id = c.id AND it.kind = 'charge')
+                AS transaction_count
          FROM categories c
         WHERE c.workspace_id = $1
         ORDER BY c.is_system, lower(c.name)`,
@@ -240,8 +243,23 @@ export class CategoriesService {
             categoryId: { from: id, to: target.id },
           });
         }
+        // Compras no cartão e itens de fatura (parcelas, encargos, créditos) acompanham.
+        const purchases: { id: string }[] = await manager.query(
+          `UPDATE purchases SET category_id = $1, updated_at = now(), version = version + 1
+            WHERE workspace_id = $2 AND category_id = $3 RETURNING id`,
+          [target.id, ctx.workspaceId, id],
+        );
+        for (const row of purchases) {
+          await this.historyLog.record(manager, ctx, 'purchase', row.id, 'updated', {
+            categoryId: { from: id, to: target.id },
+          });
+        }
+        await manager.query(
+          'UPDATE invoice_items SET category_id = $1 WHERE workspace_id = $2 AND category_id = $3',
+          [target.id, ctx.workspaceId, id],
+        );
         await this.historyLog.record(manager, ctx, 'category', target.id, 'reassigned', {
-          count: affected.length,
+          count: affected.length + purchases.length,
           fromName: category.name,
         });
       }
@@ -285,7 +303,13 @@ export class CategoriesService {
     manager: EntityManager,
     ids: string[],
   ): Promise<{ id: string; transactions: number; children: number }[]> {
-    const transactions = await manager.countBy(Transaction, { categoryId: In(ids) });
+    const [row]: { total: number }[] = await manager.query(
+      `SELECT (SELECT COUNT(*) FROM transactions WHERE category_id = ANY($1))::int
+             + (SELECT COUNT(*) FROM purchases WHERE category_id = ANY($1))::int
+             + (SELECT COUNT(*) FROM invoice_items WHERE category_id = ANY($1))::int AS total`,
+      [ids],
+    );
+    const transactions = row?.total ?? 0;
     const children = await manager.countBy(Category, { parentId: In(ids) });
     return [{ id: ids[0] ?? '', transactions, children }];
   }

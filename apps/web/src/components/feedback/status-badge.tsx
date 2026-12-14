@@ -11,7 +11,17 @@ import { cn } from '@/lib/cn';
 
 /** Situações exibidas na interface. O cálculo de cada uma é feito pela API. */
 export type DisplayStatus =
-  'pending' | 'partial' | 'paid' | 'received' | 'overdue' | 'canceled' | 'open' | 'closed';
+  | 'pending'
+  | 'partial'
+  | 'paid'
+  | 'received'
+  | 'overdue'
+  | 'canceled'
+  | 'open'
+  | 'closed'
+  | 'invoicePaid'
+  | 'invoicePartial'
+  | 'invoiceOverdue';
 
 const STATUS: Record<DisplayStatus, { label: string; icon: LucideIcon; className: string }> = {
   pending: {
@@ -53,6 +63,21 @@ const STATUS: Record<DisplayStatus, { label: string; icon: LucideIcon; className
     label: 'Fechada',
     icon: CircleDot,
     className: 'bg-secondary text-secondary-foreground',
+  },
+  invoicePaid: {
+    label: 'Paga',
+    icon: CircleCheck,
+    className: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300',
+  },
+  invoicePartial: {
+    label: 'Parcialmente paga',
+    icon: CircleDot,
+    className: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300',
+  },
+  invoiceOverdue: {
+    label: 'Vencida',
+    icon: TriangleAlert,
+    className: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
   },
 };
 

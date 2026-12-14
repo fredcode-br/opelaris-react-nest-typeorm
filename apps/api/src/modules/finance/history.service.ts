@@ -3,7 +3,8 @@ import { formatBRL, type HistoryEvent } from '@opelaris/shared';
 import type { EntityManager } from 'typeorm';
 import { AuditService } from '../audit/audit.service.js';
 
-export type FinanceEntity = 'account' | 'category' | 'transaction' | 'transfer';
+export type FinanceEntity =
+  'account' | 'category' | 'transaction' | 'transfer' | 'card' | 'purchase' | 'invoice';
 
 /** Valor anterior e novo de um campo alterado. */
 export type FieldChange = { from: unknown; to: unknown };
@@ -25,7 +26,19 @@ const FIELD_LABELS: Record<string, string> = {
   dueDate: 'vencimento',
   notes: 'observações',
   feeCents: 'tarifa',
+  brand: 'bandeira',
+  limitCents: 'limite',
+  closingDay: 'dia de fechamento',
+  dueDay: 'dia de vencimento',
+  defaultAccountId: 'conta para pagamento',
+  totalCents: 'valor',
+  installments: 'parcelas',
+  paidOutsideCount: 'parcelas pagas fora do Opelaris',
+  cardId: 'cartão',
 };
+
+const MONEY_FIELDS = new Set(['amountCents', 'feeCents', 'limitCents', 'totalCents']);
+const NUMBER_FIELDS = new Set(['closingDay', 'dueDay', 'installments', 'paidOutsideCount']);
 
 const brDate = (iso: unknown) =>
   typeof iso === 'string' ? iso.split('-').reverse().join('/') : '';
@@ -98,9 +111,8 @@ function summarize(action: string, changes: Record<string, unknown>): string {
       const parts = Object.entries(changes).map(([field, change]) => {
         const label = FIELD_LABELS[field] ?? field;
         const { from, to } = change as FieldChange;
-        if (field === 'amountCents' || field === 'feeCents') {
-          return `${label}: ${money(from)} → ${money(to)}`;
-        }
+        if (MONEY_FIELDS.has(field)) return `${label}: ${money(from)} → ${money(to)}`;
+        if (NUMBER_FIELDS.has(field)) return `${label}: ${String(from)} → ${String(to)}`;
         if (field === 'date' || field === 'dueDate')
           return `${label}: ${brDate(from)} → ${brDate(to)}`;
         return `${label} alterado`;
@@ -125,6 +137,26 @@ function summarize(action: string, changes: Record<string, unknown>): string {
       return 'Reativado.';
     case 'adjusted':
       return `Ajuste de saldo de ${money(changes.amountCents)} em ${brDate(changes.date)}: ${String(changes.reason ?? '')}`;
+    case 'cycle_changed':
+      return changes.scope === 'current'
+        ? `Ciclo alterado (fechamento dia ${String(changes.closingDay)}, vencimento dia ${String(changes.dueDay)}), já na fatura atual.`
+        : `Ciclo alterado (fechamento dia ${String(changes.closingDay)}, vencimento dia ${String(changes.dueDay)}), a partir da próxima fatura.`;
+    case 'invoice_paid':
+      return `Pagamento de ${money(changes.amountCents)} em ${brDate(changes.paidOn)}.`;
+    case 'invoice_payment_reversed':
+      return `Pagamento de ${money(changes.amountCents)} de ${brDate(changes.paidOn)} estornado.`;
+    case 'charge_added':
+      return `Encargo "${String(changes.description ?? '')}" de ${money(changes.amountCents)} lançado.`;
+    case 'charge_removed':
+      return `Encargo "${String(changes.description ?? '')}" de ${money(changes.amountCents)} removido.`;
+    case 'refunded':
+      return `Estorno de ${money(changes.amountCents)} lançado como crédito na fatura com vencimento em ${brDate(changes.dueDate)}.`;
+    case 'anticipated':
+      return `${String(changes.count)} parcela(s) antecipada(s) para a fatura com vencimento em ${brDate(changes.dueDate)}${typeof changes.discountCents === 'number' && changes.discountCents > 0 ? `, com desconto de ${money(changes.discountCents)}` : ''}.`;
+    case 'purchase_canceled':
+      return typeof changes.creditCents === 'number' && changes.creditCents > 0
+        ? `Compra cancelada. Parcelas já faturadas viraram crédito de ${money(changes.creditCents)}.`
+        : 'Compra cancelada.';
     case 'reassigned':
       return `${String(changes.count ?? 0)} lançamento(s) reclassificado(s).`;
     default:

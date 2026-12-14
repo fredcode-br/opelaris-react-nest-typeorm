@@ -1,4 +1,7 @@
 import type { FinanceSheet } from './finance-forms-context';
+import { InvoiceDetailSheet } from './invoice-panel';
+import { PurchaseDetailSheet } from './purchase-detail-sheet';
+import { PurchaseFormSheet } from './purchase-form-sheet';
 import { TransactionDetailSheet } from './transaction-detail-sheet';
 import { TransactionFormSheet } from './transaction-form-sheet';
 import { TransferDetailSheet } from './transfer-detail-sheet';
@@ -44,5 +47,21 @@ export default function FinanceSheets({ sheet, onClose, onOpen }: FinanceSheetsP
       );
     case 'transfer-detail':
       return <TransferDetailSheet id={sheet.id} onClose={onClose} onOpen={onOpen} />;
+    case 'purchase-form':
+      return (
+        <PurchaseFormSheet
+          key={JSON.stringify(sheet.draft)}
+          draft={sheet.draft}
+          onClose={onClose}
+        />
+      );
+    case 'purchase-edit':
+      return (
+        <PurchaseFormSheet key={sheet.purchase.id} editing={sheet.purchase} onClose={onClose} />
+      );
+    case 'purchase-detail':
+      return <PurchaseDetailSheet key={sheet.id} id={sheet.id} onClose={onClose} onOpen={onOpen} />;
+    case 'invoice-detail':
+      return <InvoiceDetailSheet key={sheet.id} id={sheet.id} onClose={onClose} onOpen={onOpen} />;
   }
 }

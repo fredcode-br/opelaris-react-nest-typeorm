@@ -37,18 +37,17 @@ describe('AppLayout', () => {
     expect(screen.getByRole('button', { name: 'Expandir menu lateral' })).toBeInTheDocument();
   });
 
-  it('abre o lançamento rápido: receita, despesa e transferência ativas; cartão em breve', async () => {
+  it('abre o lançamento rápido com os quatro atalhos ativos', async () => {
     renderWithProviders(<AppLayout />);
     const [headerButton] = screen.getAllByRole('button', { name: 'Novo lançamento' });
     if (!headerButton) throw new Error('botão não encontrado');
     await userEvent.click(headerButton);
 
     const dialog = await screen.findByRole('dialog', { name: 'Novo lançamento' });
-    for (const option of ['Despesa', 'Receita', 'Transferência']) {
+    for (const option of ['Despesa', 'Receita', 'Transferência', 'Compra no cartão']) {
       expect(within(dialog).getByRole('button', { name: new RegExp(option) })).toBeEnabled();
     }
-    expect(within(dialog).getByRole('button', { name: /Compra no cartão/ })).toBeDisabled();
-    expect(within(dialog).getAllByText('Em breve')).toHaveLength(1);
+    expect(within(dialog).queryByText('Em breve')).not.toBeInTheDocument();
   });
 
   it('no celular, o menu "Mais" leva às demais áreas', async () => {

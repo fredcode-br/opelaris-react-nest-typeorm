@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 14/12/2026 — fim da Etapa 4.
+Última atualização: 14/12/2026 — fim da Etapa 6.
 
 ## Concluído
 
@@ -45,25 +45,65 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 - `@opelaris/shared`: esquemas e contratos financeiros, `addDays`.
 - Testes: shared 45, API 21 unitários + 61 de integração, web 53, E2E 84 (+4 por dispositivo) com a API real.
 
+### Etapa 6 — Cartões de crédito, faturas e parcelas ✅
+
+- **Banco:** migration `credit-cards` com `down` testado.
+  - Tabelas novas: cartões, segmentos de ciclo, faturas, compras, itens de fatura e pagamentos de fatura.
+  - Ledger ganhou o tipo `invoice_payment`.
+- **API:**
+  - **Cartões** (RF063–RF072):
+    - limite usado e disponível calculados;
+    - melhor dia de compra;
+    - arquivar, reativar e excluir sem histórico;
+    - mudança de ciclo com escolha "fatura atual" ou "a partir da próxima" (Q-16).
+  - **Faturas** (RF073–RF082):
+    - criadas e fechadas automaticamente pelo ciclo;
+    - situação calculada e "vencida";
+    - pagamento integral, parcial ou antecipado com conta;
+    - estorno do pagamento, encargos manuais, crédito transportado.
+  - **Compras e parcelas** (RF083–RF093):
+    - centavos distribuídos nas primeiras parcelas;
+    - limite comprometido pelo total, com confirmação acima do limite;
+    - edição com as restrições da Q-17;
+    - parcelas pagas fora do Opelaris (Q-18);
+    - estorno parcial, cancelamento e antecipação com desconto;
+    - histórico.
+  - Isolamento 404 em todos os endpoints novos.
+- **Web:**
+  - tela Cartões (totais, limite com barra, fatura atual, melhor dia, faturas vencidas);
+  - tela do cartão (navegador de faturas anteriores, atual e futuras; detalhe da fatura com pagamento, encargos e estornos; compras com filtros);
+  - formulário do cartão com a pergunta da Q-16;
+  - formulário de compra com prévia das faturas e sugestão de parcelas já pagas;
+  - detalhe da compra com parcelas, créditos e ações;
+  - "Compra no cartão" habilitado no lançamento rápido;
+  - extrato com "Pagamentos de fatura".
+- **`@opelaris/shared`:** cálculo do ciclo (`card-cycle.ts`), esquemas e contratos de cartões, compras e faturas.
+- **Testes:** shared 57, API 21 unitários + 80 de integração, web 53, E2E 92 (+4 por dispositivo) com a API real.
+
 ## Em andamento
 
 Nada.
 
 ## Pendências
 
-| #    | Pendência                                                                                                | Motivo                                                         | Ação                                                                  |
-| ---- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------- |
-| P-2  | CI nunca executado                                                                                       | Repositório ainda não está no GitHub (push só com autorização) | Criar repositório e enviar quando o PO autorizar                      |
-| P-3  | `docker-compose.yml` não validado localmente                                                             | Sem Docker na máquina                                          | Validado indiretamente pelo CI (mesma imagem) ou quando houver Docker |
-| P-4  | Dockerfiles de produção da API e da web                                                                  | Dependem do destino de hospedagem                              | Etapa 9                                                               |
-| P-5  | Atualizar o documento oficial v0.3 (Express → NestJS, decisões Q-1…Q-12)                                 | Documento é do PO                                              | Próxima revisão do documento                                          |
-| P-7  | "Compra no cartão" do lançamento rápido segue "Em breve" (receita, despesa e transferência já funcionam) | Depende do módulo de cartões                                   | Etapa 6                                                               |
-| P-8  | Provedor de e-mail de produção (SMTP) não definido                                                       | Q-6: decisão na implantação                                    | Etapa 9                                                               |
-| P-9  | Termos de uso e política de privacidade em versão preliminar                                             | L-16: precisam de revisão jurídica antes da publicação         | Revisão pelo PO/jurídico antes da Etapa 9                             |
-| P-10 | Fotos de perfil em disco local                                                                           | Armazenamento de objetos depende da hospedagem                 | Etapa 9                                                               |
-| P-11 | Envio de foto não tem teste E2E (coberto na integração)                                                  | Seleção de arquivo pelo navegador não automatizada nesta etapa | Avaliar na Etapa 9                                                    |
+| #    | Pendência                                                                                                                              | Motivo                                                            | Ação                                                                  |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------- |
+| P-2  | CI nunca executado                                                                                                                     | Repositório ainda não está no GitHub (push só com autorização)    | Criar repositório e enviar quando o PO autorizar                      |
+| P-3  | `docker-compose.yml` não validado localmente                                                                                           | Sem Docker na máquina                                             | Validado indiretamente pelo CI (mesma imagem) ou quando houver Docker |
+| P-4  | Dockerfiles de produção da API e da web                                                                                                | Dependem do destino de hospedagem                                 | Etapa 9                                                               |
+| P-5  | Atualizar o documento oficial v0.3 (Express → NestJS, decisões Q-1…Q-12)                                                               | Documento é do PO                                                 | Próxima revisão do documento                                          |
+| P-8  | Provedor de e-mail de produção (SMTP) não definido                                                                                     | Q-6: decisão na implantação                                       | Etapa 9                                                               |
+| P-9  | Termos de uso e política de privacidade em versão preliminar                                                                           | L-16: precisam de revisão jurídica antes da publicação            | Revisão pelo PO/jurídico antes da Etapa 9                             |
+| P-10 | Fotos de perfil em disco local                                                                                                         | Armazenamento de objetos depende da hospedagem                    | Etapa 9                                                               |
+| P-12 | Primeira execução completa dos E2E da Etapa 6 teve 5 falhas não reproduzidas depois (2 execuções completas 92/92 e 30/30 em repetição) | Possível intermitência sob carga; nomes perdidos no filtro do log | Observar nas próximas execuções; investigar se voltar a ocorrer       |
+| P-11 | Envio de foto não tem teste E2E (coberto na integração)                                                                                | Seleção de arquivo pelo navegador não automatizada nesta etapa    | Avaliar na Etapa 9                                                    |
 
 ## Problemas identificados
+
+- Etapa 6:
+  - o `|` dentro de código quebrava a linha do histórico na tabela de API.md (agora escapado);
+  - editar o provedor do lançamento rápido com o Vite aberto gera um erro de contexto só até recarregar a página (efeito do recarregamento a quente, sem impacto no build);
+  - expressões regulares de E2E com "R$ 50,00" precisam aceitar o espaço sem quebra (`\s`).
 
 - Etapa 5: o PostgreSQL fixa `now()` no início da transação, embaralhando a ordem de eventos do histórico gravados juntos (corrigido com `clock_timestamp()`, ADR-039); o driver `pg` convertia `date` em `Date` com fuso (lido como texto, ADR-040); "Esqueci minha senha" no E2E às vezes preenchia o campo da tela anterior (teste agora espera a troca de tela).
 
@@ -78,9 +118,10 @@ Nada.
 
 ## Próximas etapas
 
-1. Etapa 6 — Cartões de crédito, faturas e parcelas.
+1. Etapa 7 — Planejamento: gastos por categoria e subcategoria, limites, metas de receita, alertas e comparações.
 
 ## Histórico
 
+- 14/12/2026: P-7 resolvida — "Compra no cartão" habilitado no lançamento rápido (Etapa 6).
 - 14/12/2026: P-6 resolvida — marca (estrela Polaris) aprovada pelo PO.
 - 14/12/2026: P-1 resolvida — PostgreSQL 19 instalado; migrations e testes de integração executados com sucesso. CI e Docker Compose alinhados ao PostgreSQL 19 (ADR-014).

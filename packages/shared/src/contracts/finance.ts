@@ -1,5 +1,8 @@
 import type {
   AccountType,
+  CardBrand,
+  InvoiceStatus,
+  PurchaseStatus,
   CategoryType,
   ColorName,
   IconName,
@@ -138,6 +141,8 @@ export interface StatementEntry {
   category: CategoryRef | null;
   transactionId: string | null;
   transferId: string | null;
+  /** Fatura paga, em pagamentos de fatura. */
+  invoiceId: string | null;
   /** Conta do outro lado, em transferências. */
   counterpartAccount: AccountRef | null;
 }
@@ -160,4 +165,166 @@ export interface HistoryEvent {
   /** Texto pronto para exibir, em pt-BR. */
   summary: string;
   createdAt: string;
+}
+
+// ---------- Cartões, faturas e compras (Etapa 6) ----------
+
+export interface CardRef {
+  id: string;
+  name: string;
+  color: ColorName;
+  icon: IconName;
+  archived: boolean;
+}
+
+/** Totais, pago e restante são sempre calculados (plano §9.3). */
+export interface InvoiceSummary {
+  /** `null` quando a fatura ainda não tem nenhum item (nada foi gravado). */
+  id: string | null;
+  cardId: string;
+  closingDate: string;
+  dueDate: string;
+  /** Parcelas + encargos − créditos desta fatura. */
+  itemsCents: number;
+  /** Crédito que sobrou da fatura anterior (≤ 0). */
+  carriedCreditCents: number;
+  /** itemsCents + carriedCreditCents. */
+  totalCents: number;
+  paidCents: number;
+  /** Quanto falta pagar (nunca negativo). */
+  remainingCents: number;
+  status: InvoiceStatus;
+  /** Fechada, com saldo e vencimento antes de hoje (L-15, calculado). */
+  overdue: boolean;
+  /** Fechada ou com pagamento: compras nela só mudam por cancelamento/crédito (Q-17). */
+  locked: boolean;
+}
+
+export interface Card extends CardRef {
+  institution: string | null;
+  brand: CardBrand;
+  limitCents: number;
+  closingDay: number;
+  dueDay: number;
+  /** RF067: comprar no dia do fechamento dá o maior prazo (a compra vai para a fatura seguinte). */
+  bestPurchaseDay: number;
+  defaultAccount: AccountRef | null;
+  description: string | null;
+  /** Obrigações não liquidadas: todas as parcelas e encargos lançados − créditos − pagamentos. */
+  usedCents: number;
+  /** RF066: limite − utilizado (negativo = acima do limite). */
+  availableCents: number;
+  /** Fatura aberta agora (recebe as compras de hoje). */
+  currentInvoice: InvoiceSummary;
+  overdueInvoices: number;
+  /** Tem compras ou faturas: não pode ser excluído, só arquivado (RF070). */
+  hasHistory: boolean;
+  version: number;
+}
+
+export interface CardList {
+  items: Card[];
+  /** Soma dos cartões ativos. */
+  totals: { limitCents: number; usedCents: number; availableCents: number };
+}
+
+export interface CardScheduleItem {
+  number: number;
+  amountCents: number;
+  closingDate: string;
+  dueDate: string;
+}
+
+export interface CardSchedule {
+  installments: CardScheduleItem[];
+  /** Q-18: parcelas cujo vencimento já passou (prováveis "pagas fora do Opelaris"). */
+  suggestedPaidOutside: number;
+  availableCents: number;
+}
+
+export type InvoiceItemKind = 'installment' | 'charge' | 'credit';
+
+export interface InvoiceItem {
+  id: string;
+  kind: InvoiceItemKind;
+  description: string;
+  /** Créditos são negativos. */
+  amountCents: number;
+  category: CategoryRef | null;
+  purchaseId: string | null;
+  purchaseDate: string | null;
+  installmentNumber: number | null;
+  installmentsCount: number | null;
+  anticipated: boolean;
+}
+
+export interface InvoicePayment {
+  id: string;
+  account: AccountRef;
+  amountCents: number;
+  paidOn: string;
+  reversed: boolean;
+  createdAt: string;
+}
+
+export interface InvoiceDetail extends InvoiceSummary {
+  card: CardRef;
+  items: InvoiceItem[];
+  payments: InvoicePayment[];
+}
+
+export type InstallmentStatus = 'paid_outside' | 'paid' | 'billed' | 'open' | 'future';
+
+export interface PurchaseInstallment {
+  id: string;
+  number: number;
+  amountCents: number;
+  invoiceId: string | null;
+  closingDate: string | null;
+  dueDate: string | null;
+  status: InstallmentStatus;
+  anticipated: boolean;
+}
+
+export interface PurchaseCredit {
+  id: string;
+  description: string;
+  amountCents: number;
+  invoiceId: string;
+  dueDate: string;
+}
+
+export interface Purchase {
+  id: string;
+  card: CardRef;
+  category: CategoryRef;
+  description: string;
+  totalCents: number;
+  date: string;
+  installmentsCount: number;
+  paidOutsideCount: number;
+  notes: string | null;
+  status: PurchaseStatus;
+  /** Créditos (estornos e descontos) já lançados. */
+  creditedCents: number;
+  /** RF093: parcelas liquidadas (fatura paga ou pagas fora do Opelaris). */
+  settledCount: number;
+  settledCents: number;
+  /** RF093: saldo ainda a pagar das parcelas. */
+  remainingCents: number;
+  /** Q-17: alguma parcela em fatura fechada/paga, antecipada ou com crédito. */
+  locked: boolean;
+  version: number;
+}
+
+export interface PurchaseDetail extends Purchase {
+  installments: PurchaseInstallment[];
+  credits: PurchaseCredit[];
+}
+
+export interface PurchaseList {
+  items: Purchase[];
+  page: number;
+  pageSize: number;
+  total: number;
 }

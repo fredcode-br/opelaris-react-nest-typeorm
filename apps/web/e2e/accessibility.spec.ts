@@ -7,6 +7,7 @@ const APP_ROUTES = [
   '/movimentacoes',
   '/contas',
   '/categorias',
+  '/cartoes',
   '/configuracoes',
   '/design',
   '/rota-inexistente',

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   accountCreateSchema,
+  cardCreateSchema,
+  cardUpdateSchema,
+  invoicePaymentCreateSchema,
+  purchaseAnticipateSchema,
+  purchaseCreateSchema,
   adjustmentCreateSchema,
   transactionCreateSchema,
   transactionListQuerySchema,
@@ -72,5 +77,71 @@ describe('esquemas financeiros', () => {
       sort: 'date',
       order: 'desc',
     });
+  });
+});
+
+describe('cartões e compras (Etapa 6)', () => {
+  const card = {
+    name: ' Nubank ',
+    brand: 'mastercard',
+    limitCents: 500_000,
+    closingDay: 31,
+    dueDay: 7,
+    color: 'violet',
+    icon: 'credit-card',
+  };
+
+  it('cartão: dias de 1 a 31, sem campos de número/CVV (RF071)', () => {
+    const parsed = cardCreateSchema.parse({ ...card, number: '4111111111111111', cvv: '123' });
+    expect(parsed.name).toBe('Nubank');
+    expect(parsed).not.toHaveProperty('number');
+    expect(parsed).not.toHaveProperty('cvv');
+    expect(cardCreateSchema.safeParse({ ...card, closingDay: 32 }).success).toBe(false);
+    expect(cardCreateSchema.safeParse({ ...card, dueDay: 0 }).success).toBe(false);
+    expect(cardCreateSchema.safeParse({ ...card, limitCents: 0 }).success).toBe(false);
+  });
+
+  it('cartão: mudança de ciclo é "current", "next" ou ausente', () => {
+    expect(cardUpdateSchema.parse({ ...card, version: 1 }).cycleChange).toBeNull();
+    expect(cardUpdateSchema.safeParse({ ...card, version: 1, cycleChange: 'later' }).success).toBe(
+      false,
+    );
+  });
+
+  const purchase = {
+    cardId: '11111111-1111-4111-8111-111111111111',
+    description: 'Geladeira',
+    totalCents: 300_000,
+    date: '2026-12-14',
+    installments: 10,
+    categoryId: '22222222-2222-4222-8222-222222222222',
+  };
+
+  it('compra: padrões, 1 a 48 parcelas e pagas fora ≤ parcelas', () => {
+    const parsed = purchaseCreateSchema.parse(purchase);
+    expect(parsed).toMatchObject({ paidOutsideCount: 0, confirmOverLimit: false, notes: null });
+    expect(purchaseCreateSchema.safeParse({ ...purchase, installments: 49 }).success).toBe(false);
+    expect(purchaseCreateSchema.safeParse({ ...purchase, installments: 0 }).success).toBe(false);
+    const tooMany = purchaseCreateSchema.safeParse({ ...purchase, paidOutsideCount: 11 });
+    expect(tooMany.success).toBe(false);
+    expect(tooMany.error?.issues[0]?.path).toEqual(['paidOutsideCount']);
+  });
+
+  it('compra: total precisa de ao menos 1 centavo por parcela', () => {
+    const result = purchaseCreateSchema.safeParse({ ...purchase, totalCents: 5, installments: 6 });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['installments']);
+  });
+
+  it('pagamento de fatura e antecipação', () => {
+    expect(
+      invoicePaymentCreateSchema.safeParse({
+        accountId: purchase.cardId,
+        amountCents: 0,
+        paidOn: '2026-12-14',
+      }).success,
+    ).toBe(false);
+    expect(purchaseAnticipateSchema.parse({ count: 2 }).discountCents).toBe(0);
+    expect(purchaseAnticipateSchema.safeParse({ count: 0 }).success).toBe(false);
   });
 });

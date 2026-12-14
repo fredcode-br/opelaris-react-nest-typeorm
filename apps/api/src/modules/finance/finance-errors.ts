@@ -138,4 +138,92 @@ export const FinanceErrors = {
       'Esta é a tarifa de uma transferência: altere-a pela própria transferência.',
       HttpStatus.UNPROCESSABLE_ENTITY,
     ),
+
+  cardNameInUse: () =>
+    new AppException(
+      'NAME_IN_USE',
+      'Já existe um cartão ativo com este nome.',
+      HttpStatus.CONFLICT,
+      [{ path: 'name', message: 'Já existe um cartão ativo com este nome.' }],
+    ),
+  cardArchived: (name: string) =>
+    new AppException(
+      'CARD_ARCHIVED',
+      `O cartão "${name}" está arquivado. Reative-o para registrar novas compras.`,
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      [{ path: 'cardId', message: 'Cartão arquivado.' }],
+    ),
+  cardHasHistory: () =>
+    new AppException(
+      'CARD_HAS_HISTORY',
+      'Este cartão tem compras ou faturas e não pode ser excluído. Você pode arquivá-lo.',
+      HttpStatus.CONFLICT,
+    ),
+  cycleChangeRequired: () =>
+    new AppException(
+      'CYCLE_CHANGE_REQUIRED',
+      'Escolha se o novo fechamento/vencimento vale já para a fatura atual ou só a partir da próxima.',
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      [{ path: 'cycleChange', message: 'Escolha quando a mudança passa a valer.' }],
+    ),
+  defaultAccountInvalid: () =>
+    new AppException('NOT_FOUND', 'Conta não encontrada.', HttpStatus.UNPROCESSABLE_ENTITY, [
+      { path: 'defaultAccountId', message: 'Conta não encontrada.' },
+    ]),
+  purchaseDateInFuture: () =>
+    new AppException(
+      'DATE_IN_FUTURE',
+      'A data da compra não pode ser futura.',
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      [{ path: 'date', message: 'Use uma data até hoje.' }],
+    ),
+  limitExceeded: (available: number, needed: number) =>
+    new AppException(
+      'LIMIT_EXCEEDED',
+      `Esta compra (${formatBRL(needed)}) passa do limite disponível do cartão (${formatBRL(available)}). Confirme para registrar mesmo assim.`,
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      [{ path: 'totalCents', message: `Disponível: ${formatBRL(available)}.` }],
+    ),
+  purchaseLocked: () =>
+    new AppException(
+      'PURCHASE_LOCKED',
+      'Esta compra já tem parcela em fatura fechada ou paga (ou crédito/antecipação): só descrição, categoria e observações podem mudar. Para corrigir valor, parcelas, data ou cartão, cancele e lance de novo.',
+      HttpStatus.UNPROCESSABLE_ENTITY,
+    ),
+  refundExceeds: (max: number) =>
+    new AppException(
+      'AMOUNT_EXCEEDS_REMAINING',
+      `O estorno não pode passar de ${formatBRL(max)} (total da compra menos créditos já lançados).`,
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      [{ path: 'amountCents', message: `Máximo: ${formatBRL(max)}.` }],
+    ),
+  anticipateExceeds: (max: number) =>
+    new AppException(
+      'ANTICIPATE_EXCEEDS',
+      max === 0
+        ? 'Não há parcelas futuras para antecipar.'
+        : `Só há ${max} parcela(s) futura(s) para antecipar.`,
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      [{ path: 'count', message: `Máximo: ${max}.` }],
+    ),
+  discountExceeds: (max: number) =>
+    new AppException(
+      'AMOUNT_EXCEEDS_REMAINING',
+      `O desconto não pode passar do valor antecipado (${formatBRL(max)}).`,
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      [{ path: 'discountCents', message: `Máximo: ${formatBRL(max)}.` }],
+    ),
+  chargeAlreadyPaid: () =>
+    new AppException(
+      'CHARGE_PAID',
+      'Sem este encargo a fatura ficaria paga a mais. Estorne um pagamento antes.',
+      HttpStatus.CONFLICT,
+    ),
+  nothingToPay: () =>
+    new AppException(
+      'NOTHING_TO_PAY',
+      'Esta fatura não tem valor a pagar.',
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      [{ path: 'amountCents', message: 'Nada a pagar.' }],
+    ),
 };
