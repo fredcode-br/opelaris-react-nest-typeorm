@@ -56,5 +56,10 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Componentes gerados pelo shadcn/ui exportam também suas variantes (ex.: buttonVariants).
+    files: ['apps/web/src/components/ui/**/*.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
   prettier,
 );

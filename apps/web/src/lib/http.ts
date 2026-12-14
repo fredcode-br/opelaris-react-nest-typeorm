@@ -4,6 +4,8 @@ export const API_BASE_PATH = '/api/v1';
 
 const NETWORK_ERROR_MESSAGE =
   'Não foi possível conectar ao Opelaris. Verifique sua conexão e tente novamente.';
+const UNAVAILABLE_ERROR_MESSAGE =
+  'O servidor do Opelaris está indisponível no momento. Tente novamente em instantes.';
 const UNKNOWN_ERROR_MESSAGE = 'Ocorreu um erro inesperado. Tente novamente em instantes.';
 
 /** Erro de API já traduzido para o usuário (mensagem em pt-BR vinda do backend). */
@@ -55,6 +57,10 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   if (!response.ok) {
     if (isApiErrorBody(body)) {
       throw new ApiError(response.status, body.error.code, body.error.message, body.error.details);
+    }
+    // 502/503/504 sem o corpo padrão: o proxy ou gateway não alcançou a API.
+    if (response.status >= 502 && response.status <= 504) {
+      throw new ApiError(response.status, 'SERVICE_UNAVAILABLE', UNAVAILABLE_ERROR_MESSAGE);
     }
     throw new ApiError(response.status, 'UNKNOWN_ERROR', UNKNOWN_ERROR_MESSAGE);
   }

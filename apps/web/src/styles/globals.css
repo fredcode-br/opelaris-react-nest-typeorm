@@ -1,64 +1,205 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
 
 /*
- * Tokens de design iniciais do Opelaris (Etapa 2).
- * A Etapa 3 expande o design system completo; ver docs/DESIGN_SYSTEM.md.
- * Contraste: textos e botões usam brand-700 (#176B57, 6,4:1 sobre branco);
- * brand-500 (#29977C, 3,6:1) fica para ícones, gráficos e elementos grandes.
+ * Design tokens do Opelaris — fonte única de cores, raios, sombras e movimento.
+ * Documentação e justificativas de contraste: docs/DESIGN_SYSTEM.md.
+ *
+ * Regras de contraste (WCAG 2.2 AA):
+ * - texto normal ≥ 4,5:1; texto grande e bordas/ícones de componentes ≥ 3:1;
+ * - brand-500 (#29977C, 3,6:1) só em ícones, gráficos, foco e áreas grandes;
+ * - botões e textos verdes usam primary (#176B57, 6,4:1).
  */
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-
-  --color-brand-500: #29977c;
-  --color-brand-600: #1f8069;
-  --color-brand-700: #176b57;
-
-  --color-success: #16a34a;
-  --color-success-text: #15803d;
-  --color-warning: #f59e0b;
-  --color-warning-text: #b45309;
-  --color-danger: #dc2626;
-
-  --radius-card: 14px;
-}
-
 :root {
-  --background: #f8fafc;
-  --surface: #ffffff;
-  --border: #e2e8f0;
-  --foreground: #0f172a;
-  --muted-foreground: #64748b;
   color-scheme: light;
+
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+
+  --primary: #176b57;
+  --primary-hover: #1f8069;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  /* Ajustado de #64748B para #586679: 5,3:1 também sobre superfícies cinza (#F1F5F9). */
+  --muted-foreground: #586679;
+  --accent: #eaf4f0;
+  --accent-foreground: #0f172a;
+
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --success: #16a34a;
+  --success-foreground: #15803d;
+  --warning: #f59e0b;
+  --warning-foreground: #b45309;
+  --info: #2563eb;
+
+  --income: #15803d;
+  --expense: #0f172a;
+
+  --border: #e2e8f0;
+  /* Borda de campos com 3,2:1 sobre branco (WCAG 1.4.11). */
+  --input: #8291a5;
+  --ring: #29977c;
+  --brand: #29977c;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0f172a;
+  --sidebar-accent: #eaf4f0;
+  --sidebar-accent-foreground: #0f4a3c;
+
+  /* Gráficos — paleta categórica validada (daltonismo, contraste) com o validador dataviz.
+     Ordem fixa: a cor segue a entidade, nunca a posição. Ver docs/DESIGN_SYSTEM.md. */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-7: #6a4ce2;
+  --chart-8: #ec4647;
+  --chart-other: #94a3b8;
+  --chart-income: #29977c;
+  --chart-expense: #e0601e;
+  --chart-balance: #176b57;
+  --chart-grid: #e7ebf0;
+  --chart-axis: #c2cad4;
+
+  --radius: 0.625rem;
 }
 
 .dark {
-  --background: #0b1220;
-  --surface: #111a2e;
-  --border: #1e293b;
-  --foreground: #e2e8f0;
-  --muted-foreground: #94a3b8;
   color-scheme: dark;
+
+  --background: #0b1220;
+  --foreground: #e2e8f0;
+  --card: #111a2e;
+  --card-foreground: #e2e8f0;
+  --popover: #141e34;
+  --popover-foreground: #e2e8f0;
+
+  --primary: #3cc3a0;
+  --primary-hover: #5fd0b2;
+  --primary-foreground: #06231b;
+  --secondary: #1a2540;
+  --secondary-foreground: #e2e8f0;
+  --muted: #162036;
+  --muted-foreground: #a3b1c4;
+  --accent: #17322c;
+  --accent-foreground: #e2e8f0;
+
+  --destructive: #f87171;
+  --destructive-foreground: #2a0a0a;
+  --success: #4ade80;
+  --success-foreground: #4ade80;
+  --warning: #fbbf24;
+  --warning-foreground: #fbbf24;
+  --info: #60a5fa;
+
+  --income: #4ade80;
+  --expense: #e2e8f0;
+
+  --border: #243049;
+  --input: #5b6b87;
+  --ring: #3cc3a0;
+  --brand: #3cc3a0;
+
+  --sidebar: #0e1628;
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-accent: #17322c;
+  --sidebar-accent-foreground: #b7f0de;
+
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-6: #0aac23;
+  --chart-7: #9887ef;
+  --chart-8: #eb6263;
+  --chart-other: #64748b;
+  --chart-income: #2fae8c;
+  --chart-expense: #e76624;
+  --chart-balance: #3cc3a0;
+  --chart-grid: #1f2a40;
+  --chart-axis: #3a4862;
 }
 
 @theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
   --color-background: var(--background);
-  --color-surface: var(--surface);
-  --color-border: var(--border);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-income: var(--income);
+  --color-expense: var(--expense);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-sm: 0 1px 3px 0 rgb(15 23 42 / 0.06), 0 1px 2px -1px rgb(15 23 42 / 0.06);
+  --shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.05);
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
 @layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
   html {
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
   }
 
-  :focus-visible {
-    @apply outline-2 outline-offset-2 outline-brand-500;
+  body {
+    @apply min-h-dvh;
+  }
+
+  /* Valores monetários alinham pelos dígitos. */
+  .tabular-nums,
+  [data-money] {
+    font-variant-numeric: tabular-nums;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -66,7 +207,9 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
   }
 }

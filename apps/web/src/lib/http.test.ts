@@ -62,10 +62,19 @@ describe('apiRequest', () => {
   });
 
   it('trata respostas de erro fora do padrão', async () => {
+    mockFetch(new Response('<html>Erro</html>', { status: 500 }));
+    await expect(apiRequest('/health')).rejects.toMatchObject({
+      status: 500,
+      code: 'UNKNOWN_ERROR',
+    });
+  });
+
+  it('trata gateway sem resposta da API como servidor indisponível', async () => {
     mockFetch(new Response('<html>Bad Gateway</html>', { status: 502 }));
     await expect(apiRequest('/health')).rejects.toMatchObject({
       status: 502,
-      code: 'UNKNOWN_ERROR',
+      code: 'SERVICE_UNAVAILABLE',
+      message: expect.stringContaining('indisponível') as unknown,
     });
   });
 });

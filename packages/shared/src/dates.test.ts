@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { dateWithClampedDay, lastDayOfMonth, parseIsoDate, todayInTimezone } from './dates.js';
+import {
+  currentYearMonth,
+  dateWithClampedDay,
+  lastDayOfMonth,
+  parseIsoDate,
+  shiftYearMonth,
+  todayInTimezone,
+} from './dates.js';
 
 describe('lastDayOfMonth', () => {
   it('considera anos bissextos', () => {
@@ -39,5 +46,23 @@ describe('todayInTimezone', () => {
   it('usa o fuso America/Sao_Paulo por padrão', () => {
     // 02:30 UTC de 15/12 ainda é 14/12 em São Paulo (UTC-3).
     expect(todayInTimezone(undefined, new Date('2026-12-15T02:30:00Z'))).toBe('2026-12-14');
+  });
+});
+
+describe('shiftYearMonth', () => {
+  it('atravessa a virada do ano nos dois sentidos', () => {
+    expect(shiftYearMonth({ year: 2026, month: 12 }, 1)).toEqual({ year: 2027, month: 1 });
+    expect(shiftYearMonth({ year: 2027, month: 1 }, -1)).toEqual({ year: 2026, month: 12 });
+    expect(shiftYearMonth({ year: 2026, month: 6 }, -18)).toEqual({ year: 2024, month: 12 });
+    expect(shiftYearMonth({ year: 2026, month: 6 }, 0)).toEqual({ year: 2026, month: 6 });
+  });
+});
+
+describe('currentYearMonth', () => {
+  it('usa o mês de São Paulo, não o de UTC', () => {
+    expect(currentYearMonth(undefined, new Date('2027-01-01T02:00:00Z'))).toEqual({
+      year: 2026,
+      month: 12,
+    });
   });
 });

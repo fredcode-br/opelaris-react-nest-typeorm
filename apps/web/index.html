@@ -2,14 +2,29 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta
       name="description"
       content="Opelaris — Seu norte financeiro. Organize receitas, despesas, cartões e metas com clareza."
     />
-    <meta name="theme-color" content="#176B57" />
+    <meta name="theme-color" content="#F8FAFC" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Opelaris — Seu norte financeiro</title>
+    <!-- Aplica o tema antes da primeira pintura (sem "flash" de tema claro). Chave: src/lib/theme.ts -->
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('opelaris-theme');
+          var dark =
+            stored === 'dark' ||
+            (stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

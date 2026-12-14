@@ -61,3 +61,25 @@ function assertMonth(month: number): void {
     throw new RangeError('O mês deve estar entre 1 e 12.');
   }
 }
+
+export interface YearMonth {
+  year: number;
+  /** 1 a 12 */
+  month: number;
+}
+
+/** Avança ou volta meses, atravessando anos corretamente. Ex.: dez/2026 + 1 → jan/2027. */
+export function shiftYearMonth({ year, month }: YearMonth, delta: number): YearMonth {
+  assertMonth(month);
+  const index = year * 12 + (month - 1) + delta;
+  return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+}
+
+/** Mês atual no fuso informado. */
+export function currentYearMonth(
+  timezone: string = DEFAULT_TIMEZONE,
+  now: Date = new Date(),
+): YearMonth {
+  const [year, month] = todayInTimezone(timezone, now).split('-').map(Number);
+  return { year: year ?? now.getUTCFullYear(), month: month ?? now.getUTCMonth() + 1 };
+}

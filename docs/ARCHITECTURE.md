@@ -44,14 +44,17 @@ Módulos previstos (Etapas 4–8): `auth`, `users`, `workspaces`, `sessions`, `m
 
 ## Frontend (`apps/web/src`)
 
-| Pasta                 | Conteúdo                                                                             |
-| --------------------- | ------------------------------------------------------------------------------------ |
-| `lib/`                | `http.ts` (cliente único, `ApiError` com mensagem pt-BR), `query-client.ts`, `cn.ts` |
-| `providers/`          | `AppProviders` (TanStack Query)                                                      |
-| `routes/`             | `createBrowserRouter` com rotas `lazy`                                               |
-| `features/<domínio>/` | `api/` (hooks de query/mutation), `components/`, `pages/`                            |
-| `components/`         | Componentes compartilhados (design system na Etapa 3)                                |
-| `styles/`             | `globals.css` com tokens (Tailwind v4 `@theme`)                                      |
+| Pasta                 | Conteúdo                                                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `lib/`                | `http.ts` (cliente único, `ApiError` com mensagem pt-BR), `query-client.ts`, `cn.ts`                             |
+| `providers/`          | `AppProviders` (tema, TanStack Query, tooltips, toasts), `ThemeProvider`                                         |
+| `routes/`             | `createBrowserRouter` com rotas `lazy`; `/design` só em desenvolvimento                                          |
+| `layouts/`            | `AppLayout` (barra lateral, cabeçalho, navegação inferior, lançamento rápido)                                    |
+| `pages/`              | Páginas transversais (início, configurações, em construção, 404, galeria)                                        |
+| `hooks/`              | `useMediaQuery`, `usePersistentState`, `useDocumentTitle`                                                        |
+| `features/<domínio>/` | `api/` (hooks de query/mutation), `components/`, `pages/`                                                        |
+| `components/`         | `ui/` (shadcn), `money/`, `data/`, `feedback/`, `form/`, `charts/`, `layout/`, `brand/` — ver `DESIGN_SYSTEM.md` |
+| `styles/`             | `globals.css` com tokens (Tailwind v4 `@theme`)                                                                  |
 
 ## Fluxo de dados
 
