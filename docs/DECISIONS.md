@@ -24,7 +24,7 @@ Código em `C:\dev\opelaris`; o OneDrive quebra instalações pnpm (junctions + 
 
 ## ADR-006 — PostgreSQL nativo no desenvolvimento local
 
-A máquina do PO não tem Docker. PostgreSQL nativo + `infra/postgres/init.sql`. O `docker-compose.yml` continua disponível e o CI usa o serviço PostgreSQL 17 do GitHub Actions.
+A máquina do PO não tem Docker. PostgreSQL nativo + `infra/postgres/init.sql`. O `docker-compose.yml` continua disponível e o CI usa o serviço PostgreSQL 19 do GitHub Actions.
 
 ## ADR-007 — Executor de migrations próprio sobre o build compilado
 
@@ -53,3 +53,7 @@ Mantida a regra do pnpm 12 de não instalar versões publicadas há menos de 1 d
 ## ADR-013 — Fonte Inter servida localmente
 
 `@fontsource-variable/inter` empacotada no build (sem CDN externo): desempenho e privacidade (LGPD).
+
+## ADR-014 — PostgreSQL 19
+
+O PO instalou o PostgreSQL 19 localmente (o plano citava 17). CI e `docker-compose.yml` passaram a usar `postgres:19-alpine`, para testar na mesma versão do desenvolvimento. A partir da versão 18, a imagem oficial guarda os dados em `/var/lib/postgresql` (volume do Compose ajustado). Nada no modelo depende de recursos exclusivos do 19.

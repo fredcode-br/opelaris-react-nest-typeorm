@@ -2,7 +2,7 @@
 
 ## Primeira execução
 
-1. Pré-requisitos: Node 24.11+, pnpm 12, PostgreSQL 17 (nativo ou Docker), Git.
+1. Pré-requisitos: Node 24.11+, pnpm 12, PostgreSQL 19 (nativo ou Docker), Git.
 2. `pnpm install`
 3. `Copy-Item .env.example .env`
 4. Banco: `psql -U postgres -f infra/postgres/init.sql` (nativo) ou `docker compose up -d`.

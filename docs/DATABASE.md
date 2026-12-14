@@ -1,6 +1,6 @@
 # Banco de dados
 
-PostgreSQL 17 + TypeORM 1.x. Modelo lógico completo aprovado: `ETAPA_1_PLANEJAMENTO.md` §9.
+PostgreSQL 19 + TypeORM 1.x. Modelo lógico completo aprovado: `ETAPA_1_PLANEJAMENTO.md` §9.
 
 ## Convenções
 

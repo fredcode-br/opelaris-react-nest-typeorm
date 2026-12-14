@@ -9,7 +9,7 @@
 | Camada        | Tecnologias                                                                                                                              |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Frontend      | React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router 8, TanStack Query 5, Lucide; na Etapa 3: shadcn/ui, React Hook Form, Recharts |
-| Backend       | Node.js 24+, NestJS 12 (ESM), TypeORM 1.x, PostgreSQL 17, Swagger/OpenAPI, Zod, pino, helmet, throttler                                  |
+| Backend       | Node.js 24+, NestJS 12 (ESM), TypeORM 1.x, PostgreSQL 19, Swagger/OpenAPI, Zod, pino, helmet, throttler                                  |
 | Compartilhado | `@opelaris/shared`: esquemas Zod, contratos, dinheiro em centavos, datas financeiras                                                     |
 | Qualidade     | ESLint, Prettier, Vitest, Supertest, Playwright + axe-core                                                                               |
 | Infra         | pnpm workspaces, Docker Compose (opcional), GitHub Actions                                                                               |
@@ -18,7 +18,7 @@
 
 - Node.js **24.11+** (testado com 26.13)
 - pnpm **12** (`npm install -g pnpm`)
-- PostgreSQL **17** — instalação nativa **ou** Docker Desktop
+- PostgreSQL **19** — instalação nativa **ou** Docker Desktop
 - Git
 
 ## Instalação e configuração

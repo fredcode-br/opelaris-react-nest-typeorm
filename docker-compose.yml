@@ -1,11 +1,11 @@
 # Serviços de apoio ao desenvolvimento local.
-# Alternativa ao PostgreSQL nativo; o CI usa o mesmo PostgreSQL 17 como serviço.
+# Alternativa ao PostgreSQL nativo; o CI usa o mesmo PostgreSQL 19 como serviço.
 #   docker compose up -d
 name: opelaris
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
@@ -14,7 +14,7 @@ services:
     ports:
       - '127.0.0.1:5432:5432'
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U postgres']
