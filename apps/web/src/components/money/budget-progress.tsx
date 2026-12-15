@@ -1,8 +1,10 @@
-import { type Cents, formatBRL } from '@opelaris/shared';
+import {
+  type Cents,
+  type ExpenseLimitStatus,
+  formatBRL,
+  type IncomeGoalStatus,
+} from '@opelaris/shared';
 import { cn } from '@/lib/cn';
-
-export type ExpenseLimitStatus = 'within' | 'warning' | 'reached' | 'exceeded';
-export type IncomeGoalStatus = 'in_progress' | 'achieved';
 
 type BudgetProgressProps = {
   label: string;
@@ -16,6 +18,8 @@ type BudgetProgressProps = {
    * Meta: quanto falta (positivo) ou quanto superou (negativo).
    */
   balanceCents: Cents;
+  /** Percentual realizado calculado pela API (parte inteira); sem ele, calcula localmente. */
+  percent?: number;
   className?: string;
 } & (
   | { kind: 'expense_limit'; status: ExpenseLimitStatus }
@@ -47,11 +51,12 @@ export function BudgetProgress(props: BudgetProgressProps) {
     actualCents,
     expectedCents = 0,
     balanceCents,
+    percent,
     kind,
     status,
     className,
   } = props;
-  const actualPercent = percentOf(actualCents, plannedCents);
+  const actualPercent = percent ?? percentOf(actualCents, plannedCents);
   const expectedPercent = percentOf(expectedCents, plannedCents);
   const actualWidth = Math.min(actualPercent, 100);
   const expectedWidth = Math.min(expectedPercent, 100 - actualWidth);

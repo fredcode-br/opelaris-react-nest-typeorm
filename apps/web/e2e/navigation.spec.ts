@@ -1,24 +1,17 @@
 import { expect, test } from './support/fixtures';
 
-/** Áreas já entregues (Etapas 5 e 6). */
+/** Áreas entregues (Etapas 5 a 7). */
 const READY = [
   { name: 'Movimentações', url: '/movimentacoes' },
   { name: 'Contas', url: '/contas' },
   { name: 'Categorias', url: '/categorias' },
   { name: 'Cartões', url: '/cartoes' },
-];
-
-/** Áreas das próximas etapas: página honesta com a etapa de entrega. */
-const AREAS = [
-  { name: 'Gastos por categoria', url: '/gastos', stage: 7 },
-  { name: 'Planejamento', url: '/planejamento', stage: 7 },
+  { name: 'Gastos por categoria', url: '/gastos' },
+  { name: 'Planejamento', url: '/planejamento' },
 ];
 
 test.describe('Navegação', () => {
-  test('desktop: barra lateral leva a cada área e indica a etapa de entrega', async ({
-    page,
-    isMobile,
-  }) => {
+  test('desktop: barra lateral leva a cada área', async ({ page, isMobile }) => {
     test.skip(isMobile, 'Barra lateral é exclusiva do desktop.');
     await page.goto('/');
     const sidebar = page.getByRole('complementary');
@@ -27,13 +20,6 @@ test.describe('Navegação', () => {
       await sidebar.getByRole('link', { name: area.name }).click();
       await expect(page).toHaveURL(area.url);
       await expect(page.getByRole('heading', { level: 1, name: area.name })).toBeVisible();
-      await expect(page).toHaveTitle(`${area.name} — Opelaris`);
-    }
-    for (const area of AREAS) {
-      await sidebar.getByRole('link', { name: area.name }).click();
-      await expect(page).toHaveURL(area.url);
-      await expect(page.getByRole('heading', { level: 1, name: area.name })).toBeVisible();
-      await expect(page.getByText(`Esta área será entregue na Etapa ${area.stage}`)).toBeVisible();
       await expect(page).toHaveTitle(`${area.name} — Opelaris`);
     }
   });
@@ -98,6 +84,9 @@ test.describe('Navegação', () => {
       '/movimentacoes',
       '/contas',
       '/categorias',
+      '/cartoes',
+      '/gastos',
+      '/planejamento',
       '/configuracoes',
       '/design',
     ]) {

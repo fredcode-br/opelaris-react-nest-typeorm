@@ -9,7 +9,7 @@ import type {
 } from '@opelaris/shared';
 import { DataSource, type EntityManager, In } from 'typeorm';
 import type { AuthContext } from '../../common/auth/auth-context.js';
-import { Category } from './entities.js';
+import { Budget, Category } from './entities.js';
 import { assertVersion } from './finance-dates.js';
 import { FinanceErrors } from './finance-errors.js';
 import { HistoryService } from './history.service.js';
@@ -153,7 +153,8 @@ export class CategoriesService {
       }
       if (fields.type !== category.type) {
         const [usage] = await this.usage(manager, [id]);
-        if ((usage?.transactions ?? 0) > 0 || (usage?.children ?? 0) > 0) {
+        const budgets = await manager.countBy(Budget, { categoryId: id });
+        if ((usage?.transactions ?? 0) > 0 || (usage?.children ?? 0) > 0 || budgets > 0) {
           throw FinanceErrors.categoryTypeLocked();
         }
       }

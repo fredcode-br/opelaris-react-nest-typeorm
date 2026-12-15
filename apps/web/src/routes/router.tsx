@@ -3,20 +3,7 @@ import { FullScreenLoader } from '@/components/page-loader';
 import { RedirectIfAuthenticated, RequireAuth } from './guards';
 
 /** Áreas ainda não implementadas: página honesta indicando a etapa de entrega. */
-const PENDING_AREAS: { path: string; title: string; description: string; stage: number }[] = [
-  {
-    path: 'gastos',
-    title: 'Gastos por categoria',
-    description: 'Para onde o seu dinheiro está indo.',
-    stage: 7,
-  },
-  {
-    path: 'planejamento',
-    title: 'Planejamento',
-    description: 'Limites de gastos e metas de receita.',
-    stage: 7,
-  },
-];
+const PENDING_AREAS: { path: string; title: string; description: string; stage: number }[] = [];
 
 const appRoutes: RouteObject[] = [
   { index: true, lazy: async () => ({ Component: (await import('@/pages/home-page')).default }) },
@@ -54,6 +41,18 @@ const appRoutes: RouteObject[] = [
     path: 'categorias',
     lazy: async () => ({
       Component: (await import('@/features/finance/pages/categories-page')).default,
+    }),
+  },
+  {
+    path: 'gastos',
+    lazy: async () => ({
+      Component: (await import('@/features/planning/pages/spending-page')).default,
+    }),
+  },
+  {
+    path: 'planejamento',
+    lazy: async () => ({
+      Component: (await import('@/features/planning/pages/planning-page')).default,
     }),
   },
   ...PENDING_AREAS.map(({ path, ...props }): RouteObject => ({

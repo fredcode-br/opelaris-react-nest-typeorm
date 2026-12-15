@@ -4,7 +4,7 @@ import type { EntityManager } from 'typeorm';
 import { AuditService } from '../audit/audit.service.js';
 
 export type FinanceEntity =
-  'account' | 'category' | 'transaction' | 'transfer' | 'card' | 'purchase' | 'invoice';
+  'account' | 'category' | 'transaction' | 'transfer' | 'card' | 'purchase' | 'invoice' | 'budget';
 
 /** Valor anterior e novo de um campo alterado. */
 export type FieldChange = { from: unknown; to: unknown };
@@ -39,6 +39,23 @@ const FIELD_LABELS: Record<string, string> = {
 
 const MONEY_FIELDS = new Set(['amountCents', 'feeCents', 'limitCents', 'totalCents']);
 const NUMBER_FIELDS = new Set(['closingDay', 'dueDay', 'installments', 'paidOutsideCount']);
+
+/** Concordância do "alterado" com o nome do campo (pt-BR). */
+const FEMININE_FIELDS = new Set([
+  'description',
+  'color',
+  'institution',
+  'categoryId',
+  'accountId',
+  'fromAccountId',
+  'toAccountId',
+  'date',
+  'brand',
+  'defaultAccountId',
+  'parentId',
+]);
+const changedWord = (field: string) =>
+  field === 'notes' ? 'alteradas' : FEMININE_FIELDS.has(field) ? 'alterada' : 'alterado';
 
 const brDate = (iso: unknown) =>
   typeof iso === 'string' ? iso.split('-').reverse().join('/') : '';
@@ -115,7 +132,7 @@ function summarize(action: string, changes: Record<string, unknown>): string {
         if (NUMBER_FIELDS.has(field)) return `${label}: ${String(from)} → ${String(to)}`;
         if (field === 'date' || field === 'dueDate')
           return `${label}: ${brDate(from)} → ${brDate(to)}`;
-        return `${label} alterado`;
+        return `${label} ${changedWord(field)}`;
       });
       return parts.length ? `Alterado — ${parts.join('; ')}.` : 'Alterado.';
     }

@@ -64,15 +64,22 @@ const keys = {
 };
 
 export type HistoryKind =
-  'accounts' | 'categories' | 'transactions' | 'transfers' | 'cards' | 'purchases' | 'invoices';
+  | 'accounts'
+  | 'categories'
+  | 'transactions'
+  | 'transfers'
+  | 'cards'
+  | 'purchases'
+  | 'invoices'
+  | 'budgets';
 
-const json = (method: string, body?: unknown): RequestInit => ({
+export const json = (method: string, body?: unknown): RequestInit => ({
   method,
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
 /** Query string sem campos vazios. */
-function toQuery(params: object): string {
+export function toQuery(params: object): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== null && value !== '') search.set(key, String(value));
@@ -81,10 +88,10 @@ function toQuery(params: object): string {
   return text ? `?${text}` : '';
 }
 
-const id = (value: string) => encodeURIComponent(value);
+export const id = (value: string) => encodeURIComponent(value);
 
 /** Mutação que invalida todo o núcleo financeiro ao concluir. */
-function useFinanceMutation<TInput, TOutput>(request: (input: TInput) => Promise<TOutput>) {
+export function useFinanceMutation<TInput, TOutput>(request: (input: TInput) => Promise<TOutput>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: request,

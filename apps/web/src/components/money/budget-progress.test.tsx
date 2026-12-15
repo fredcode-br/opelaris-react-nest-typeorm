@@ -69,4 +69,19 @@ describe('BudgetProgress', () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
     expect(screen.getByText(/Superou em R\$ 50,00/)).toBeInTheDocument();
   });
+
+  it('usa o percentual calculado pela API (sem arredondar 79,98% para 80%)', () => {
+    render(
+      <BudgetProgress
+        kind="expense_limit"
+        status="within"
+        label="Lazer"
+        percent={79}
+        plannedCents={50000}
+        actualCents={39990}
+        balanceCents={10010}
+      />,
+    );
+    expect(screen.getByText('Dentro do limite · 79%')).toBeInTheDocument();
+  });
 });

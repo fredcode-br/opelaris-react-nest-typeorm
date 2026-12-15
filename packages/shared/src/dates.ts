@@ -91,3 +91,26 @@ export function addDays(isoDate: string, days: number): string {
   const date = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day + days));
   return toIsoDate(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
 }
+
+/** "2026-12" a partir de { year, month }. */
+export function yearMonthKey({ year, month }: YearMonth): string {
+  assertMonth(month);
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`;
+}
+
+/** { year, month } a partir de "AAAA-MM"; `null` se inválido. */
+export function parseYearMonth(value: string): YearMonth | null {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value);
+  if (!match) return null;
+  return { year: Number(match[1]), month: Number(match[2]) };
+}
+
+/** Primeiro e último dia de um mês "AAAA-MM" como datas "AAAA-MM-DD". */
+export function monthBounds(value: string): { from: string; to: string } {
+  const parsed = parseYearMonth(value);
+  if (!parsed) throw new RangeError(`Mês inválido: ${value}`);
+  return {
+    from: toIsoDate(parsed.year, parsed.month, 1),
+    to: toIsoDate(parsed.year, parsed.month, lastDayOfMonth(parsed.year, parsed.month)),
+  };
+}

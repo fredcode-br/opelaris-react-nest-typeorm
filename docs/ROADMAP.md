@@ -8,8 +8,8 @@
 | 4     | Autenticação e usuários: cadastro, login, logout, sessões, confirmação de e-mail, recuperação, perfil, exclusão, isolamento | V0.1              | ✅ Concluída em 14/12/2026                |
 | 5     | Núcleo financeiro: contas, ledger, ajustes, categorias, receitas/despesas, liquidações, transferências, histórico           | V0.2              | ✅ Concluída em 14/12/2026                |
 | 6     | Cartões, compras, faturas, parcelamentos, pagamentos, encargos, estornos, antecipação                                       | V0.3              | ✅ Concluída em 14/12/2026                |
-| 7     | Planejamento: gastos por categoria/subcategoria, limites, metas de receita, alertas, comparações                            | V1.0              | Próxima                                   |
-| 8     | Dashboard, previsão, vencimentos, ambiente demonstrativo                                                                    | V1.0              | Pendente                                  |
+| 7     | Planejamento: gastos por categoria/subcategoria, limites, metas de receita, alertas, comparações                            | V1.0              | ✅ Concluída em 14/12/2026                |
+| 8     | Dashboard, previsão, vencimentos, ambiente demonstrativo                                                                    | V1.0              | Próxima                                   |
 | 9     | Qualidade e publicação (com autorização do PO)                                                                              | V1.0 — MVP        | Pendente                                  |
 | 10    | Recorrências (V1.1) → Metas de reserva (V1.2) → Relatórios/exportação (V1.3) → 2FA e personalização (V1.4)                  | V1.1+             | Pendente                                  |
 

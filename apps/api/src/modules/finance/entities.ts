@@ -1,5 +1,6 @@
 import type {
   AccountType,
+  BudgetKind,
   CardBrand,
   PurchaseStatus,
   CategoryType,
@@ -239,6 +240,23 @@ export class InvoicePayment {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
+/** Limite de despesa ou meta de receita de uma categoria num mês (LR011). */
+@Entity({ name: 'budgets' })
+export class Budget {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'workspace_id', type: 'uuid' }) workspaceId!: string;
+  @Column({ name: 'category_id', type: 'uuid' }) categoryId!: string;
+  @Column({ type: 'varchar', length: 16 }) kind!: BudgetKind;
+  /** Primeiro dia do mês ("AAAA-MM-01"). */
+  @Column({ type: 'date' }) month!: string;
+  @Column({ name: 'amount_cents', type: 'bigint', transformer: centsTransformer })
+  amountCents!: number;
+  @Column({ type: 'varchar', length: 255, nullable: true }) description!: string | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
+  @VersionColumn() version!: number;
+}
+
 export const FINANCE_ENTITIES = [
   Account,
   Category,
@@ -253,4 +271,5 @@ export const FINANCE_ENTITIES = [
   Purchase,
   InvoiceItem,
   InvoicePayment,
+  Budget,
 ];

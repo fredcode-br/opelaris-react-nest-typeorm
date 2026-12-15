@@ -2,6 +2,10 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AccountsController } from './accounts.controller.js';
 import { AccountsService } from './accounts.service.js';
+import { AnalyticsController } from './analytics.controller.js';
+import { AnalyticsService } from './analytics.service.js';
+import { BudgetsController } from './budgets.controller.js';
+import { BudgetsService } from './budgets.service.js';
 import { CardsController } from './cards.controller.js';
 import { CardsService } from './cards.service.js';
 import { CategoriesController } from './categories.controller.js';
@@ -19,7 +23,10 @@ import { TransactionsService } from './transactions.service.js';
 import { TransfersController } from './transfers.controller.js';
 import { TransfersService } from './transfers.service.js';
 
-/** Núcleo financeiro: contas, categorias, receitas/despesas, transferências (Etapa 5) e crédito (Etapa 6). */
+/**
+ * Núcleo financeiro: contas, categorias, receitas/despesas, transferências (Etapa 5),
+ * crédito (Etapa 6) e planejamento — gastos por categoria, limites e metas (Etapa 7).
+ */
 @Module({
   imports: [TypeOrmModule.forFeature(FINANCE_ENTITIES)],
   controllers: [
@@ -30,6 +37,8 @@ import { TransfersService } from './transfers.service.js';
     CardsController,
     PurchasesController,
     InvoicesController,
+    BudgetsController,
+    AnalyticsController,
   ],
   providers: [
     LedgerService,
@@ -42,6 +51,8 @@ import { TransfersService } from './transfers.service.js';
     CardsService,
     PurchasesService,
     InvoicesService,
+    BudgetsService,
+    AnalyticsService,
   ],
 })
 export class FinanceModule {}

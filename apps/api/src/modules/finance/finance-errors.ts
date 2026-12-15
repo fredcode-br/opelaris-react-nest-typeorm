@@ -90,7 +90,7 @@ export const FinanceErrors = {
   categoryTypeLocked: () =>
     new AppException(
       'CATEGORY_TYPE_LOCKED',
-      'O tipo não pode mudar porque a categoria já tem lançamentos ou subcategorias.',
+      'O tipo não pode mudar porque a categoria já tem lançamentos, subcategorias, limites ou metas.',
       HttpStatus.UNPROCESSABLE_ENTITY,
       [{ path: 'type', message: 'Tipo bloqueado.' }],
     ),
@@ -225,5 +225,14 @@ export const FinanceErrors = {
       'Esta fatura não tem valor a pagar.',
       HttpStatus.UNPROCESSABLE_ENTITY,
       [{ path: 'amountCents', message: 'Nada a pagar.' }],
+    ),
+  budgetExists: (kind: 'expense_limit' | 'income_goal') =>
+    new AppException(
+      'BUDGET_EXISTS',
+      kind === 'expense_limit'
+        ? 'Esta categoria já tem um limite neste mês. Edite o valor existente.'
+        : 'Esta categoria já tem uma meta neste mês. Edite o valor existente.',
+      HttpStatus.CONFLICT,
+      [{ path: 'categoryId', message: 'Já definido neste mês.' }],
     ),
 };

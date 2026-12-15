@@ -258,3 +258,52 @@ A API responde 422 `LIMIT_EXCEEDED` com o valor disponível. A tela mostra uma c
 - **Lançamento rápido:** "Compra no cartão" foi habilitado; com um único cartão ativo, ele já vem escolhido.
 
 Desvio do plano §9.3: o campo opcional `last4` (4 últimos dígitos) não foi criado. Ele não consta do RF063, e não guardar nenhum dígito simplifica o RF071. Pode ser incluído a pedido do PO.
+
+## ADR-053 — Visão `finance_facts`: uma única fonte para gastos, limites e metas
+
+Gastos por categoria, limites e metas leem a visão SQL `finance_facts`, que une três origens:
+
+- **pagamentos (liquidações) não estornados** → realizado, na data do pagamento (Q-2);
+- **saldo pendente** de receitas e despesas não canceladas → previsto, na data de vencimento;
+- **itens de fatura** (parcelas, lançamentos e créditos) → realizado, na data de vencimento da fatura (RN021). Créditos entram negativos.
+
+Consequências:
+
+- **Pagamento de fatura** não é fato de categoria: só a parcela conta, então pagar a fatura não duplica o gasto (RN034, CT017).
+- **Transferências** e lançamentos cancelados não aparecem; estornos de pagamento saem do realizado (RN033). A tarifa de transferência entra como a despesa vinculada que é.
+- **Parcelas pagas fora do Opelaris** não têm fatura e ficam de fora pela própria junção (Q-20).
+- **Subcategorias:** a soma de uma categoria principal inclui as subcategorias (RN027).
+
+A visão não guarda dados. Os índices das tabelas de origem bastam para o volume de uso pessoal; se ficar lenta, vira visão materializada sem mudar a API.
+
+## ADR-054 — Limites e metas no módulo financeiro
+
+- **Tabela `budgets`:** uma linha por espaço, categoria, mês e tipo (I-5, RF105). O mês é guardado como o 1º dia, e a API usa `"AAAA-MM"`.
+- **Tipo derivado no servidor:** categoria de despesa gera limite; de receita, meta. O cliente não escolhe.
+- **Indicadores calculados a cada leitura** (Q-19):
+  - **limite:** utilizado (realizado), comprometido (previsto), restante = limite − utilizado − comprometido;
+  - **percentual:** parte inteira de utilizado ÷ limite. A situação é `warning` a partir de 80%, `reached` em 100% e `exceeded` acima;
+  - **meta:** recebido, previsto e faltante = meta − recebido. A situação é `achieved` quando o recebido chega à meta.
+- **Totais sem dupla contagem (RN027):** o limite de uma subcategoria cuja principal também tem limite no mês é marcado `coveredByParent` e fica fora dos totais.
+- **Ciclo de vida da categoria:**
+  - excluir a categoria apaga os limites e metas dela (`ON DELETE CASCADE`);
+  - mudar o tipo de uma categoria com limite ou meta é recusado (`CATEGORY_TYPE_LOCKED`).
+- **Renovação (Q-21):** "Repetir nos próximos meses" (1 a 12) e "Copiar do mês anterior" usam `ON CONFLICT DO NOTHING`, então nunca alteram um mês que já tem valor. Copiar ignora categorias arquivadas. A resposta diz quantos meses foram criados e quantos foram mantidos.
+- **Histórico:** criação, alteração e exclusão ficam em `audit_events` (entidade `budget`).
+
+## ADR-055 — Avisos de limite derivados no cliente
+
+Os avisos não são gravados (Q-12):
+
+- **Sino no cabeçalho:** lista os limites do mês atual em `warning`, `reached` ou `exceeded`, já calculados pela API.
+- **Aviso na hora:** um observador compara as situações entre atualizações dos dados. Quando um limite sobe de faixa, mostra um aviso ("É só um aviso: nenhuma despesa é bloqueada"). No carregamento inicial ele não avisa, para não repetir avisos já vistos.
+
+Assim nada bloqueia despesas (RF107) e não há tabela de notificações para manter. Notificações persistentes, como as de vencimento, ficam para a Etapa 8.
+
+## ADR-056 — Tela de gastos por categoria
+
+- **Comparação:** "Mês anterior" (padrão), "Mesmo mês do ano passado" ou "Não comparar". A variação aparece em valor e percentual.
+- **Rosca:** até 7 categorias com maior valor, mais "Outras". As cores seguem a ordem do cadastro de categorias, não o ranking do mês, para a mesma categoria manter a cor. Há tabela equivalente ("Ver tabela").
+- **Previsto separado:** "Ainda a pagar no mês" não entra na rosca.
+- **Detalhamento:** cada categoria ou subcategoria abre um painel com os lançamentos que compõem o valor. Cada item abre o lançamento, a compra ou a fatura.
+- **Percentual da barra:** `BudgetProgress` passou a mostrar o percentual calculado pela API (parte inteira). Antes arredondava, e 79,98% aparecia como "80%" ainda "dentro do limite".

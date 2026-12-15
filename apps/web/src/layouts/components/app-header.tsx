@@ -1,6 +1,7 @@
 import { PanelLeftClose, PanelLeftOpen, Plus } from 'lucide-react';
 import { Logo } from '@/components/brand/logo';
 import { Button } from '@/components/ui/button';
+import { BudgetAlertsBell } from '@/features/planning/components/budget-alerts';
 import { useQuickAdd } from './quick-add';
 import { ThemeMenu } from './theme-menu';
 import { UserMenu } from './user-menu';
@@ -10,7 +11,7 @@ interface AppHeaderProps {
   onToggleSidebar: () => void;
 }
 
-/** Cabeçalho minimalista: ação principal, tema e conta. */
+/** Cabeçalho minimalista: ação principal, avisos, tema e conta. */
 export function AppHeader({ sidebarCollapsed, onToggleSidebar }: AppHeaderProps) {
   const quickAdd = useQuickAdd();
 
@@ -35,6 +36,7 @@ export function AppHeader({ sidebarCollapsed, onToggleSidebar }: AppHeaderProps)
           <Plus aria-hidden />
           Novo lançamento
         </Button>
+        <BudgetAlertsBell />
         <ThemeMenu />
         <UserMenu />
       </div>
