@@ -7,7 +7,7 @@
  * - Mudanças de ciclo formam segmentos: cada um vale para os fechamentos posteriores à sua
  *   data `appliesAfter`. Fechamentos anteriores nunca mudam (RN023).
  */
-import { dateWithClampedDay, parseIsoDate } from './dates.js';
+import { addDays, dateWithClampedDay, parseIsoDate } from './dates.js';
 
 export interface CycleSegment {
   closingDay: number;
@@ -79,6 +79,22 @@ export function invoiceForDate(segments: readonly CycleSegment[], date: string):
 /** Fatura seguinte à que fecha em `closingDate`. */
 export function nextInvoice(segments: readonly CycleSegment[], closingDate: string): InvoiceDates {
   return invoiceForDate(segments, closingDate);
+}
+
+/**
+ * Fatura que vence no mesmo mês de `dueDate` (ou a primeira depois, se o mês não tiver uma).
+ * Ao corrigir o ciclo, é a mesma fatura com as datas certas.
+ */
+export function invoiceDueInSameMonth(
+  segments: readonly CycleSegment[],
+  dueDate: string,
+): InvoiceDates {
+  const { year, month } = parts(dueDate);
+  const first = dateWithClampedDay(year, month, 1);
+  // Do fechamento ao vencimento passa no máximo um mês e pouco: três meses antes sempre basta.
+  let current = invoiceForDate(segments, addDays(first, -92));
+  while (current.dueDate < first) current = nextInvoice(segments, current.closingDate);
+  return current;
 }
 
 /** Faturas de cada parcela: a 1ª na fatura da data da compra, as demais nas seguintes. */

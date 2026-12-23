@@ -168,7 +168,7 @@ export function TransactionFormSheet({ draft, editing, onClose }: Props) {
                   {...control}
                   autoFocus={!editing}
                   value={field.value ?? null}
-                  onValueChange={(cents) => field.onChange(cents ?? undefined)}
+                  onValueChange={(cents) => field.onChange(cents)}
                 />
               )}
             />

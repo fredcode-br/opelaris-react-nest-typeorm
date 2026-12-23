@@ -5,8 +5,8 @@ import type {
   BudgetRepeatResult,
   BudgetUpdateData,
   CategoryAnalysis,
+  CategoryAnalysisQueryInput,
   CategoryFact,
-  CategoryType,
 } from '@opelaris/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/http';
@@ -62,11 +62,7 @@ export const useCopyBudgets = () =>
     apiRequest<BudgetRepeatResult>('/budgets/copy', json('POST', { month })),
   );
 
-export function useCategoryAnalysis(query: {
-  month: string;
-  type: CategoryType;
-  compareMonth?: string;
-}) {
+export function useCategoryAnalysis(query: CategoryAnalysisQueryInput) {
   return useQuery({
     queryKey: keys.analysis(query),
     queryFn: () => apiRequest<CategoryAnalysis>(`/analytics/categories${toQuery(query)}`),

@@ -23,6 +23,10 @@ import type {
   PurchaseList,
   PurchaseListQuery,
   PurchaseUpdateInput,
+  Recurrence,
+  RecurrenceCreateInput,
+  RecurrenceDetail,
+  RecurrenceUpdateInput,
   SettlementCreateInput,
   Statement,
   StatementQuery,
@@ -61,6 +65,8 @@ const keys = {
   invoice: (id: string) => [...financeKey, 'invoice', id] as const,
   purchases: (query: Partial<PurchaseListQuery>) => [...financeKey, 'purchases', query] as const,
   purchase: (id: string) => [...financeKey, 'purchase', id] as const,
+  recurrences: [...financeKey, 'recurrences'] as const,
+  recurrence: (id: string) => [...financeKey, 'recurrences', id] as const,
 };
 
 export type HistoryKind =
@@ -71,7 +77,8 @@ export type HistoryKind =
   | 'cards'
   | 'purchases'
   | 'invoices'
-  | 'budgets';
+  | 'budgets'
+  | 'recurrences';
 
 export const json = (method: string, body?: unknown): RequestInit => ({
   method,
@@ -405,6 +412,39 @@ export const useCancelPurchase = () =>
 export const useAnticipatePurchase = () =>
   useFinanceMutation(({ purchaseId, ...input }: PurchaseAnticipateInput & { purchaseId: string }) =>
     apiRequest<PurchaseDetail>(`/purchases/${id(purchaseId)}/anticipate`, json('POST', input)),
+  );
+
+// ---------- Compras recorrentes no cartão ----------
+
+export function useRecurrences() {
+  return useQuery({
+    queryKey: keys.recurrences,
+    queryFn: () => apiRequest<Recurrence[]>('/recurrences'),
+  });
+}
+
+export function useRecurrence(recurrenceId: string) {
+  return useQuery({
+    queryKey: keys.recurrence(recurrenceId),
+    queryFn: () => apiRequest<RecurrenceDetail>(`/recurrences/${id(recurrenceId)}`),
+  });
+}
+
+export const useCreateRecurrence = () =>
+  useFinanceMutation((input: RecurrenceCreateInput) =>
+    apiRequest<RecurrenceDetail>('/recurrences', json('POST', input)),
+  );
+
+export const useUpdateRecurrence = () =>
+  useFinanceMutation(
+    ({ recurrenceId, ...input }: RecurrenceUpdateInput & { recurrenceId: string }) =>
+      apiRequest<RecurrenceDetail>(`/recurrences/${id(recurrenceId)}`, json('PUT', input)),
+  );
+
+export const useRecurrenceAction = () =>
+  useFinanceMutation(
+    ({ recurrenceId, action }: { recurrenceId: string; action: 'pause' | 'resume' | 'end' }) =>
+      apiRequest<RecurrenceDetail>(`/recurrences/${id(recurrenceId)}/${action}`, json('POST')),
   );
 
 // ---------- Histórico ----------

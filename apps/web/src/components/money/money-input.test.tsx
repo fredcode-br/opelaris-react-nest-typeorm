@@ -44,6 +44,20 @@ describe('MoneyInput', () => {
     expect(input).toHaveValue('');
   });
 
+  it('com o valor selecionado, digitar substitui e Backspace apaga', async () => {
+    render(<Harness />);
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Valor' });
+
+    await userEvent.type(input, '360000');
+    input.select();
+    await userEvent.keyboard('4');
+    expect(input).toHaveValue('R$ 0,04');
+
+    input.select();
+    await userEvent.keyboard('{Backspace}');
+    expect(input).toHaveValue('');
+  });
+
   it('aceita colar um valor em reais no formato brasileiro', () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} />);

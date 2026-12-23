@@ -1,4 +1,10 @@
-import type { CategoryType, PurchaseDetail, TransactionDetail, Transfer } from '@opelaris/shared';
+import type {
+  CategoryType,
+  PurchaseDetail,
+  RecurrenceDetail,
+  TransactionDetail,
+  Transfer,
+} from '@opelaris/shared';
 import { createContext, use } from 'react';
 
 /** Valores para pré-preencher um novo lançamento (duplicação — RF035, RF049). */
@@ -29,6 +35,7 @@ export interface PurchaseDraft {
   installments?: number;
   categoryId?: string | null;
   notes?: string | null;
+  date?: string;
 }
 
 export type FinanceSheet =
@@ -41,7 +48,10 @@ export type FinanceSheet =
   | { kind: 'purchase-form'; draft: PurchaseDraft }
   | { kind: 'purchase-edit'; purchase: PurchaseDetail }
   | { kind: 'purchase-detail'; id: string }
-  | { kind: 'invoice-detail'; id: string };
+  | { kind: 'invoice-detail'; id: string }
+  | { kind: 'recurrence-form'; draft: PurchaseDraft }
+  | { kind: 'recurrence-edit'; recurrence: RecurrenceDetail }
+  | { kind: 'recurrence-detail'; id: string };
 
 export interface FinanceFormsValue {
   open: (sheet: FinanceSheet) => void;

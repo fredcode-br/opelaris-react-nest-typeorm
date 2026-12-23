@@ -17,6 +17,8 @@ export const TEST_USER: UserProfile = {
   hasAvatar: false,
   timezone: 'America/Sao_Paulo',
   createdAt: '2026-12-14T12:00:00.000Z',
+  isDemo: false,
+  demoExpiresAt: null,
 };
 
 /** Simula uma sessão ativa (sem rede). */

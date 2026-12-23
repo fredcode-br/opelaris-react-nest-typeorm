@@ -45,6 +45,7 @@ export class CategoriesService {
               (SELECT COUNT(*)::int FROM transactions t WHERE t.category_id = c.id)
                 + (SELECT COUNT(*)::int FROM purchases pu WHERE pu.category_id = c.id)
                 + (SELECT COUNT(*)::int FROM invoice_items it WHERE it.category_id = c.id AND it.kind = 'charge')
+                + (SELECT COUNT(*)::int FROM recurrences r WHERE r.category_id = c.id)
                 AS transaction_count
          FROM categories c
         WHERE c.workspace_id = $1
@@ -234,7 +235,7 @@ export class CategoriesService {
         if (!target || target.type !== category.type || target.archivedAt) {
           throw FinanceErrors.reassignInvalid();
         }
-        const affected: { id: string }[] = await manager.query(
+        const [affected]: [{ id: string }[], number] = await manager.query(
           `UPDATE transactions SET category_id = $1, updated_at = now(), version = version + 1
             WHERE workspace_id = $2 AND category_id = $3 RETURNING id`,
           [target.id, ctx.workspaceId, id],
@@ -245,7 +246,7 @@ export class CategoriesService {
           });
         }
         // Compras no cartão e itens de fatura (parcelas, encargos, créditos) acompanham.
-        const purchases: { id: string }[] = await manager.query(
+        const [purchases]: [{ id: string }[], number] = await manager.query(
           `UPDATE purchases SET category_id = $1, updated_at = now(), version = version + 1
             WHERE workspace_id = $2 AND category_id = $3 RETURNING id`,
           [target.id, ctx.workspaceId, id],
@@ -259,8 +260,18 @@ export class CategoriesService {
           'UPDATE invoice_items SET category_id = $1 WHERE workspace_id = $2 AND category_id = $3',
           [target.id, ctx.workspaceId, id],
         );
+        const [recurrences]: [{ id: string }[], number] = await manager.query(
+          `UPDATE recurrences SET category_id = $1, updated_at = now(), version = version + 1
+            WHERE workspace_id = $2 AND category_id = $3 RETURNING id`,
+          [target.id, ctx.workspaceId, id],
+        );
+        for (const row of recurrences) {
+          await this.historyLog.record(manager, ctx, 'recurrence', row.id, 'updated', {
+            categoryId: { from: id, to: target.id },
+          });
+        }
         await this.historyLog.record(manager, ctx, 'category', target.id, 'reassigned', {
-          count: affected.length + purchases.length,
+          count: affected.length + purchases.length + recurrences.length,
           fromName: category.name,
         });
       }
@@ -307,6 +318,7 @@ export class CategoriesService {
     const [row]: { total: number }[] = await manager.query(
       `SELECT (SELECT COUNT(*) FROM transactions WHERE category_id = ANY($1))::int
              + (SELECT COUNT(*) FROM purchases WHERE category_id = ANY($1))::int
+             + (SELECT COUNT(*) FROM recurrences WHERE category_id = ANY($1))::int
              + (SELECT COUNT(*) FROM invoice_items WHERE category_id = ANY($1))::int AS total`,
       [ids],
     );

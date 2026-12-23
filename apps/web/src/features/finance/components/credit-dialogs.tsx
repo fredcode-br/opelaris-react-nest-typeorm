@@ -168,7 +168,7 @@ export function InvoicePaymentDialog({
               <MoneyInput
                 {...control}
                 value={field.value ?? null}
-                onValueChange={(cents) => field.onChange(cents ?? undefined)}
+                onValueChange={(cents) => field.onChange(cents)}
               />
             )}
           />
@@ -249,7 +249,7 @@ export function InvoiceChargeDialog({
               <MoneyInput
                 {...control}
                 value={field.value ?? null}
-                onValueChange={(cents) => field.onChange(cents ?? undefined)}
+                onValueChange={(cents) => field.onChange(cents)}
               />
             )}
           />
@@ -327,7 +327,7 @@ export function PurchaseRefundDialog({
                 {...control}
                 autoFocus
                 value={field.value ?? null}
-                onValueChange={(cents) => field.onChange(cents ?? undefined)}
+                onValueChange={(cents) => field.onChange(cents)}
               />
             )}
           />

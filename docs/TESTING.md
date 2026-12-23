@@ -12,21 +12,21 @@ Estratégia aprovada: `ETAPA_1_PLANEJAMENTO.md` §17.
 
 Integração: usa `DATABASE_URL_TEST` (nome obrigatoriamente terminado em `_test`); o setup global aplica, reverte todas e reaplica as migrations antes da suíte.
 
-## Resultados da última execução (14/12/2026, Etapa 6)
+## Resultados da última execução (23/12/2026)
 
-| Suíte                       | Resultado                                                                                      |
-| --------------------------- | ---------------------------------------------------------------------------------------------- |
-| shared (unitários)          | ✅ 57/57                                                                                       |
-| api (unitários)             | ✅ 21/21                                                                                       |
-| web (unitários/componentes) | ✅ 53/53                                                                                       |
-| Integração API + PostgreSQL | ✅ 80/80                                                                                       |
-| E2E (desktop + mobile)      | ✅ 92/92 + 4 ignorados por dispositivo (testes só de desktop ou só de celular), com a API real |
+| Suíte                       | Resultado                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------ |
+| shared (unitários)          | ✅ 77/77                                                                                         |
+| api (unitários)             | ✅ 21/21                                                                                         |
+| web (unitários/componentes) | ✅ 64/64                                                                                         |
+| Integração API + PostgreSQL | ✅ 118/118                                                                                       |
+| E2E (desktop + mobile)      | ✅ 118/118 + 4 ignorados por dispositivo (testes só de desktop ou só de celular), com a API real |
 
-Na Etapa 6, a primeira execução completa dos E2E teve 5 falhas. Elas não se repetiram em duas execuções completas seguintes (92/92) nem em `credit.spec` + `finance.spec` repetidos 3 vezes (30/30). Pelo log, houve pelo menos um `toBeVisible` que esgotou o tempo; o nome dos testes que falharam se perdeu no filtro do log. Ficam registradas como possível intermitência sob carga e em observação (P-12).
+No mesmo dia, execuções anteriores dos E2E com 3 a 6 navegadores tiveram falhas: por tempo esgotado (disputa de CPU, notebook na bateria e uma suspensão do Windows) e por um defeito real no link de e-mail, já corrigido. Causas e medidas: ADR-064 e P-12.
 
-E2E: o Playwright sobe a API compilada na porta 3100 (banco `DATABASE_URL_TEST`, migrations aplicadas, e-mails gravados numa pasta temporária que os testes leem para seguir os links) e o Vite na 5180 apontando para ela. Cada teste das telas do app começa com uma conta nova e conectada (`e2e/support/fixtures.ts`).
+E2E: o Playwright sobe a API compilada na porta 3100 (banco `DATABASE_URL_TEST`, migrations aplicadas, e-mails gravados numa pasta temporária que os testes leem para seguir os links) e a web compilada (`vite preview`) na 5180 apontando para ela. Cada teste das telas do app começa com uma conta nova e conectada (`e2e/support/fixtures.ts`).
 
-O `setup.ts` da web simula `matchMedia` (tema e breakpoints) e `ResizeObserver` (Radix) no jsdom. O servidor dos E2E usa a porta 5180 com `--bypass-lock`, podendo rodar com o `pnpm dev` aberto.
+O `setup.ts` da web simula `matchMedia` (tema e breakpoints) e `ResizeObserver` (Radix) no jsdom. Os E2E usam a porta 5180 e podem rodar com o `pnpm dev` aberto.
 
 ## Rastreabilidade
 
@@ -94,7 +94,19 @@ O `setup.ts` da web simula `matchMedia` (tema e breakpoints) e `ResizeObserver` 
 | RN032 / RF105 — valor positivo, único por categoria e mês                                                            | `planning.integration` › RN032                                                                                              | ✅                                  |
 | RF108 / RF110 — alterar valor com versão e histórico                                                                 | `planning.integration` › RF108                                                                                              | ✅                                  |
 | RF109 / Q-21 — repetir e copiar sem sobrescrever                                                                     | `planning.integration` › Q-21; `e2e/planning.spec.ts`                                                                       | ✅                                  |
+| CT009 — transferência não altera receitas, despesas, resultado nem saldo total; filtro por conta mostra              | `dashboard.integration` › CT009                                                                                             | ✅                                  |
+| RF060 — detalhamento soma exatamente o indicador                                                                     | `dashboard.integration` › CT009; `e2e/dashboard.spec.ts`                                                                    | ✅                                  |
+| RF052 / RF055 — filtros por categoria e situação; comparação com outro mês                                           | `dashboard.integration` › filtros; `e2e/dashboard.spec.ts`                                                                  | ✅                                  |
+| RN020 / Q-22 — previsão sem duplicar fatura e parcelas, sem transferências internas; atrasados contam hoje           | `dashboard.integration` › previsão                                                                                          | ✅                                  |
+| RF057 / Q-24 — vencimentos: atrasados + 7 dias, até 30                                                               | `dashboard.integration` › previsão; `dashboard-format.test`; `e2e/dashboard.spec.ts`                                        | ✅                                  |
+| RF131 / RN031 / Q-25 — demo em menos de 3 s, isolada, restrita, expira e é apagada                                   | `dashboard.integration` › demonstração; `e2e/dashboard.spec.ts`                                                             | ✅                                  |
+| CT003 — filtro com conta de outro usuário → 404 em todo o dashboard                                                  | `dashboard.integration` › isolamento                                                                                        | ✅                                  |
 | CT003 / RNF002 — limites, metas e análises de outro usuário → 404                                                    | `planning.integration` › isolamento                                                                                         | ✅                                  |
+| Q-26 — correção do ciclo iguala a um cartão cadastrado certo desde o início                                          | `card-cycle.test`; `credit.integration` › Q-26; `e2e/feedback-cards.spec.ts`                                                | ✅                                  |
+| RN012 / US010 — cobrança recorrente não duplica, nem com execuções simultâneas                                       | `recurrences.integration` › US010                                                                                           | ✅                                  |
+| RF094–RF103 (cartão) — frequência, término, edição, pausa, encerramento, previsão                                    | `recurrence.test`; `recurrences.integration`; `e2e/feedback-cards.spec.ts`                                                  | ✅                                  |
+| CT003 — recorrência de outro usuário → 404                                                                           | `recurrences.integration` › CT003                                                                                           | ✅                                  |
+| Link de e-mail válido não aparece como inválido                                                                      | `use-hash-token.test`                                                                                                       | ✅                                  |
 | CT009, CT013–CT016                                                                                                   | —                                                                                                                           | Etapa 8                             |
 
 ## Regras

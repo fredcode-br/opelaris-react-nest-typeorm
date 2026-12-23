@@ -219,6 +219,8 @@ export interface Card extends CardRef {
   overdueInvoices: number;
   /** Tem compras ou faturas: não pode ser excluído, só arquivado (RF070). */
   hasHistory: boolean;
+  /** O ciclo já mudou: compras antigas seguem dias anteriores (Q-16), que podem ser corrigidos. */
+  hasPastCycles: boolean;
   version: number;
 }
 
@@ -314,6 +316,8 @@ export interface Purchase {
   remainingCents: number;
   /** Q-17: alguma parcela em fatura fechada/paga, antecipada ou com crédito. */
   locked: boolean;
+  /** RF101: recorrência que lançou esta compra. */
+  recurrenceId: string | null;
   version: number;
 }
 

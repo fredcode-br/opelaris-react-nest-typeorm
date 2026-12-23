@@ -38,6 +38,7 @@ interface PurchaseRow {
   paid_outside_count: number;
   notes: string | null;
   status: PurchaseDto['status'];
+  recurrence_id: string | null;
   version: number;
   total?: string;
 }
@@ -345,22 +346,16 @@ export class PurchasesService {
     await this.categories.assertUsable(manager, workspaceId, data.categoryId, 'expense');
   }
 
-  /** UC004: acima do limite disponível só com confirmação explícita. */
-  private async assertLimit(
+  /** UC004: só as parcelas que vão para faturas ocupam o limite. */
+  private assertLimit(
     manager: EntityManager,
     card: CreditCard,
     amounts: readonly number[],
     paidOutside: number,
     confirmed: boolean,
   ): Promise<void> {
-    if (confirmed) return;
     const needed = amounts.slice(paidOutside).reduce((sum, value) => sum + value, 0);
-    if (needed === 0) return;
-    const [persisted = []] = (
-      await this.book.summaries(manager, card.workspaceId, [card.id])
-    ).values();
-    const available = card.limitCents - this.book.usedCents(persisted);
-    if (needed > available) throw FinanceErrors.limitExceeded(available, needed);
+    return this.book.assertLimit(manager, card, needed, confirmed);
   }
 
   private assertActive(purchase: Purchase): void {
@@ -444,7 +439,7 @@ export class PurchasesService {
     return manager.query(
       `SELECT p.id, p.card_id, ${cardRefJson('cc')} AS card, ${categoryRefJson('c', 'pc')} AS category,
               p.description, p.total_cents, p.purchase_date, p.installments_count,
-              p.paid_outside_count, p.notes, p.status, p.version, COUNT(*) OVER () AS total
+              p.paid_outside_count, p.notes, p.status, p.recurrence_id, p.version, COUNT(*) OVER () AS total
          FROM purchases p
          JOIN credit_cards cc ON cc.id = p.card_id
          JOIN categories c ON c.id = p.category_id
@@ -541,6 +536,7 @@ export class PurchasesService {
         settledCents,
         remainingCents: Math.max(0, openCents - creditedCents),
         locked,
+        recurrenceId: row.recurrence_id,
         version: row.version,
         installments,
         credits,

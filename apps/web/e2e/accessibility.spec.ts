@@ -8,6 +8,7 @@ const APP_ROUTES = [
   '/contas',
   '/categorias',
   '/cartoes',
+  '/cartoes/recorrentes',
   '/gastos',
   '/planejamento',
   '/configuracoes',
@@ -40,7 +41,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.goto(route);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         if (route === '/') {
-          await expect(page.getByRole('status').first()).not.toHaveText('Verificando a conexão…');
+          await expect(
+            page.getByRole('heading', { name: 'Comece pela sua primeira conta' }),
+          ).toBeVisible();
         }
         if (route === '/configuracoes') {
           await expect(page.getByText('Este dispositivo', { exact: true })).toBeVisible();

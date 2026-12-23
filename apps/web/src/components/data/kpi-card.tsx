@@ -15,6 +15,8 @@ interface KpiCardProps {
   hint?: ReactNode;
   /** Destino ao clicar (detalhamento dos lançamentos que compõem o valor — RF060). */
   to?: string;
+  /** Alternativa a `to`: abre um detalhamento na própria tela. */
+  onClick?: () => void;
   isLoading?: boolean;
   className?: string;
 }
@@ -27,6 +29,7 @@ export function KpiCard({
   icon: Icon,
   hint,
   to,
+  onClick,
   isLoading,
   className,
 }: KpiCardProps) {
@@ -65,6 +68,19 @@ export function KpiCard({
 
   const base =
     'flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-5 text-card-foreground shadow-xs';
+  const interactive =
+    'transition-[box-shadow,border-color] outline-none hover:border-primary/40 hover:shadow-sm focus-visible:ring-[3px] focus-visible:ring-ring/70';
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className={cn(base, 'text-left', interactive, className)}
+      >
+        {content}
+      </button>
+    );
+  }
   if (to) {
     return (
       <Link

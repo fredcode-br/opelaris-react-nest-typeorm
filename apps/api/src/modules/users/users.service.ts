@@ -60,6 +60,7 @@ export class UsersService {
     currentPassword: string,
   ): Promise<UserProfile> {
     const user = await this.userWithPassword(userId);
+    if (user.isDemo) throw AuthErrors.demoRestricted();
     if (!(await this.passwords.verify(user.passwordHash, currentPassword)))
       throw AuthErrors.wrongCurrentPassword();
     if (user.email === newEmail) throw AuthErrors.sameEmail();
@@ -94,6 +95,7 @@ export class UsersService {
     newPassword: string,
   ) {
     const user = await this.userWithPassword(userId);
+    if (user.isDemo) throw AuthErrors.demoRestricted();
     if (!(await this.passwords.verify(user.passwordHash, currentPassword)))
       throw AuthErrors.wrongCurrentPassword();
 
@@ -156,6 +158,7 @@ export class UsersService {
    */
   async deleteAccount(userId: string, currentPassword: string): Promise<void> {
     const user = await this.userWithPassword(userId);
+    if (user.isDemo) throw AuthErrors.demoRestricted();
     if (!(await this.passwords.verify(user.passwordHash, currentPassword)))
       throw AuthErrors.wrongCurrentPassword();
 

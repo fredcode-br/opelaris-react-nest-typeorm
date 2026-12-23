@@ -12,5 +12,7 @@ export function toUserProfile(user: User, pendingEmail: string | null): UserProf
     hasAvatar: user.avatarKey !== null,
     timezone: user.timezone,
     createdAt: user.createdAt.toISOString(),
+    isDemo: user.isDemo,
+    demoExpiresAt: user.demoExpiresAt?.toISOString() ?? null,
   };
 }

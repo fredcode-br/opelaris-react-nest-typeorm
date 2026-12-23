@@ -258,10 +258,10 @@ function TransactionsTab({ period }: { period: YearMonth }) {
         {filters.type ? (
           <CategorySelect
             aria-label="Categoria"
-            placeholder="Todas as categorias"
+            noneLabel="Todas as categorias"
             type={filters.type}
             value={filters.categoryId}
-            onChange={(value) => set('categoryId', value)}
+            onChange={(value) => set('categoryId', value || null)}
           />
         ) : (
           <p className="self-center text-xs text-muted-foreground">

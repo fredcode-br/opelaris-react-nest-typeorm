@@ -4,7 +4,15 @@ import type { EntityManager } from 'typeorm';
 import { AuditService } from '../audit/audit.service.js';
 
 export type FinanceEntity =
-  'account' | 'category' | 'transaction' | 'transfer' | 'card' | 'purchase' | 'invoice' | 'budget';
+  | 'account'
+  | 'category'
+  | 'transaction'
+  | 'transfer'
+  | 'card'
+  | 'purchase'
+  | 'invoice'
+  | 'budget'
+  | 'recurrence';
 
 /** Valor anterior e novo de um campo alterado. */
 export type FieldChange = { from: unknown; to: unknown };
@@ -35,10 +43,16 @@ const FIELD_LABELS: Record<string, string> = {
   installments: 'parcelas',
   paidOutsideCount: 'parcelas pagas fora do Opelaris',
   cardId: 'cartão',
+  frequency: 'frequência',
+  nextDate: 'próxima cobrança',
+  endDate: 'data de término',
+  maxOccurrences: 'quantidade de cobranças',
 };
 
 const MONEY_FIELDS = new Set(['amountCents', 'feeCents', 'limitCents', 'totalCents']);
 const NUMBER_FIELDS = new Set(['closingDay', 'dueDay', 'installments', 'paidOutsideCount']);
+
+const DATE_FIELDS = new Set(['date', 'dueDate', 'nextDate', 'endDate']);
 
 /** Concordância do "alterado" com o nome do campo (pt-BR). */
 const FEMININE_FIELDS = new Set([
@@ -53,6 +67,8 @@ const FEMININE_FIELDS = new Set([
   'brand',
   'defaultAccountId',
   'parentId',
+  'frequency',
+  'maxOccurrences',
 ]);
 const changedWord = (field: string) =>
   field === 'notes' ? 'alteradas' : FEMININE_FIELDS.has(field) ? 'alterada' : 'alterado';
@@ -130,8 +146,8 @@ function summarize(action: string, changes: Record<string, unknown>): string {
         const { from, to } = change as FieldChange;
         if (MONEY_FIELDS.has(field)) return `${label}: ${money(from)} → ${money(to)}`;
         if (NUMBER_FIELDS.has(field)) return `${label}: ${String(from)} → ${String(to)}`;
-        if (field === 'date' || field === 'dueDate')
-          return `${label}: ${brDate(from)} → ${brDate(to)}`;
+        if (DATE_FIELDS.has(field))
+          return `${label}: ${brDate(from) || '—'} → ${brDate(to) || '—'}`;
         return `${label} ${changedWord(field)}`;
       });
       return parts.length ? `Alterado — ${parts.join('; ')}.` : 'Alterado.';
@@ -155,6 +171,8 @@ function summarize(action: string, changes: Record<string, unknown>): string {
     case 'adjusted':
       return `Ajuste de saldo de ${money(changes.amountCents)} em ${brDate(changes.date)}: ${String(changes.reason ?? '')}`;
     case 'cycle_changed':
+      if (changes.scope === 'correction')
+        return `Ciclo corrigido (fechamento dia ${String(changes.closingDay)}, vencimento dia ${String(changes.dueDay)}): todas as faturas e parcelas foram recalculadas.`;
       return changes.scope === 'current'
         ? `Ciclo alterado (fechamento dia ${String(changes.closingDay)}, vencimento dia ${String(changes.dueDay)}), já na fatura atual.`
         : `Ciclo alterado (fechamento dia ${String(changes.closingDay)}, vencimento dia ${String(changes.dueDay)}), a partir da próxima fatura.`;
@@ -174,6 +192,16 @@ function summarize(action: string, changes: Record<string, unknown>): string {
       return typeof changes.creditCents === 'number' && changes.creditCents > 0
         ? `Compra cancelada. Parcelas já faturadas viraram crédito de ${money(changes.creditCents)}.`
         : 'Compra cancelada.';
+    case 'recurrence_launched':
+      return 'Lançada automaticamente pela compra recorrente.';
+    case 'paused':
+      return changes.cardArchived ? 'Pausada porque o cartão foi arquivado.' : 'Pausada.';
+    case 'resumed':
+      return 'Retomada.';
+    case 'ended':
+      return 'Encerrada.';
+    case 'completed':
+      return 'Terminou: não há mais cobranças a lançar.';
     case 'reassigned':
       return `${String(changes.count ?? 0)} lançamento(s) reclassificado(s).`;
     default:

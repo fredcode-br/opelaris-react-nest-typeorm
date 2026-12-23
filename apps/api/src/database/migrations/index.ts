@@ -3,6 +3,9 @@ import { IdentityAndAccess1797292800000 } from './1797292800000-identity-and-acc
 import { FinancialCore1797379200000 } from './1797379200000-financial-core.js';
 import { CreditCards1797465600000 } from './1797465600000-credit-cards.js';
 import { Planning1797638400000 } from './1797638400000-planning.js';
+import { Demo1797724800000 } from './1797724800000-demo.js';
+
+import { Recurrences1797811200000 } from './1797811200000-recurrences.js';
 
 /** Lista explícita e ordenada de migrations (compatível com ESM, sem globs). */
 export const migrations = [
@@ -11,4 +14,6 @@ export const migrations = [
   FinancialCore1797379200000,
   CreditCards1797465600000,
   Planning1797638400000,
+  Demo1797724800000,
+  Recurrences1797811200000,
 ];

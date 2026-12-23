@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { FormField } from '@/components/form/form-field';
 import { MoneyInput } from '@/components/money/money-input';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -104,6 +105,8 @@ export function CardFormDialog({ open, onOpenChange, card }: CardFormDialogProps
   const [closingDay, dueDay] = useWatch({ control: form.control, name: ['closingDay', 'dueDay'] });
   const cycleChanged =
     Boolean(card) && (closingDay !== card?.closingDay || dueDay !== card?.dueDay);
+  const correctionHint =
+    'Todas as parcelas vão para a fatura certa, inclusive em faturas fechadas. Pagamentos ficam na fatura do mesmo mês de vencimento, cujo total pode mudar. Parcelas que já tinham vencido quando você cadastrou a compra contam como pagas fora do Opelaris.';
 
   const close = (next: boolean) => {
     if (!next) {
@@ -127,7 +130,7 @@ export function CardFormDialog({ open, onOpenChange, card }: CardFormDialogProps
       if (card) {
         await update.mutateAsync({
           ...values,
-          cycleChange: cycleChanged ? cycleChange : null,
+          cycleChange: cycleChanged || cycleChange === 'correction' ? cycleChange : null,
           cardId: card.id,
           version: card.version,
         });
@@ -211,7 +214,7 @@ export function CardFormDialog({ open, onOpenChange, card }: CardFormDialogProps
                   <MoneyInput
                     {...control}
                     value={field.value ?? null}
-                    onValueChange={(cents) => field.onChange(cents ?? undefined)}
+                    onValueChange={(cents) => field.onChange(cents)}
                   />
                 )}
               />
@@ -277,14 +280,45 @@ export function CardFormDialog({ open, onOpenChange, card }: CardFormDialogProps
                     {formatDate(card.currentInvoice.closingDate)}.
                   </Label>
                 </div>
+                <div className="flex items-start gap-2">
+                  <RadioGroupItem value="correction" id="cycle-correction" className="mt-0.5" />
+                  <Label htmlFor="cycle-correction" className="font-normal">
+                    Corrigir o cadastro: sempre foi assim; recalcular também as compras antigas.
+                  </Label>
+                </div>
               </RadioGroup>
-              <p className="text-xs text-muted-foreground">Faturas já fechadas nunca mudam.</p>
+              <p className="text-xs text-muted-foreground">
+                {cycleChange === 'correction' ? correctionHint : 'Faturas já fechadas não mudam.'}
+              </p>
               {cycleError && (
                 <p id="cycle-error" role="alert" className="text-sm text-destructive">
                   {cycleError}
                 </p>
               )}
             </fieldset>
+          )}
+          {!cycleChanged && card?.hasPastCycles && (
+            <div className="grid gap-2 rounded-lg border p-3 sm:col-span-2">
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="cycle-fix-past"
+                  className="mt-0.5"
+                  checked={cycleChange === 'correction'}
+                  onCheckedChange={(checked) =>
+                    setCycleChange(checked === true ? 'correction' : null)
+                  }
+                  aria-describedby="cycle-fix-past-hint"
+                />
+                <Label htmlFor="cycle-fix-past" className="font-normal">
+                  Estes dias sempre valeram: recalcular as compras antigas.
+                </Label>
+              </div>
+              <p id="cycle-fix-past-hint" className="text-xs text-muted-foreground">
+                {cycleChange === 'correction'
+                  ? correctionHint
+                  : 'O fechamento ou vencimento deste cartão já mudou, e as compras antigas seguem os dias anteriores.'}
+              </p>
+            </div>
           )}
 
           <FormField

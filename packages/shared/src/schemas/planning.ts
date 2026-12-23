@@ -54,11 +54,21 @@ export const budgetCopySchema = z.object({ month: yearMonthSchema });
 
 export const budgetMonthQuerySchema = z.object({ month: yearMonthSchema });
 
-export const categoryAnalysisQuerySchema = z.object({
-  month: yearMonthSchema,
-  type: z.enum(CATEGORY_TYPES).default('expense'),
-  compareMonth: yearMonthSchema.optional(),
-});
+export const categoryAnalysisQuerySchema = z
+  .object({
+    month: yearMonthSchema,
+    type: z.enum(CATEGORY_TYPES).default('expense'),
+    compareMonth: yearMonthSchema.optional(),
+    /** Filtros do dashboard (RF052): por conta (sem cartão) ou por cartão. */
+    accountId: uuidSchema.optional(),
+    cardId: uuidSchema.optional(),
+    status: z.enum(['all', 'realized', 'forecast']).default('all'),
+  })
+  .refine((value) => !(value.accountId && value.cardId), {
+    message: 'Filtre por uma conta ou por um cartão, não pelos dois.',
+    path: ['cardId'],
+  });
+export type CategoryAnalysisQueryInput = z.input<typeof categoryAnalysisQuerySchema>;
 
 export const categoryEntriesQuerySchema = z.object({ month: yearMonthSchema });
 

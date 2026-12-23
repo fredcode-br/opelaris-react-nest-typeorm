@@ -309,10 +309,10 @@ function Purchases({ cardId }: { cardId: string }) {
         </Select>
         <CategorySelect
           aria-label="Categoria"
-          placeholder="Todas as categorias"
+          noneLabel="Todas as categorias"
           type="expense"
           value={filters.categoryId}
-          onChange={(value) => set('categoryId', value)}
+          onChange={(value) => set('categoryId', value || null)}
         />
         <div className="grid grid-cols-2 gap-2">
           <Input

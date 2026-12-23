@@ -1,4 +1,5 @@
 import { type Cents, formatBRL, sumCents } from '@opelaris/shared';
+import type { ReactNode } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { MoneyValue } from '@/components/money/money-value';
 import { ChartCard } from './chart-card';
@@ -18,6 +19,7 @@ interface CategoryDonutProps {
   description?: string;
   slices: CategorySlice[];
   onSelect?: (slice: CategorySlice) => void;
+  actions?: ReactNode;
 }
 
 const OTHER_ID = '__other__';
@@ -40,7 +42,13 @@ function foldSlices(slices: CategorySlice[]): CategorySlice[] {
 }
 
 /** Rosca + lista de gastos por categoria (RF053), com valores e percentuais visíveis. */
-export function CategoryDonut({ title, description, slices, onSelect }: CategoryDonutProps) {
+export function CategoryDonut({
+  title,
+  description,
+  slices,
+  onSelect,
+  actions,
+}: CategoryDonutProps) {
   const data = foldSlices(slices);
   const total = sumCents(data.map((slice) => slice.valueCents));
 
@@ -76,7 +84,7 @@ export function CategoryDonut({ title, description, slices, onSelect }: Category
   );
 
   return (
-    <ChartCard title={title} description={description} table={table}>
+    <ChartCard title={title} description={description} table={table} actions={actions}>
       <div className="@container">
         <div className="grid items-center gap-6 @md:grid-cols-[180px_minmax(0,1fr)]">
           <div className="relative mx-auto size-[180px]" aria-hidden>

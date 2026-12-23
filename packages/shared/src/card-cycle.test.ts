@@ -3,6 +3,7 @@ import {
   dueDateFor,
   installmentInvoices,
   invoiceAtOrdinalAfter,
+  invoiceDueInSameMonth,
   invoiceForDate,
   invoiceOrdinalAfter,
   nextDayOfMonthAfter,
@@ -46,6 +47,21 @@ describe('ciclo do cartão', () => {
       { closingDate: '2027-02-10', dueDate: '2027-02-17' },
       { closingDate: '2027-03-10', dueDate: '2027-03-17' },
     ]);
+  });
+
+  it('correção do ciclo: encontra a fatura que vence no mesmo mês', () => {
+    // Cadastrado como 15/10 e corrigido para 5/10: a de 10/12 fechava em 15/11, fecha em 05/12.
+    expect(invoiceDueInSameMonth([cycle(5, 10)], '2026-12-10')).toEqual({
+      closingDate: '2026-12-05',
+      dueDate: '2026-12-10',
+    });
+    // Vencimento antes do fechamento no mês, e virada de ano.
+    expect(invoiceDueInSameMonth([cycle(25, 5)], '2027-01-28')).toEqual({
+      closingDate: '2026-12-25',
+      dueDate: '2027-01-05',
+    });
+    // Fevereiro sem vencimento (fecha 28/02, vence 31/03): usa a seguinte.
+    expect(invoiceDueInSameMonth([cycle(30, 31)], '2027-02-15').dueDate).toBe('2027-03-31');
   });
 
   describe('Q-16 / RN023: mudança de ciclo', () => {

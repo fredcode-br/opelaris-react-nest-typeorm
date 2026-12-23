@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import {
+  DEFAULT_TIMEZONE,
   invoiceAtOrdinalAfter,
+  invoiceDueInSameMonth,
   invoiceForDate,
   invoiceOrdinalAfter,
   splitInstallments,
+  todayInTimezone,
   type AccountRef,
   type Card as CardDto,
   type CardCreateData,
@@ -12,11 +15,21 @@ import {
   type CardScheduleQuery,
   type CardUpdateData,
   type CycleChangeScope,
+  type CycleSegment,
   type HistoryEvent,
+  type InvoiceDates,
 } from '@opelaris/shared';
-import { DataSource, MoreThan, type EntityManager } from 'typeorm';
+import { DataSource, IsNull, MoreThan, type EntityManager } from 'typeorm';
 import type { AuthContext } from '../../common/auth/auth-context.js';
-import { Account, CardCycle, CreditCard, Invoice } from './entities.js';
+import {
+  Account,
+  CardCycle,
+  CreditCard,
+  Invoice,
+  InvoiceItem,
+  Purchase,
+  Recurrence,
+} from './entities.js';
 import { assertVersion, today } from './finance-dates.js';
 import { FinanceErrors } from './finance-errors.js';
 import { HistoryService } from './history.service.js';
@@ -99,7 +112,12 @@ export class CardsService {
         await manager.save(card);
         await this.historyLog.record(manager, ctx, 'card', id, 'updated', changes);
       }
-      if (cycleChanged && cycleChange) {
+      if (cycleChange === 'correction') {
+        const segments = await this.book.segments(manager, id);
+        if (cycleChanged || segments.length > 1) {
+          await this.correctCycle(manager, ctx, card, segments);
+        }
+      } else if (cycleChanged && cycleChange) {
         await this.changeCycle(manager, ctx, card, cycleChange);
       }
       return this.get(ctx.workspaceId, id, manager);
@@ -119,9 +137,26 @@ export class CardsService {
           id,
           archived ? 'archived' : 'unarchived',
         );
+        if (archived) await this.pauseRecurrences(manager, ctx, id);
       }
       return this.get(ctx.workspaceId, id, manager);
     });
+  }
+
+  /** Cartão arquivado não recebe compras: as recorrências dele param (retomada é manual). */
+  private async pauseRecurrences(
+    manager: EntityManager,
+    ctx: AuthContext,
+    cardId: string,
+  ): Promise<void> {
+    const active = await manager.find(Recurrence, { where: { cardId, status: 'active' } });
+    for (const recurrence of active) {
+      recurrence.status = 'paused';
+      await manager.save(recurrence);
+      await this.historyLog.record(manager, ctx, 'recurrence', recurrence.id, 'paused', {
+        cardArchived: true,
+      });
+    }
   }
 
   /** RF070: só sem histórico (compras ou faturas); caso contrário, arquivar. */
@@ -130,7 +165,8 @@ export class CardsService {
       await this.book.lockCard(manager, ctx.workspaceId, id);
       const [row]: { has: boolean }[] = await manager.query(
         `SELECT EXISTS (SELECT 1 FROM purchases WHERE card_id = $1)
-             OR EXISTS (SELECT 1 FROM invoices WHERE card_id = $1) AS has`,
+             OR EXISTS (SELECT 1 FROM invoices WHERE card_id = $1)
+             OR EXISTS (SELECT 1 FROM recurrences WHERE card_id = $1) AS has`,
         [id],
       );
       if (row?.has) throw FinanceErrors.cardHasHistory();
@@ -178,7 +214,7 @@ export class CardsService {
     manager: EntityManager,
     ctx: AuthContext,
     card: CreditCard,
-    scope: CycleChangeScope,
+    scope: Exclude<CycleChangeScope, 'correction'>,
   ): Promise<void> {
     const previous = await this.book.segments(manager, card.id);
     const now = today();
@@ -210,15 +246,7 @@ export class CardsService {
       const dates = invoiceAtOrdinalAfter(updated, after, ordinal);
       const twin = kept.get(dates.closingDate);
       if (twin) {
-        await manager.query('UPDATE invoice_items SET invoice_id = $1 WHERE invoice_id = $2', [
-          twin.id,
-          invoice.id,
-        ]);
-        await manager.query('UPDATE invoice_payments SET invoice_id = $1 WHERE invoice_id = $2', [
-          twin.id,
-          invoice.id,
-        ]);
-        await manager.delete(Invoice, { id: invoice.id });
+        await this.mergeInvoice(manager, invoice, twin);
         continue;
       }
       invoice.closingDate = dates.closingDate;
@@ -267,6 +295,109 @@ export class CardsService {
     });
   }
 
+  /**
+   * Q-26: o ciclo foi cadastrado errado e "sempre foi assim". Um único segmento vale para
+   * todas as datas e tudo é recalculado, inclusive faturas fechadas (exceção à RN023):
+   * - cada fatura vira a que vence no mesmo mês, levando pagamentos, encargos e créditos;
+   * - parcelas voltam para a fatura que o ciclo certo indica;
+   * - parcelas que, no ciclo certo, já tinham vencido quando a compra foi cadastrada passam a
+   *   contar como pagas fora do Opelaris (Q-18), e vice-versa.
+   */
+  private async correctCycle(
+    manager: EntityManager,
+    ctx: AuthContext,
+    card: CreditCard,
+    previous: CycleSegment[],
+  ): Promise<void> {
+    await manager.delete(CardCycle, { cardId: card.id });
+    await manager.save(
+      manager.create(CardCycle, {
+        workspaceId: card.workspaceId,
+        cardId: card.id,
+        closingDay: card.closingDay,
+        dueDay: card.dueDay,
+        appliesAfter: null,
+      }),
+    );
+    const updated = await this.book.segments(manager, card.id);
+
+    // A unicidade das datas é adiada: as trocas em sequência são conferidas no fim.
+    const invoices = await manager.find(Invoice, {
+      where: { cardId: card.id },
+      order: { closingDate: 'ASC' },
+    });
+    const kept = new Map<string, Invoice>();
+    for (const invoice of invoices) {
+      const dates = invoiceDueInSameMonth(updated, invoice.dueDate);
+      const twin = kept.get(dates.closingDate);
+      if (twin) {
+        await this.mergeInvoice(manager, invoice, twin);
+        continue;
+      }
+      invoice.closingDate = dates.closingDate;
+      invoice.dueDate = dates.dueDate;
+      await manager.save(invoice);
+      kept.set(dates.closingDate, invoice);
+    }
+
+    const purchases = await manager.find(Purchase, {
+      where: { cardId: card.id, status: 'active' },
+      order: { date: 'ASC', createdAt: 'ASC' },
+    });
+    for (const purchase of purchases) {
+      const registeredOn = todayInTimezone(DEFAULT_TIMEZONE, purchase.createdAt);
+      const schedule = this.book.scheduleFor(updated, purchase.date, purchase.installments);
+      const dueBefore = (dates: InvoiceDates[]) =>
+        dates.filter((item) => item.dueDate < registeredOn).length;
+      const shift =
+        dueBefore(schedule) -
+        dueBefore(this.book.scheduleFor(previous, purchase.date, purchase.installments));
+      // Antecipadas ficam onde a antecipação as colocou.
+      const items = await manager.find(InvoiceItem, {
+        where: { purchaseId: purchase.id, kind: 'installment', anticipatedAt: IsNull() },
+        order: { installmentNumber: 'ASC' },
+      });
+      const paidOutside = Math.min(items.length, Math.max(0, purchase.paidOutsideCount + shift));
+      if (paidOutside !== purchase.paidOutsideCount) {
+        const changes = this.historyLog.diff(purchase, { paidOutsideCount: paidOutside });
+        purchase.paidOutsideCount = paidOutside;
+        await manager.save(purchase);
+        await this.historyLog.record(manager, ctx, 'purchase', purchase.id, 'updated', changes);
+      }
+      for (const item of items) {
+        const number = item.installmentNumber ?? 0;
+        const dates = schedule[number - 1];
+        const target =
+          number <= paidOutside || !dates
+            ? null
+            : (await this.book.ensureInvoice(manager, card, dates)).id;
+        if (target !== item.invoiceId) {
+          item.invoiceId = target;
+          await manager.save(item);
+        }
+      }
+    }
+    await this.book.pruneEmpty(manager, card.id);
+    await this.historyLog.record(manager, ctx, 'card', card.id, 'cycle_changed', {
+      scope: 'correction',
+      closingDay: card.closingDay,
+      dueDay: card.dueDay,
+    });
+  }
+
+  /** Junta duas faturas que passaram a ser a mesma. */
+  private async mergeInvoice(manager: EntityManager, from: Invoice, into: Invoice): Promise<void> {
+    await manager.query('UPDATE invoice_items SET invoice_id = $1 WHERE invoice_id = $2', [
+      into.id,
+      from.id,
+    ]);
+    await manager.query('UPDATE invoice_payments SET invoice_id = $1 WHERE invoice_id = $2', [
+      into.id,
+      from.id,
+    ]);
+    await manager.delete(Invoice, { id: from.id });
+  }
+
   private async assertDefaultAccount(
     manager: EntityManager,
     workspaceId: string,
@@ -287,7 +418,8 @@ export class CardsService {
               c.color, c.icon, c.description, c.archived_at IS NOT NULL AS archived, c.version,
               CASE WHEN a.id IS NULL THEN NULL ELSE ${accountRefJson('a')} END AS default_account,
               (EXISTS (SELECT 1 FROM purchases p WHERE p.card_id = c.id)
-                OR EXISTS (SELECT 1 FROM invoices i WHERE i.card_id = c.id)) AS has_history
+                OR EXISTS (SELECT 1 FROM invoices i WHERE i.card_id = c.id)
+                OR EXISTS (SELECT 1 FROM recurrences r WHERE r.card_id = c.id)) AS has_history
          FROM credit_cards c
          LEFT JOIN accounts a ON a.id = c.default_account_id
         WHERE c.workspace_id = $1 AND ($2::uuid IS NULL OR c.id = $2)
@@ -325,6 +457,7 @@ export class CardsService {
         currentInvoice: current,
         overdueInvoices: persisted.filter((item) => item.overdue).length,
         hasHistory: row.has_history,
+        hasPastCycles: (segments.get(row.id)?.length ?? 0) > 1,
         version: row.version,
       };
     });

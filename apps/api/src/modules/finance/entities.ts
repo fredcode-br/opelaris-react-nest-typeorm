@@ -3,6 +3,8 @@ import type {
   BudgetKind,
   CardBrand,
   PurchaseStatus,
+  RecurrenceFrequency,
+  RecurrenceStatus,
   CategoryType,
   ColorName,
   IconName,
@@ -199,6 +201,37 @@ export class Purchase {
   @Column({ type: 'varchar', length: 1000, nullable: true }) notes!: string | null;
   @Column({ type: 'varchar', length: 10 }) status!: PurchaseStatus;
   @Column({ name: 'canceled_at', type: 'timestamptz', nullable: true }) canceledAt!: Date | null;
+  @Column({ name: 'recurrence_id', type: 'uuid', nullable: true }) recurrenceId!: string | null;
+  /** Data da série que gerou a compra: única por recorrência (RN026), mesmo se `date` mudar. */
+  @Column({ name: 'occurrence_date', type: 'date', nullable: true })
+  occurrenceDate!: string | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
+  @VersionColumn() version!: number;
+}
+
+/** Compra recorrente no cartão (LR010, Q-27). */
+@Entity({ name: 'recurrences' })
+export class Recurrence {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'workspace_id', type: 'uuid' }) workspaceId!: string;
+  @Column({ name: 'card_id', type: 'uuid' }) cardId!: string;
+  @Column({ name: 'category_id', type: 'uuid' }) categoryId!: string;
+  @Column({ type: 'varchar', length: 120 }) description!: string;
+  @Column({ name: 'amount_cents', type: 'bigint', transformer: centsTransformer })
+  amountCents!: number;
+  @Column({ type: 'varchar', length: 12 }) frequency!: RecurrenceFrequency;
+  @Column({ name: 'start_date', type: 'date' }) startDate!: string;
+  /** Início da série atual (muda ao trocar a próxima data ou a frequência). */
+  @Column({ name: 'anchor_date', type: 'date' }) anchorDate!: string;
+  @Column({ name: 'next_index', type: 'integer' }) nextIndex!: number;
+  @Column({ name: 'next_date', type: 'date', nullable: true }) nextDate!: string | null;
+  @Column({ name: 'end_date', type: 'date', nullable: true }) endDate!: string | null;
+  @Column({ name: 'max_occurrences', type: 'smallint', nullable: true })
+  maxOccurrences!: number | null;
+  @Column({ name: 'launched_count', type: 'integer' }) launchedCount!: number;
+  @Column({ type: 'varchar', length: 1000, nullable: true }) notes!: string | null;
+  @Column({ type: 'varchar', length: 10 }) status!: RecurrenceStatus;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
   @VersionColumn() version!: number;
@@ -272,4 +305,5 @@ export const FINANCE_ENTITIES = [
   InvoiceItem,
   InvoicePayment,
   Budget,
+  Recurrence,
 ];

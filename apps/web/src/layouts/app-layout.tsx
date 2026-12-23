@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { Outlet } from 'react-router';
 import { PageLoader } from '@/components/page-loader';
 import { VerifyEmailBanner } from '@/features/account/components/verify-email-banner';
+import { DemoBanner } from '@/features/demo/components/demo-banner';
 import { FinanceFormsProvider } from '@/features/finance/components/finance-forms-provider';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { cn } from '@/lib/cn';
@@ -36,6 +37,7 @@ export function AppLayout() {
             sidebarCollapsed={collapsed}
             onToggleSidebar={() => setCollapsed(!collapsed)}
           />
+          <DemoBanner />
           <VerifyEmailBanner />
           <main
             id="conteudo"

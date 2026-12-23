@@ -11,6 +11,9 @@ export interface UserProfile {
   hasAvatar: boolean;
   timezone: string;
   createdAt: string;
+  /** Conta de demonstração (RF131): dados fictícios, expira em `demoExpiresAt` (RN031). */
+  isDemo: boolean;
+  demoExpiresAt: string | null;
 }
 
 /** Resposta de cadastro, login e renovação. O refresh token vai só no cookie HttpOnly. */

@@ -567,6 +567,139 @@ describe('Cartões, faturas e parcelas (integração com PostgreSQL)', () => {
     });
   });
 
+  describe('Q-26: correção do ciclo cadastrado errado', () => {
+    const wrong = { closingDay: 15, dueDay: 10 };
+    const right = { closingDay: 5, dueDay: 10 };
+    const cardBody = (created: Card, version: number, cycle: typeof right) => ({
+      name: created.name,
+      brand: 'visa',
+      limitCents: 10_000_000,
+      color: 'violet',
+      icon: 'credit-card',
+      version,
+      ...cycle,
+    });
+    const placement = (detail: PurchaseDetail) =>
+      detail.installments.map(({ number, amountCents, dueDate, closingDate }) => ({
+        number,
+        amountCents,
+        dueDate,
+        closingDate,
+      }));
+
+    it.each(['junto com a mudança', 'depois de uma mudança comum'])(
+      'recalcula tudo como se o cartão nascesse certo (%s)',
+      async (when) => {
+        const ctx = await setup();
+        const { api, createCard, purchase, card } = ctx;
+        const fixed = await createCard({ name: 'Corrigido', limitCents: 10_000_000, ...wrong });
+        const control = await createCard({ name: 'Certo', limitCents: 10_000_000, ...right });
+        const dates = [-215, -190, -150, -118, -84, -70, -45, -20, -7, 0].map((days) =>
+          addDays(today(), days),
+        );
+        const buy = async (cardId: string, date: string, installments: number) => {
+          const schedule = (
+            await api
+              .get(`/api/v1/cards/${cardId}/schedule`)
+              .query({ date, installments, totalCents: 10_000 })
+              .expect(200)
+          ).body as CardSchedule;
+          return (
+            await purchase({
+              cardId,
+              date,
+              installments,
+              totalCents: 10_000,
+              paidOutsideCount: schedule.suggestedPaidOutside,
+            }).expect(201)
+          ).body as PurchaseDetail;
+        };
+        const pairs: [string, string][] = [];
+        for (const [index, date] of dates.entries()) {
+          const installments = [1, 3, 6, 10][index % 4] ?? 1;
+          const a = await buy(fixed.id, date, installments);
+          const b = await buy(control.id, date, installments);
+          pairs.push([a.id, b.id]);
+        }
+
+        if (when === 'depois de uma mudança comum') {
+          expect(fixed.hasPastCycles).toBe(false);
+          const changed = (
+            await api
+              .put(`/api/v1/cards/${fixed.id}`)
+              .send({ ...cardBody(fixed, fixed.version, right), cycleChange: 'current' })
+              .expect(200)
+          ).body as Card;
+          expect(changed.hasPastCycles).toBe(true);
+        }
+        const { version } = await card(fixed.id);
+        const corrected = (
+          await api
+            .put(`/api/v1/cards/${fixed.id}`)
+            .send({ ...cardBody(fixed, version, right), cycleChange: 'correction' })
+            .expect(200)
+        ).body as Card;
+
+        const read = async (id: string) =>
+          (await api.get(`/api/v1/purchases/${id}`).expect(200)).body as PurchaseDetail;
+        for (const [a, b] of pairs) {
+          const [left, reference] = [await read(a), await read(b)];
+          expect(left.paidOutsideCount).toBe(reference.paidOutsideCount);
+          expect(placement(left)).toEqual(placement(reference));
+        }
+        const reference = await card(control.id);
+        expect(corrected).toMatchObject({
+          hasPastCycles: false,
+          usedCents: reference.usedCents,
+          overdueInvoices: reference.overdueInvoices,
+        });
+      },
+    );
+
+    it('fatura já paga continua quitada, com a parcela do mês certo', async () => {
+      const { api, createAccount, createCard, purchase, card } = await setup();
+      const account = await createAccount();
+      const created = await createCard({ limitCents: 10_000_000, ...wrong });
+      const segments = (cycle: typeof right) => [{ ...cycle, appliesAfter: null }];
+      // Compra que o ciclo errado joga um mês à frente e cuja 1ª parcela já venceu.
+      const date = Array.from({ length: 60 }, (_, index) => addDays(today(), -65 - index)).find(
+        (candidate) => {
+          const old = installmentInvoices(segments(wrong), candidate, 1)[0];
+          const real = installmentInvoices(segments(right), candidate, 1)[0];
+          return old && real && old.dueDate < today() && old.dueDate > real.dueDate;
+        },
+      );
+      const detail = (
+        await purchase({ cardId: created.id, date, installments: 6, totalCents: 6000 }).expect(201)
+      ).body as PurchaseDetail;
+      const first = detail.installments[0];
+      await api
+        .post(`/api/v1/invoices/${first?.invoiceId ?? ''}/payments`)
+        .send({ accountId: account.id, amountCents: 1000, paidOn: today() })
+        .expect((response) => expect(response.status).toBeLessThan(300));
+
+      await api
+        .put(`/api/v1/cards/${created.id}`)
+        .send({ ...cardBody(created, created.version, right), cycleChange: 'correction' })
+        .expect(200);
+
+      const after = (await api.get(`/api/v1/purchases/${detail.id}`).expect(200))
+        .body as PurchaseDetail;
+      expect(after.paidOutsideCount).toBe(1);
+      expect(after.installments[0]?.status).toBe('paid_outside');
+      expect(after.installments[1]).toMatchObject({
+        invoiceId: first?.invoiceId,
+        dueDate: first?.dueDate,
+        status: 'paid',
+      });
+      expect((await card(created.id)).usedCents).toBe(4000);
+      const history = (await api.get(`/api/v1/cards/${created.id}/history`).expect(200)).body as {
+        summary: string;
+      }[];
+      expect(history[0]?.summary).toContain('Ciclo corrigido');
+    });
+  });
+
   it('categoria usada em compra exige reclassificação e leva a compra junto', async () => {
     const { api, createCard, purchase, find } = await setup();
     const created = await createCard();

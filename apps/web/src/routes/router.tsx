@@ -6,7 +6,12 @@ import { RedirectIfAuthenticated, RequireAuth } from './guards';
 const PENDING_AREAS: { path: string; title: string; description: string; stage: number }[] = [];
 
 const appRoutes: RouteObject[] = [
-  { index: true, lazy: async () => ({ Component: (await import('@/pages/home-page')).default }) },
+  {
+    index: true,
+    lazy: async () => ({
+      Component: (await import('@/features/dashboard/pages/dashboard-page')).default,
+    }),
+  },
   {
     path: 'movimentacoes',
     lazy: async () => ({
@@ -29,6 +34,12 @@ const appRoutes: RouteObject[] = [
     path: 'cartoes',
     lazy: async () => ({
       Component: (await import('@/features/finance/pages/cards-page')).default,
+    }),
+  },
+  {
+    path: 'cartoes/recorrentes',
+    lazy: async () => ({
+      Component: (await import('@/features/finance/pages/recurrences-page')).default,
     }),
   },
   {
@@ -68,8 +79,8 @@ const appRoutes: RouteObject[] = [
   },
 ];
 
-// Galeria do design system: só em desenvolvimento (removida do build de produção).
-if (import.meta.env.DEV) {
+// Galeria do design system: só em desenvolvimento e nos testes E2E (removida da produção).
+if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
   appRoutes.push({
     path: 'design',
     lazy: async () => ({ Component: (await import('@/pages/design-gallery-page')).default }),

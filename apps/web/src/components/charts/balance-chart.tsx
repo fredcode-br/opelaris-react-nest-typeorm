@@ -46,11 +46,15 @@ export function BalanceChart({
   title,
   description,
   points,
+  step = false,
 }: {
   title: string;
   description?: string;
   points: BalancePoint[];
+  /** Degraus: o saldo muda em datas específicas (previsão), sem sugerir variação gradual. */
+  step?: boolean;
 }) {
+  const interpolation = step ? 'stepAfter' : 'monotone';
   const rows = toRows(points);
   const hasNegative = points.some((point) => point.balanceCents < 0);
 
@@ -86,9 +90,9 @@ export function BalanceChart({
       legend={
         <ChartLegend
           items={[
-            { label: 'Realizado', color: COLOR, shape: 'line' },
-            { label: 'Previsto', color: COLOR, shape: 'dashed' },
-          ]}
+            { label: 'Realizado', color: COLOR, shape: 'line' as const, kind: 'actual' },
+            { label: 'Previsto', color: COLOR, shape: 'dashed' as const, kind: 'forecast' },
+          ].filter((item) => points.some((point) => point.kind === item.kind))}
         />
       }
     >
@@ -138,22 +142,22 @@ export function BalanceChart({
               }}
             />
             <Line
-              type="monotone"
+              type={interpolation}
               dataKey="actual"
               stroke={COLOR}
               strokeWidth={2}
-              dot={false}
+              dot={points.length === 1}
               activeDot={{ r: 4 }}
               connectNulls={false}
               isAnimationActive={false}
             />
             <Line
-              type="monotone"
+              type={interpolation}
               dataKey="forecast"
               stroke={COLOR}
               strokeWidth={2}
               strokeDasharray="5 4"
-              dot={false}
+              dot={points.length === 1}
               activeDot={{ r: 4 }}
               connectNulls={false}
               isAnimationActive={false}

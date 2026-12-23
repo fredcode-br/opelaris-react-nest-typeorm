@@ -1,12 +1,17 @@
 export * from './money.js';
 export * from './dates.js';
 export * from './card-cycle.js';
+export * from './recurrence.js';
 export * from './phone.js';
 export * from './schemas/common.js';
 export * from './schemas/auth.js';
 export * from './schemas/finance.js';
 export * from './schemas/planning.js';
+export * from './schemas/dashboard.js';
+export * from './schemas/recurrences.js';
 export type * from './contracts/api.js';
 export type * from './contracts/auth.js';
 export type * from './contracts/finance.js';
 export type * from './contracts/planning.js';
+export type * from './contracts/dashboard.js';
+export type * from './contracts/recurrences.js';

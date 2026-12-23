@@ -69,16 +69,22 @@ export function CategorySelect({
   onChange,
   type,
   placeholder = 'Escolha a categoria',
+  noneLabel,
   ...props
-}: BaseSelectProps & { type: CategoryType }) {
+}: BaseSelectProps & { type: CategoryType; noneLabel?: string }) {
   const categories = useCategories();
   const groups = categoryOptions(categories.data ?? [], type, value);
   return (
-    <Select value={value ?? ''} onValueChange={onChange} disabled={props.disabled}>
+    <Select
+      value={value ?? (noneLabel ? NONE : '')}
+      onValueChange={(next) => onChange(next === NONE ? '' : next)}
+      disabled={props.disabled}
+    >
       <SelectTrigger {...props} className="w-full">
         <SelectValue placeholder={categories.isLoading ? 'Carregando…' : placeholder} />
       </SelectTrigger>
       <SelectContent>
+        {noneLabel && <SelectItem value={NONE}>{noneLabel}</SelectItem>}
         {groups.map(({ root, children, selectable }) =>
           children.length === 0 ? (
             <SelectItem key={root.id} value={root.id} disabled={!selectable}>
@@ -113,16 +119,22 @@ export function CardSelect({
   value,
   onChange,
   placeholder = 'Escolha o cartão',
+  noneLabel,
   ...props
-}: BaseSelectProps) {
+}: BaseSelectProps & { noneLabel?: string }) {
   const cards = useCards();
   const options = (cards.data?.items ?? []).filter((item) => !item.archived || item.id === value);
   return (
-    <Select value={value ?? ''} onValueChange={onChange} disabled={props.disabled}>
+    <Select
+      value={value ?? (noneLabel ? NONE : '')}
+      onValueChange={(next) => onChange(next === NONE ? '' : next)}
+      disabled={props.disabled}
+    >
       <SelectTrigger {...props} className="w-full">
         <SelectValue placeholder={cards.isLoading ? 'Carregando…' : placeholder} />
       </SelectTrigger>
       <SelectContent>
+        {noneLabel && <SelectItem value={NONE}>{noneLabel}</SelectItem>}
         {options.map((card) => (
           <SelectItem key={card.id} value={card.id}>
             <CategoryIcon icon={card.icon} color={card.color} size="sm" />

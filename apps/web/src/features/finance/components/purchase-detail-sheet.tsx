@@ -1,5 +1,5 @@
 import type { PurchaseDetail } from '@opelaris/shared';
-import { Ban, CalendarClock, Copy, Pencil, Undo2 } from 'lucide-react';
+import { Ban, CalendarClock, Copy, Pencil, Repeat, Undo2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 import { CategoryIcon } from '@/components/data/category-icon';
@@ -181,6 +181,15 @@ function Actions({
           <Copy aria-hidden />
           Duplicar
         </Button>
+        {purchase.recurrenceId && (
+          <Button
+            variant="outline"
+            onClick={() => onOpen({ kind: 'recurrence-detail', id: purchase.recurrenceId ?? '' })}
+          >
+            <Repeat aria-hidden />
+            Ver recorrência
+          </Button>
+        )}
         {!canceled && hasFuture && (
           <Button variant="outline" onClick={() => onDialog('anticipate')}>
             <CalendarClock aria-hidden />

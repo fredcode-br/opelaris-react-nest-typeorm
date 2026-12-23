@@ -155,7 +155,7 @@ export function BudgetFormDialog({
                   <MoneyInput
                     {...control}
                     value={field.value ?? null}
-                    onValueChange={(cents) => field.onChange(cents ?? undefined)}
+                    onValueChange={(cents) => field.onChange(cents)}
                   />
                 )}
               />

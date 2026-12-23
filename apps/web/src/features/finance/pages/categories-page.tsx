@@ -2,6 +2,9 @@ import type { Category, CategoryType } from '@opelaris/shared';
 import {
   Archive,
   ArchiveRestore,
+  ChevronDown,
+  ChevronsDownUp,
+  ChevronsUpDown,
   EllipsisVertical,
   Pencil,
   Plus,
@@ -27,6 +30,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDocumentTitle } from '@/hooks/use-document-title';
+import { usePersistentState } from '@/hooks/use-persistent-state';
 import { cn } from '@/lib/cn';
 import { ApiError } from '@/lib/http';
 import { useArchiveCategory, useCategories } from '../api/finance-api';
@@ -46,6 +50,16 @@ export default function CategoriesPage() {
   const [tab, setTab] = useState<CategoryType>('expense');
   const [showArchived, setShowArchived] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
+  // Subcategorias começam recolhidas; as abertas ficam lembradas neste navegador.
+  const [openIds, setOpenIds] = usePersistentState<string[]>('opelaris:categorias-abertas', []);
+
+  const visibleChildren = (root: Category) =>
+    root.children.filter((child) => showArchived || !child.archived);
+
+  const toggleOpen = (rootId: string) =>
+    setOpenIds(
+      openIds.includes(rootId) ? openIds.filter((id) => id !== rootId) : [...openIds, rootId],
+    );
 
   const toggleArchive = (category: Category) =>
     archive.mutate(
@@ -57,6 +71,27 @@ export default function CategoriesPage() {
           toast.error(error instanceof ApiError ? error.message : 'Não foi possível concluir.'),
       },
     );
+
+  const renderToggle = (root: Category) => {
+    const count = visibleChildren(root).length;
+    if (count === 0) return null;
+    const open = openIds.includes(root.id);
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-muted-foreground"
+        aria-expanded={open}
+        aria-controls={open ? `subcategorias-${root.id}` : undefined}
+        aria-label={`${count} ${count === 1 ? 'subcategoria' : 'subcategorias'} de ${root.name}`}
+        onClick={() => toggleOpen(root.id)}
+      >
+        {`${count} `}
+        <span className="hidden sm:inline">{count === 1 ? 'subcategoria' : 'subcategorias'}</span>
+        <ChevronDown aria-hidden className={cn('transition-transform', open && 'rotate-180')} />
+      </Button>
+    );
+  };
 
   const renderRow = (category: Category, child = false) => (
     <div
@@ -79,6 +114,7 @@ export default function CategoriesPage() {
           </span>
         )}
       </div>
+      {!child && renderToggle(category)}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon" aria-label={`Ações da categoria ${category.name}`}>
@@ -92,9 +128,11 @@ export default function CategoriesPage() {
           </DropdownMenuItem>
           {!child && !category.isSystem && !category.archived && (
             <DropdownMenuItem
-              onSelect={() =>
-                setDialog({ kind: 'create', type: category.type, parentId: category.id })
-              }
+              onSelect={() => {
+                // Abre o grupo para a nova subcategoria aparecer ao salvar.
+                if (!openIds.includes(category.id)) toggleOpen(category.id);
+                setDialog({ kind: 'create', type: category.type, parentId: category.id });
+              }}
             >
               <Plus aria-hidden />
               Nova subcategoria
@@ -135,23 +173,43 @@ export default function CategoriesPage() {
         />
       );
     }
+    const groups = roots.filter((root) => visibleChildren(root).length > 0).map((root) => root.id);
+    const allOpen = groups.every((id) => openIds.includes(id));
     return (
-      <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-        {roots.map((root) => (
-          <li key={root.id}>
-            {renderRow(root)}
-            {root.children.filter((child) => showArchived || !child.archived).length > 0 && (
-              <ul className="divide-y border-t">
-                {root.children
-                  .filter((child) => showArchived || !child.archived)
-                  .map((child) => (
+      <div className="space-y-2">
+        {groups.length > 0 && (
+          <div className="flex justify-end">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                setOpenIds(
+                  allOpen
+                    ? openIds.filter((id) => !groups.includes(id))
+                    : [...new Set([...openIds, ...groups])],
+                )
+              }
+            >
+              {allOpen ? <ChevronsDownUp aria-hidden /> : <ChevronsUpDown aria-hidden />}
+              {allOpen ? 'Recolher todas' : 'Expandir todas'}
+            </Button>
+          </div>
+        )}
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+          {roots.map((root) => (
+            <li key={root.id}>
+              {renderRow(root)}
+              {openIds.includes(root.id) && visibleChildren(root).length > 0 && (
+                <ul id={`subcategorias-${root.id}`} className="divide-y border-t">
+                  {visibleChildren(root).map((child) => (
                     <li key={child.id}>{renderRow(child, true)}</li>
                   ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ul>
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
     );
   };
 

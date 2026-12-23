@@ -75,7 +75,9 @@ export function BudgetProgress(props: BudgetProgressProps) {
       : `Excedido em ${formatBRL(-balanceCents)}`
     : balanceCents > 0
       ? `Faltam ${formatBRL(balanceCents)}`
-      : `Superou em ${formatBRL(-balanceCents)}`;
+      : balanceCents === 0
+        ? 'Meta cumprida'
+        : `Superou em ${formatBRL(-balanceCents)}`;
 
   return (
     <div className={cn('space-y-2', className)}>

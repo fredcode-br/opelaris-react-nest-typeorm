@@ -162,7 +162,7 @@ export const FinanceErrors = {
   cycleChangeRequired: () =>
     new AppException(
       'CYCLE_CHANGE_REQUIRED',
-      'Escolha se o novo fechamento/vencimento vale já para a fatura atual ou só a partir da próxima.',
+      'Escolha se o novo fechamento/vencimento vale já para a fatura atual, só a partir da próxima ou se é uma correção do cadastro.',
       HttpStatus.UNPROCESSABLE_ENTITY,
       [{ path: 'cycleChange', message: 'Escolha quando a mudança passa a valer.' }],
     ),
@@ -225,6 +225,33 @@ export const FinanceErrors = {
       'Esta fatura não tem valor a pagar.',
       HttpStatus.UNPROCESSABLE_ENTITY,
       [{ path: 'amountCents', message: 'Nada a pagar.' }],
+    ),
+  recurrenceStartTooOld: () =>
+    new AppException(
+      'DATE_TOO_OLD',
+      'A primeira cobrança pode ter no máximo um ano.',
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      [{ path: 'startDate', message: 'Use uma data de até um ano atrás.' }],
+    ),
+  recurrenceEnded: () =>
+    new AppException(
+      'INVALID_STATE',
+      'Esta recorrência não está ativa. Se ela foi encerrada, cadastre outra.',
+      HttpStatus.CONFLICT,
+    ),
+  recurrenceNextDateInvalid: () =>
+    new AppException(
+      'DATE_INVALID',
+      'A próxima cobrança deve ser de hoje em diante e depois da última já lançada.',
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      [{ path: 'nextDate', message: 'Use hoje ou uma data futura ainda não lançada.' }],
+    ),
+  recurrenceCountTooLow: (launched: number) =>
+    new AppException(
+      'COUNT_TOO_LOW',
+      `Já foram lançadas ${launched} cobrança(s). Use um número maior ou encerre a recorrência.`,
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      [{ path: 'maxOccurrences', message: `Use mais que ${launched}.` }],
     ),
   budgetExists: (kind: 'expense_limit' | 'income_goal') =>
     new AppException(

@@ -27,8 +27,9 @@ import {
 } from '../api/finance-api';
 import { formatDate, todayIso } from '../lib/finance-format';
 import { ConfirmDialog } from './confirm-dialog';
-import type { PurchaseDraft } from './finance-forms-context';
+import type { FinanceSheet, PurchaseDraft } from './finance-forms-context';
 import { CardSelect, CategorySelect } from './finance-selects';
+import { RepeatSwitch } from './repeat-switch';
 import { SideSheet } from './side-sheet';
 
 const FIELDS = [
@@ -42,14 +43,14 @@ const FIELDS = [
   'paidOutsideCount',
 ] as const;
 
-type Props = { onClose: () => void } & (
+type Props = { onClose: () => void; onOpen: (sheet: FinanceSheet) => void } & (
   { draft: PurchaseDraft; editing?: never } | { editing: PurchaseDetail; draft?: never }
 );
 
 const numberField = { setValueAs: (value: string) => (value === '' ? undefined : Number(value)) };
 
 /** Compra no cartão à vista ou parcelada (UC004); edição respeita parcelas faturadas (Q-17). */
-export function PurchaseFormSheet({ draft, editing, onClose }: Props) {
+export function PurchaseFormSheet({ draft, editing, onClose, onOpen }: Props) {
   const create = useCreatePurchase();
   const update = useUpdatePurchase();
   const [formError, setFormError] = useState<string | null>(null);
@@ -77,7 +78,7 @@ export function PurchaseFormSheet({ draft, editing, onClose }: Props) {
           cardId: draft.cardId ?? '',
           description: draft.description ?? '',
           totalCents: draft.totalCents ?? (undefined as unknown as number),
-          date: today,
+          date: draft.date ?? today,
           installments: draft.installments ?? 1,
           categoryId: draft.categoryId ?? '',
           notes: draft.notes ?? '',
@@ -172,9 +173,28 @@ export function PurchaseFormSheet({ draft, editing, onClose }: Props) {
         noValidate
         className="grid items-start gap-4 sm:grid-cols-2"
       >
-        <div className="sm:col-span-2">
+        <div className="empty:hidden sm:col-span-2">
           <FormAlert message={formError} />
         </div>
+        {!editing && (
+          <RepeatSwitch
+            checked={false}
+            onChange={() => {
+              const values = form.getValues();
+              onOpen({
+                kind: 'recurrence-form',
+                draft: {
+                  cardId: values.cardId,
+                  description: values.description,
+                  totalCents: values.totalCents,
+                  categoryId: values.categoryId,
+                  notes: values.notes,
+                  date: values.date,
+                },
+              });
+            }}
+          />
+        )}
         <FormField label="Cartão" error={errors.cardId?.message} required>
           {(control) => (
             <Controller
@@ -202,7 +222,7 @@ export function PurchaseFormSheet({ draft, editing, onClose }: Props) {
                   disabled={locked}
                   autoFocus={!editing && Boolean(draft?.cardId)}
                   value={field.value ?? null}
-                  onValueChange={(cents) => field.onChange(cents ?? undefined)}
+                  onValueChange={(cents) => field.onChange(cents)}
                 />
               )}
             />

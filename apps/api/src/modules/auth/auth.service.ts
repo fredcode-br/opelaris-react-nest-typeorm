@@ -104,7 +104,7 @@ export class AuthService {
 
     // Mesmo sem usuário, verifica um hash fictício: o tempo de resposta não revela se o e-mail existe.
     const valid = await this.passwords.verify(user?.passwordHash ?? null, data.password);
-    if (!user || !valid) throw AuthErrors.invalidCredentials();
+    if (!user || !valid || user.isDemo) throw AuthErrors.invalidCredentials();
 
     return this.dataSource.transaction(async (manager) => {
       const workspaceId = await this.workspaceOf(manager, user.id);
@@ -129,6 +129,9 @@ export class AuthService {
     const manager = this.dataSource.manager;
     const user = await manager.findOne(User, { where: { id: rotation.userId } });
     if (!user) throw AuthErrors.sessionInvalid();
+    // RN031: demonstração expirada não renova (a limpeza apaga os dados em seguida).
+    if (user.isDemo && (user.demoExpiresAt?.getTime() ?? 0) <= Date.now())
+      throw AuthErrors.sessionInvalid();
     const pendingEmail = await this.userTokens.pendingEmailChange(manager, user.id);
     return this.buildResult(user, rotation.workspaceId, rotation.session, pendingEmail);
   }
@@ -154,7 +157,7 @@ export class AuthService {
   async resendVerification(userId: string): Promise<void> {
     const sent = await this.dataSource.transaction(async (manager) => {
       const user = await manager.findOneOrFail(User, { where: { id: userId } });
-      if (user.emailVerifiedAt) return null;
+      if (user.emailVerifiedAt || user.isDemo) return null;
       const token = await this.userTokens.issue(manager, user.id, 'verify_email');
       return verifyEmailMail(user.email, user.fullName, this.link('confirmar-email', token));
     });
@@ -165,7 +168,8 @@ export class AuthService {
   async forgotPassword(email: string): Promise<void> {
     const message = await this.dataSource.transaction(async (manager) => {
       const user = await manager.findOne(User, { where: { email } });
-      if (!user) return null;
+      // Demonstração nunca recebe e-mail (Q-25).
+      if (!user || user.isDemo) return null;
       const token = await this.userTokens.issue(manager, user.id, 'reset_password');
       return resetPasswordMail(user.email, user.fullName, this.link('redefinir-senha', token));
     });
@@ -216,7 +220,8 @@ export class AuthService {
     return membership.workspaceId;
   }
 
-  private buildResult(
+  /** Emite o access token da sessão (também usado ao iniciar a demonstração). */
+  buildResult(
     user: User,
     workspaceId: string,
     session: IssuedSession,

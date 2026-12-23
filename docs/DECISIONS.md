@@ -298,7 +298,7 @@ Os avisos não são gravados (Q-12):
 - **Sino no cabeçalho:** lista os limites do mês atual em `warning`, `reached` ou `exceeded`, já calculados pela API.
 - **Aviso na hora:** um observador compara as situações entre atualizações dos dados. Quando um limite sobe de faixa, mostra um aviso ("É só um aviso: nenhuma despesa é bloqueada"). No carregamento inicial ele não avisa, para não repetir avisos já vistos.
 
-Assim nada bloqueia despesas (RF107) e não há tabela de notificações para manter. Notificações persistentes, como as de vencimento, ficam para a Etapa 8.
+Assim nada bloqueia despesas (RF107) e não há tabela de notificações para manter. Os avisos de vencimento, incluídos na Etapa 8, seguem o mesmo princípio (ADR-059).
 
 ## ADR-056 — Tela de gastos por categoria
 
@@ -307,3 +307,68 @@ Assim nada bloqueia despesas (RF107) e não há tabela de notificações para ma
 - **Previsto separado:** "Ainda a pagar no mês" não entra na rosca.
 - **Detalhamento:** cada categoria ou subcategoria abre um painel com os lançamentos que compõem o valor. Cada item abre o lançamento, a compra ou a fatura.
 - **Percentual da barra:** `BudgetProgress` passou a mostrar o percentual calculado pela API (parte inteira). Antes arredondava, e 79,98% aparecia como "80%" ainda "dentro do limite".
+
+## ADR-057 — Dashboard calculado na leitura, com os mesmos filtros em tudo
+
+- **Nada é gravado:** saldo (ledger), receitas e despesas (`finance_facts`), faturas (`InvoiceBook`) e movimentações recentes são calculados a cada consulta. Como as consultas ficam sob a chave `finance` do TanStack Query, qualquer lançamento, pagamento ou compra atualiza o painel na hora.
+- **Realizado e previsto** são campos separados na resposta e textos separados na tela (RF059). "Resultado" mostra o realizado, com o projetado como apoio.
+- **Saldo (Q-23):** todas as contas ativas, ou a conta filtrada.
+- **Filtros (RF052):** conta, cartão, categoria (principal inclui subcategorias) e situação. Conta e cartão são exclusivos entre si. Filtrar por conta exclui gastos de cartão, porque cartão não é conta; as faturas consideradas são as dos cartões que têm essa conta como padrão de pagamento.
+- **A pagar, a receber e faturas abertas:** o que vence no mês escolhido mais o que já está atrasado, pelo valor que falta.
+- **Detalhamento (RF060):** `GET /dashboard/facts` devolve os fatos que compõem o indicador, com os mesmos filtros; a soma bate com o número mostrado (testado). Cada item abre o lançamento, a compra ou a fatura. Filtro com recurso de outro usuário responde 404.
+- **Alcance dos filtros:** previsão e vencimentos seguem só o filtro de conta; limites e metas não são filtrados (valem para todas as contas e cartões, e a tela diz isso).
+
+## ADR-058 — Previsão de saldo (RF056, RN020)
+
+- **Saldo previsto** = saldo de hoje + receitas pendentes − despesas pendentes − faturas com valor a pagar + transferências agendadas que cruzam o conjunto de contas.
+- **Sem dupla contagem:** cartão entra só pela fatura (valor restante); as parcelas não são somadas de novo.
+- **Transferências internas** se anulam. Com filtro de conta, contam como entrada ou saída dessa conta.
+- **Vencidos e não pagos (Q-22)** entram hoje, com aviso de quantos e quanto.
+- **Horizontes** de 30, 90, 180 e 365 dias (L-12), com saldo final e menor saldo do período. O gráfico é em degraus, porque o saldo muda em datas específicas.
+- **Limite:** só considera o que já está registrado e, desde a ADR-063, as compras recorrentes no cartão ainda não lançadas. Outras recorrências (contas, receitas) não existem ainda.
+
+## ADR-059 — Vencimentos e avisos derivados
+
+- `GET /dashboard/upcoming?days` (0 a 30, padrão 7) lista atrasados e próximos vencimentos, com o valor que falta. Na tela, "Ver todos" amplia para 30 dias (Q-24).
+- O sino usa a mesma consulta e avisa atrasados e vencimentos de hoje e amanhã, além dos limites. Como no ADR-055, nada é gravado: pagar a conta remove o aviso.
+
+## ADR-060 — Ambiente demonstrativo (RF131, RN031, Q-25)
+
+- **Conta temporária comum**, marcada com `users.is_demo` e `demo_expires_at` (24 h). Isolamento, autorização e exclusão em cascata são os mesmos de qualquer conta; não existe caminho de acesso especial.
+- **Dados fictícios criados pelos mesmos serviços** do sistema (3 meses de histórico, cartão, faturas pagas, limites, uma conta atrasada), com variação determinística. Medido em 0,4 a 0,6 s (meta do plano: menos de 3 s).
+- **Sem credencial:** a senha é aleatória e descartada, e a entrada por e-mail e senha recusa contas de demonstração. O e-mail usa o domínio reservado `.invalid`, então nunca recebe mensagens.
+- **Restrições (Q-25):** trocar e-mail ou senha e excluir a conta respondem 403 `DEMO_RESTRICTED`. Nome e dados financeiros são editáveis.
+- **Fim:** "Sair da demonstração" apaga tudo na hora. Expiradas não renovam a sessão e são apagadas pela limpeza horária e a cada nova demonstração.
+- **Limpeza com `setInterval`** no próprio serviço, em vez de `@nestjs/schedule`: uma única tarefa simples não justifica mais uma dependência. Se a API passar a rodar em várias instâncias, a limpeza simultânea é inofensiva (apagar o que já foi apagado não tem efeito).
+- **Rotas em `/auth/demo`** porque o cookie de sessão só é enviado a `/api/v1/auth`. Criar demonstração usa o limite de requisições mais rígido da autenticação e a proteção CSRF de renovar e sair.
+
+## ADR-061 — Evolução mensal
+
+- Receitas e despesas realizadas dos últimos 6 meses (a API aceita 3 a 12) e saldo das contas no fim de cada mês.
+- **Saldo nulo, não zero,** antes da primeira conta e em meses futuros: um zero ali mostraria um salto falso no gráfico.
+
+## ADR-062 — Correção do ciclo do cartão (Q-26)
+
+- **Problema:** um cartão cadastrado com fechamento errado e corrigido depois mantinha as compras antigas no ciclo antigo (Q-16). As parcelas ficavam um mês à frente do banco.
+- **Decisão:** a edição do cartão ganhou a opção "Corrigir o cadastro: sempre foi assim" (`scope: 'correction'`). Ela troca todos os ciclos do cartão por um só e recalcula tudo, inclusive faturas fechadas. É exceção à Q-16 só para erro de cadastro; mudança real de ciclo continua sem tocar em faturas fechadas.
+- **Pagamentos** ficam na fatura do mesmo mês de vencimento. Se o total dela mudar, a sobra vira crédito na seguinte e a falta aparece como valor a pagar.
+- **Pagas fora (Q-18):** a quantidade é ajustada pela diferença de parcelas que já tinham vencido quando a compra foi registrada.
+- Quem já corrigiu os dias antes desta opção vê, na edição, "Estes dias sempre valeram: recalcular as compras antigas" (`hasPastCycles`).
+
+## ADR-063 — Compras recorrentes no cartão (Q-27 a Q-29)
+
+- **Escopo:** LR010 antecipado só para despesas no cartão. Contas, receitas e frequência "personalizada" ficam para a Etapa 10.
+- **Cada cobrança vira uma compra à vista comum** na data dela. Fatura, limite, gastos, estorno e edição usam as regras existentes; editar uma cobrança só é editar a compra (RF099).
+- **Série por âncora e índice:** a data é calculada da âncora (dia 31 → 28/02 → 31/03), sem acumular desvio. Mudar a próxima data ou a frequência começa outra série. Quinzenal = 15 dias.
+- **Sem agendador:** um interceptor lança o que venceu na primeira requisição autenticada do dia de cada espaço, antes de responder. Falha não derruba a requisição e é tentada na próxima.
+- **Sem duplicidade (RN012, RN026):** trava do cartão e da recorrência, mais chave única (recorrência, data da ocorrência).
+- **Limite:** só é ocupado no lançamento. Ao cadastrar ou editar, passar do limite pede confirmação (UC004); o lançamento automático não é bloqueado, porque a cobrança acontece no banco de qualquer forma.
+- **Início no passado:** até 366 dias. Cobrança em fatura já vencida no cadastro conta como paga fora (Q-18).
+- **Pausa:** o que cairia na pausa não é lançado ao retomar. Encerrar é definitivo e preserva as compras. Arquivar o cartão pausa as recorrências dele, sem retomada automática.
+- **Previsão (RF102):** as próximas cobranças entram na fatura em que cairiam. Limites e metas não as contam antes do lançamento.
+
+## ADR-064 — E2E sobre a web compilada
+
+O servidor de desenvolvimento do Vite entrega cerca de 390 módulos por página. Com vários navegadores em paralelo, isso esgotava tempos de espera sem defeito no app (P-12). Os E2E passaram a usar `vite build --mode e2e` com `vite preview`: menos carga e o mesmo código da produção. O modo `e2e` só mantém a galeria `/design`.
+
+Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU fazia consultas de 0,1 s levarem mais de 4 s) e uma passagem de aquecimento pela demonstração antes da suíte. Nenhum tempo limite dos testes existentes foi aumentado.

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AccountsController } from './accounts.controller.js';
 import { AccountsService } from './accounts.service.js';
@@ -10,6 +11,8 @@ import { CardsController } from './cards.controller.js';
 import { CardsService } from './cards.service.js';
 import { CategoriesController } from './categories.controller.js';
 import { CategoriesService } from './categories.service.js';
+import { DashboardController } from './dashboard.controller.js';
+import { DashboardService } from './dashboard.service.js';
 import { FINANCE_ENTITIES } from './entities.js';
 import { HistoryService } from './history.service.js';
 import { InvoiceBook } from './invoice-book.service.js';
@@ -18,6 +21,9 @@ import { InvoicesService } from './invoices.service.js';
 import { LedgerService } from './ledger.service.js';
 import { PurchasesController } from './purchases.controller.js';
 import { PurchasesService } from './purchases.service.js';
+import { RecurrenceSyncInterceptor } from './recurrence-sync.interceptor.js';
+import { RecurrencesController } from './recurrences.controller.js';
+import { RecurrencesService } from './recurrences.service.js';
 import { TransactionsController } from './transactions.controller.js';
 import { TransactionsService } from './transactions.service.js';
 import { TransfersController } from './transfers.controller.js';
@@ -25,7 +31,8 @@ import { TransfersService } from './transfers.service.js';
 
 /**
  * Núcleo financeiro: contas, categorias, receitas/despesas, transferências (Etapa 5),
- * crédito (Etapa 6) e planejamento — gastos por categoria, limites e metas (Etapa 7).
+ * crédito (Etapa 6), planejamento — gastos por categoria, limites e metas (Etapa 7) — e
+ * dashboard com previsão e vencimentos (Etapa 8). Compras recorrentes no cartão (LR010, Q-27).
  */
 @Module({
   imports: [TypeOrmModule.forFeature(FINANCE_ENTITIES)],
@@ -39,6 +46,8 @@ import { TransfersService } from './transfers.service.js';
     InvoicesController,
     BudgetsController,
     AnalyticsController,
+    DashboardController,
+    RecurrencesController,
   ],
   providers: [
     LedgerService,
@@ -53,6 +62,19 @@ import { TransfersService } from './transfers.service.js';
     InvoicesService,
     BudgetsService,
     AnalyticsService,
+    DashboardService,
+    RecurrencesService,
+    { provide: APP_INTERCEPTOR, useClass: RecurrenceSyncInterceptor },
+  ],
+  exports: [
+    AccountsService,
+    TransactionsService,
+    TransfersService,
+    CardsService,
+    PurchasesService,
+    InvoicesService,
+    BudgetsService,
+    InvoiceBook,
   ],
 })
 export class FinanceModule {}

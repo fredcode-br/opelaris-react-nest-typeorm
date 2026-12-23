@@ -11,18 +11,33 @@ import { useDocumentTitle } from '@/hooks/use-document-title';
 import { THEME_OPTIONS } from '@/lib/theme-options';
 import type { ThemePreference } from '@/lib/theme';
 import { useTheme } from '@/providers/theme-provider';
+import { useAuth } from '@/providers/use-auth';
 
 /** Configurações: conta, segurança, aparência e privacidade. */
 export default function SettingsPage() {
   useDocumentTitle('Configurações');
   const { theme, setTheme } = useTheme();
+  const { user } = useAuth();
+  const isDemo = user?.isDemo === true;
 
   return (
     <div className="space-y-6">
       <PageHeader title="Configurações" description="Sua conta, segurança e preferências." />
       <ProfileSection />
-      <EmailSection />
-      <PasswordSection />
+      {isDemo ? (
+        <SettingsSection
+          id="demo-account"
+          title="Conta de demonstração"
+          description="E-mail, senha e exclusão ficam indisponíveis na demonstração. Para encerrar e apagar tudo, saia pela faixa no topo da página."
+        >
+          {null}
+        </SettingsSection>
+      ) : (
+        <>
+          <EmailSection />
+          <PasswordSection />
+        </>
+      )}
       <SessionsSection />
       <SettingsSection
         id="appearance"
@@ -48,7 +63,7 @@ export default function SettingsPage() {
           ))}
         </RadioGroup>
       </SettingsSection>
-      <DeleteAccountSection />
+      {!isDemo && <DeleteAccountSection />}
     </div>
   );
 }

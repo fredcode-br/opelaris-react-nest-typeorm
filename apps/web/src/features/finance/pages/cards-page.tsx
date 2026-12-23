@@ -7,6 +7,7 @@ import {
   Pencil,
   Plus,
   ReceiptText,
+  Repeat,
   ShoppingBag,
   Trash2,
   TriangleAlert,
@@ -154,6 +155,14 @@ export default function CardsPage() {
         description="Compras no cartão entram na fatura; o saldo da conta só muda quando você paga a fatura."
         actions={
           <>
+            {items.length > 0 && (
+              <Button variant="outline" asChild>
+                <Link to="/cartoes/recorrentes">
+                  <Repeat aria-hidden />
+                  Recorrentes
+                </Link>
+              </Button>
+            )}
             {active.length > 0 && (
               <Button
                 variant="outline"

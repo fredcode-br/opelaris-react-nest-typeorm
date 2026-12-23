@@ -39,6 +39,13 @@ export class User {
   @Column({ name: 'privacy_policy_version', type: 'varchar', length: 20 })
   privacyPolicyVersion!: string;
 
+  /** Conta de demonstração (RF131): apagada ao expirar (RN031). */
+  @Column({ name: 'is_demo', type: 'boolean', default: false })
+  isDemo!: boolean;
+
+  @Column({ name: 'demo_expires_at', type: 'timestamptz', nullable: true })
+  demoExpiresAt!: Date | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 

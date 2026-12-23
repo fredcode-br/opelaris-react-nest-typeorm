@@ -153,8 +153,8 @@ export default function AccountStatementPage() {
             <CategorySelect
               type={kind}
               value={categoryId}
-              onChange={resetPage(setCategoryId)}
-              placeholder="Todas as categorias"
+              onChange={(value) => resetPage(setCategoryId)(value || null)}
+              noneLabel="Todas as categorias"
               aria-label="Categoria"
             />
           </div>

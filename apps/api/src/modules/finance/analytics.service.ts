@@ -4,12 +4,13 @@ import {
   type CategoryAnalysisItem,
   type CategoryAnalysisQuery,
   type CategoryFact,
+  type DashboardFactsQuery,
   type CategoryFactSource,
   type CategoryRef,
   monthBounds,
 } from '@opelaris/shared';
 import { DataSource } from 'typeorm';
-import { Category } from './entities.js';
+import { Account, Category, CreditCard } from './entities.js';
 import { FinanceErrors } from './finance-errors.js';
 import { toCents } from './money.js';
 import { categoryRefJson } from './sql.js';
@@ -44,6 +45,17 @@ export class AnalyticsService {
   constructor(private readonly dataSource: DataSource) {}
 
   async categories(workspaceId: string, query: CategoryAnalysisQuery): Promise<CategoryAnalysis> {
+    const manager = this.dataSource.manager;
+    if (
+      query.accountId &&
+      !(await manager.exists(Account, { where: { id: query.accountId, workspaceId } }))
+    )
+      throw FinanceErrors.notFound('Conta');
+    if (
+      query.cardId &&
+      !(await manager.exists(CreditCard, { where: { id: query.cardId, workspaceId } }))
+    )
+      throw FinanceErrors.notFoundMasculine('Cartão');
     const current = monthBounds(query.month);
     const compare = query.compareMonth ? monthBounds(query.compareMonth) : null;
     const rows: SumRow[] = await this.dataSource.query(
@@ -58,6 +70,9 @@ export class AnalyticsService {
          JOIN categories c ON c.id = f.category_id
         WHERE f.workspace_id = $1 AND f.type = $2
           AND (f.fact_date BETWEEN $3 AND $4 OR f.fact_date BETWEEN $5 AND $6)
+          AND ($7::uuid IS NULL OR f.account_id = $7)
+          AND ($8::uuid IS NULL OR f.card_id = $8)
+          AND ($9::text = 'all' OR f.status = $9)
         GROUP BY 1, 2`,
       [
         workspaceId,
@@ -66,6 +81,9 @@ export class AnalyticsService {
         current.to,
         compare?.from ?? '0001-01-01',
         compare?.to ?? '0001-01-01',
+        query.accountId ?? null,
+        query.cardId ?? null,
+        query.status,
       ],
     );
     const sums = rows
@@ -153,7 +171,15 @@ export class AnalyticsService {
       where: { id: categoryId, workspaceId },
     });
     if (!category) throw FinanceErrors.notFound('Categoria');
-    const { from, to } = monthBounds(month);
+    return this.facts(workspaceId, { month, categoryId, status: 'all' });
+  }
+
+  /**
+   * Fatos do mês com os filtros do dashboard (RF060): o que compõe cada indicador.
+   * Quem chama garante que os filtros pertencem ao workspace.
+   */
+  async facts(workspaceId: string, query: DashboardFactsQuery): Promise<CategoryFact[]> {
+    const { from, to } = monthBounds(query.month);
     const rows: FactRow[] = await this.dataSource.query(
       `SELECT f.id, f.fact_date, f.description, f.amount_cents, f.status, f.source,
               ${categoryRefJson('c', 'p')} AS category,
@@ -165,11 +191,24 @@ export class AnalyticsService {
          LEFT JOIN accounts a ON a.id = f.account_id
          LEFT JOIN credit_cards cc ON cc.id = f.card_id
          LEFT JOIN purchases pu ON pu.id = f.purchase_id
-        WHERE f.workspace_id = $1 AND (c.id = $2 OR c.parent_id = $2)
-          AND f.fact_date BETWEEN $3 AND $4
+        WHERE f.workspace_id = $1 AND f.fact_date BETWEEN $2 AND $3
+          AND ($4::uuid IS NULL OR c.id = $4 OR c.parent_id = $4)
+          AND ($5::text IS NULL OR f.type = $5)
+          AND ($6::uuid IS NULL OR f.account_id = $6)
+          AND ($7::uuid IS NULL OR f.card_id = $7)
+          AND ($8::text = 'all' OR f.status = $8)
         ORDER BY f.fact_date DESC, f.status DESC, f.description
         LIMIT 500`,
-      [workspaceId, categoryId, from, to],
+      [
+        workspaceId,
+        from,
+        to,
+        query.categoryId ?? null,
+        query.type ?? null,
+        query.accountId ?? null,
+        query.cardId ?? null,
+        query.status,
+      ],
     );
     return rows.map((row) => ({
       id: `${row.source}:${row.id}`,

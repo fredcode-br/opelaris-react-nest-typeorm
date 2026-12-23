@@ -31,6 +31,6 @@ import { UserTokensService } from './user-tokens.service.js';
     CookieCsrfGuard,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
   ],
-  exports: [AccessTokenService, SessionsService],
+  exports: [AccessTokenService, SessionsService, AuthService, PasswordHasher],
 })
 export class AuthModule {}

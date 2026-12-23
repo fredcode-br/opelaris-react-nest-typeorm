@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { applyApiErrors } from '@/lib/form-errors';
 import { useAuth } from '@/providers/use-auth';
+import { StartDemoButton } from '@/features/demo/components/start-demo-button';
 import { useLogin } from '../api/auth-api';
 import { AuthCard, FormAlert } from '../components/auth-card';
 
@@ -110,6 +111,7 @@ export default function LoginPage() {
           {isSubmitting ? 'Entrando…' : 'Entrar'}
         </Button>
       </form>
+      <StartDemoButton />
     </AuthCard>
   );
 }

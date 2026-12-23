@@ -68,14 +68,23 @@ Migration `credit-cards` (com `down` testado):
 - Compras nunca tocam o ledger; só o pagamento da fatura muda saldo (RF068, RF079).
 - Total, pago, restante, situação, "vencida" e limite são calculados por consulta (ADR-046).
 
+### Compras recorrentes (Q-27)
+
+Migration `recurrences` (com `down` testado):
+
+- `recurrences`: cartão, categoria, valor, frequência, início, âncora e índice da série, próxima data, término (data ou quantidade), total lançado, situação e `version`.
+- `purchases` ganhou `recurrence_id` e `occurrence_date`, únicos em conjunto: a mesma cobrança nunca é lançada duas vezes (RN012, RN026) — ADR-063.
+
 ## Planejamento (Etapa 7)
 
 Migration `planning` (com `down` testado):
 
-| Objeto          | Papel                                                                                                                                                                                                                                   |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `budgets`       | Limite de despesa ou meta de receita: categoria (FK composta com o espaço, `ON DELETE CASCADE`), `kind` (`expense_limit`/`income_goal`), `month` (1º dia, CHECK), valor > 0, descrição, `version`; único (espaço, categoria, mês, tipo) |
-| `finance_facts` | Visão: pagamentos não estornados (realizado), saldo pendente (previsto) e itens de fatura com fatura (realizado no vencimento da fatura; créditos negativos) — ADR-053                                                                  |
+| Objeto    | Papel                                                                                                                                                                                                                                   |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `budgets` | Limite de despesa ou meta de receita: categoria (FK composta com o espaço, `ON DELETE CASCADE`), `kind` (`expense_limit`/`income_goal`), `month` (1º dia, CHECK), valor > 0, descrição, `version`; único (espaço, categoria, mês, tipo) |
+
+Migration `demo` (com `down` testado, que apaga as demonstrações antes de remover as colunas): `users.is_demo` e `users.demo_expires_at` (CHECK: só demonstração tem prazo), índice parcial em `demo_expires_at`. Excluir o usuário apaga o espaço, as sessões e os dados em cascata.
+| `finance_facts` | Visão: pagamentos não estornados (realizado), saldo pendente (previsto) e itens de fatura com fatura (realizado no vencimento da fatura; créditos negativos) — ADR-053 |
 
 - Indicadores de limites e metas são calculados a cada leitura (ADR-054); nada é guardado além do valor planejado.
 

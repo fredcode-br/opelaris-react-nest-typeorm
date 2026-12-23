@@ -71,7 +71,7 @@ test('planejamento: limite com aviso de 80% sem bloquear, meta e gastos por cate
   });
   await expect(page.getByText('Alimentação: você já usou 84% do limite.').first()).toBeVisible();
   await expect(page.getByText('Atenção: 80% do limite · 84%')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Avisos (1)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '1 aviso' })).toBeVisible();
 
   // Passar do limite continua permitido (CT019).
   await paidEntry(page, 'Despesa', {

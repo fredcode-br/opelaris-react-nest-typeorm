@@ -151,6 +151,48 @@ export class InvoiceBook {
     return Math.max(0, used);
   }
 
+  /** UC004: acima do limite disponível só com confirmação explícita. */
+  async assertLimit(
+    manager: EntityManager,
+    card: CreditCard,
+    neededCents: number,
+    confirmed: boolean,
+  ): Promise<void> {
+    if (confirmed || neededCents === 0) return;
+    const [persisted = []] = (await this.summaries(manager, card.workspaceId, [card.id])).values();
+    const available = card.limitCents - this.usedCents(persisted);
+    if (neededCents > available) throw FinanceErrors.limitExceeded(available, neededCents);
+  }
+
+  /**
+   * Faturas com compras ainda não lançadas somadas (previsão, RF102). O crédito é transportado
+   * de novo, então uma sobra anterior também abate o que ainda vai entrar.
+   */
+  project(
+    persisted: readonly InvoiceSummary[],
+    expected: readonly (InvoiceDates & { amountCents: number })[],
+  ): { dueDate: string; remainingCents: number }[] {
+    const invoices = new Map(
+      persisted.map((item) => [
+        item.closingDate,
+        { dueDate: item.dueDate, items: item.itemsCents, paid: item.paidCents },
+      ]),
+    );
+    for (const { closingDate, dueDate, amountCents } of expected) {
+      const invoice = invoices.get(closingDate) ?? { dueDate, items: 0, paid: 0 };
+      invoice.items += amountCents;
+      invoices.set(closingDate, invoice);
+    }
+    let carry = 0;
+    return [...invoices.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, { dueDate, items, paid }]) => {
+        const left = items + carry - paid;
+        carry = Math.min(0, left);
+        return { dueDate, remainingCents: Math.max(0, left) };
+      });
+  }
+
   /** Grava a fatura do ciclo quando o primeiro item cai nela (sem job de fechamento). */
   async ensureInvoice(
     manager: EntityManager,

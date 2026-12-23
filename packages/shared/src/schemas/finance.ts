@@ -318,8 +318,11 @@ const cardFields = {
 
 export const cardCreateSchema = z.object(cardFields);
 
-/** Q-16: ao mudar fechamento/vencimento, o usuário escolhe se vale já na fatura atual. */
-export const CYCLE_CHANGE_SCOPES = ['current', 'next'] as const;
+/**
+ * Q-16: ao mudar fechamento/vencimento, o usuário escolhe se vale já na fatura atual, só a
+ * partir da próxima ou se é uma correção do cadastro (Q-26: recalcula tudo, até fechadas).
+ */
+export const CYCLE_CHANGE_SCOPES = ['current', 'next', 'correction'] as const;
 export type CycleChangeScope = (typeof CYCLE_CHANGE_SCOPES)[number];
 
 export const cardUpdateSchema = z.object({

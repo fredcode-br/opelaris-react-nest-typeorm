@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 14/12/2026 — fim da Etapa 7.
+Última atualização: 23/12/2026 — ajustes pedidos pelo PO após a Etapa 8.
 
 ## Concluído
 
@@ -103,26 +103,55 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 - **`@opelaris/shared`:** esquemas e contratos de planejamento; `yearMonthKey`, `parseYearMonth` e `monthBounds`.
 - **Testes:** shared 62, API 21 unitários + 94 de integração, web 58; E2E da etapa (planejamento, navegação e acessibilidade) 78 (+4 por dispositivo). Suíte E2E completa: ver relatório da etapa.
 
+### Etapa 8 — Dashboard, previsão, vencimentos e demonstração ✅
+
+- **Banco:** migration `demo` com `down` testado (`users.is_demo`, `users.demo_expires_at`).
+- **API:**
+  - `/dashboard/summary`, `/facts`, `/evolution`, `/forecast` e `/upcoming` (ADR-057 a 059 e 061);
+  - filtros de conta, cartão e situação também em `/analytics/categories`;
+  - `/auth/demo` e `/auth/demo/end`, com dados criados pelos próprios serviços e limpeza automática (ADR-060).
+- **Web:**
+  - **Início** virou o dashboard: indicadores com detalhamento, vencimentos, rosca por categoria ou subcategoria, limites e metas, evolução, previsão, últimas movimentações e atalhos;
+  - sino também avisa atrasos e vencimentos de hoje e amanhã (Q-24);
+  - "Explorar demonstração" na entrada, faixa com prazo e saída, configurações restritas (Q-25).
+- **Removido:** quadro "Status do sistema", provisório da Etapa 2, que só aparecia na tela inicial antiga. O endpoint `/health` continua.
+- **Testes:** shared 65, API 21 unitários + 104 de integração, web 61, E2E 106 (+4 ignorados por dispositivo). A demonstração também foi criada com o relógio em 7 datas de borda (dia 1º, 31, 28 e 29/02, fechamento e vencimento da fatura), em verificação manual.
+
+### Ajustes pedidos pelo PO em 23/12/2026 ✅
+
+- **Compra recorrente no cartão** (Q-27 a Q-29): cadastro a partir da nova compra, tela Cartões → Recorrentes, pausar, retomar, encerrar, editar as próximas, vínculo com as compras e previsão (ADR-063).
+- **Valor ao duplicar:** apagar o valor voltava ao original em todos os formulários com dinheiro; corrigido. Digitar sobre o texto selecionado agora substitui.
+- **Fechamento do cartão:** opção de corrigir o ciclo cadastrado errado e recalcular as compras antigas (Q-26, ADR-062).
+- **Seleção de categorias:** a lista abre junto ao campo, com altura estável, e os filtros voltam a "Todas as categorias".
+- **Categorias:** subcategorias recolhidas, com "Expandir todas" e "Recolher todas"; a escolha é lembrada no navegador.
+- **Corrigido de passagem:** um link válido de confirmação de e-mail ou de nova senha às vezes aparecia como "inválido ou expirado" (defeito da Etapa 4: o código era apagado do endereço durante a renderização); agora com teste.
+- **Corrigido de passagem:** excluir categoria reclassificando gravava o histórico dos lançamentos sem identificação e contava errado.
+
 ## Em andamento
 
 Nada.
 
 ## Pendências
 
-| #    | Pendência                                                                                                                                                                                                                                                                                                                                        | Motivo                                                                                                 | Ação                                                                  |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| P-2  | CI nunca executado                                                                                                                                                                                                                                                                                                                               | Repositório ainda não está no GitHub (push só com autorização)                                         | Criar repositório e enviar quando o PO autorizar                      |
-| P-3  | `docker-compose.yml` não validado localmente                                                                                                                                                                                                                                                                                                     | Sem Docker na máquina                                                                                  | Validado indiretamente pelo CI (mesma imagem) ou quando houver Docker |
-| P-4  | Dockerfiles de produção da API e da web                                                                                                                                                                                                                                                                                                          | Dependem do destino de hospedagem                                                                      | Etapa 9                                                               |
-| P-5  | Atualizar o documento oficial v0.3 (Express → NestJS, decisões Q-1…Q-12)                                                                                                                                                                                                                                                                         | Documento é do PO                                                                                      | Próxima revisão do documento                                          |
-| P-8  | Provedor de e-mail de produção (SMTP) não definido                                                                                                                                                                                                                                                                                               | Q-6: decisão na implantação                                                                            | Etapa 9                                                               |
-| P-9  | Termos de uso e política de privacidade em versão preliminar                                                                                                                                                                                                                                                                                     | L-16: precisam de revisão jurídica antes da publicação                                                 | Revisão pelo PO/jurídico antes da Etapa 9                             |
-| P-10 | Fotos de perfil em disco local                                                                                                                                                                                                                                                                                                                   | Armazenamento de objetos depende da hospedagem                                                         | Etapa 9                                                               |
-| P-12 | E2E intermitentes sob carga: na Etapa 6, 5 falhas sem nome; na Etapa 7, 2 falhas por tempo esgotado no desktop ("manter conectado" parado em "Carregando…" e pagamento de fatura parado em "Salvando…"). Não se repetiram: execução completa seguinte 102/102, e os dois testes juntos 6/6 em repetição. O banco não mostrou espera por bloqueio | Causa ainda não identificada (suspeita: lentidão da máquina com API, Vite e 2 navegadores em paralelo) | Observar; se voltar, capturar os logs da API do E2E e investigar      |
-| P-11 | Envio de foto não tem teste E2E (coberto na integração)                                                                                                                                                                                                                                                                                          | Seleção de arquivo pelo navegador não automatizada nesta etapa                                         | Avaliar na Etapa 9                                                    |
+| #    | Pendência                                                                | Motivo                                                                                                        | Ação                                                                  |
+| ---- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| P-2  | CI nunca executado                                                       | Repositório ainda não está no GitHub (push só com autorização)                                                | Criar repositório e enviar quando o PO autorizar                      |
+| P-3  | `docker-compose.yml` não validado localmente                             | Sem Docker na máquina                                                                                         | Validado indiretamente pelo CI (mesma imagem) ou quando houver Docker |
+| P-4  | Dockerfiles de produção da API e da web                                  | Dependem do destino de hospedagem                                                                             | Etapa 9                                                               |
+| P-5  | Atualizar o documento oficial v0.3 (Express → NestJS, decisões Q-1…Q-12) | Documento é do PO                                                                                             | Próxima revisão do documento                                          |
+| P-8  | Provedor de e-mail de produção (SMTP) não definido                       | Q-6: decisão na implantação                                                                                   | Etapa 9                                                               |
+| P-9  | Termos de uso e política de privacidade em versão preliminar             | L-16: precisam de revisão jurídica antes da publicação                                                        | Revisão pelo PO/jurídico antes da Etapa 9                             |
+| P-10 | Fotos de perfil em disco local                                           | Armazenamento de objetos depende da hospedagem                                                                | Etapa 9                                                               |
+| P-12 | E2E intermitentes por tempo esgotado: resolvida em 23/12/2026            | Disputa de CPU entre navegadores, API e Vite de desenvolvimento; e um defeito real no link de e-mail (abaixo) | Web compilada, 3 navegadores e aquecimento (ADR-064); observar        |
+| P-11 | Envio de foto não tem teste E2E (coberto na integração)                  | Seleção de arquivo pelo navegador não automatizada nesta etapa                                                | Avaliar na Etapa 9                                                    |
 
 ## Problemas identificados
 
+- Etapa 8:
+  - a tela inicial transbordava na horizontal no celular (grade sem coluna definida); corrigido e coberto em `dashboard.spec` com o painel cheio, a 360 px;
+  - iniciar a demonstração não tinha proteção CSRF (a rota não recebe corpo JSON); agora usa o mesmo guard de renovar e sair;
+  - meta atingida exatamente mostrava "Superou em -R$ 0,00" (Etapa 7); agora "Meta cumprida";
+  - o nome acessível do sino ("Avisos (2)") não continha o texto visível para o axe (WCAG 2.5.3); agora "2 avisos".
 - Etapa 7:
   - a barra de progresso arredondava o percentual (79,98% virava "80%" com situação "dentro do limite"); passou a usar o percentual da API (ADR-056);
   - o resumo do histórico dizia "descrição alterado": a concordância agora segue o gênero do campo;

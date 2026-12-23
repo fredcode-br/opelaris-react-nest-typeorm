@@ -51,6 +51,15 @@ export const AuthErrors = {
       'Requisição recusada por segurança. Recarregue a página.',
       HttpStatus.FORBIDDEN,
     ),
+  /** Q-25: a demonstração não mexe em e-mail, senha nem exclusão de conta. */
+  demoRestricted: () =>
+    new AppException(
+      'DEMO_RESTRICTED',
+      'Na demonstração não é possível alterar e-mail, senha nem excluir a conta. Para encerrar, use "Sair da demonstração".',
+      HttpStatus.FORBIDDEN,
+    ),
+  notDemo: () =>
+    new AppException('NOT_DEMO', 'Esta conta não é uma demonstração.', HttpStatus.FORBIDDEN),
 };
 
 export function isUniqueViolation(error: unknown, constraint: string): boolean {

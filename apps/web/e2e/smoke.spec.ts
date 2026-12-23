@@ -6,7 +6,9 @@ test.describe('Aplicação web', () => {
     await expect(page).toHaveTitle('Início — Opelaris');
     await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
     await expect(page.getByText('Seu norte financeiro.')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Status do sistema' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Comece pela sua primeira conta' }),
+    ).toBeVisible();
   });
 
   test('mostra página amigável para endereços inexistentes', async ({ page }) => {

@@ -2,7 +2,7 @@
 
 **Seu norte financeiro.** SaaS de gestão financeira pessoal: receitas, despesas, contas, cartões, faturas, parcelamentos, limites de gastos e metas de receitas, com a complexidade financeira tratada pelo sistema e uma interface simples para o usuário.
 
-> Status: **Etapa 2 — Fundação do projeto** concluída (com pendências registradas em [docs/PROGRESS.md](docs/PROGRESS.md)). Ainda não há funcionalidades de negócio.
+> Status: **Etapa 8 — Dashboard, previsão, vencimentos e demonstração** concluída; pendências em [docs/PROGRESS.md](docs/PROGRESS.md). Próxima: Etapa 9 (qualidade e publicação, com autorização do PO).
 
 ## Tecnologias
 

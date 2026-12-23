@@ -7,6 +7,7 @@ import { defineConfig, devices } from '@playwright/test';
 const WEB_PORT = 5180;
 const API_PORT = 3100;
 const WEB_URL = `http://localhost:${WEB_PORT}`;
+const WEB_DIST = 'node_modules/.e2e-dist';
 const isCI = Boolean(process.env.CI);
 
 // A API dos testes usa SEMPRE o banco de testes (nome terminado em "_test").
@@ -25,7 +26,10 @@ process.env.E2E_OUTBOX_DIR = E2E_OUTBOX_DIR;
 
 export default defineConfig({
   testDir: 'e2e',
+  globalSetup: './e2e/support/warm-up.ts',
   fullyParallel: true,
+  // Mais que isso satura um notebook com API, banco e navegadores na mesma máquina.
+  workers: isCI ? undefined : 3,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
   reporter: isCI ? [['github'], ['html', { open: 'never' }]] : 'list',
@@ -66,8 +70,10 @@ export default defineConfig({
       },
     },
     {
-      // --bypass-lock: permite rodar os testes com o `pnpm dev` aberto (porta própria, 5180).
-      command: `pnpm exec vite --port ${WEB_PORT} --strictPort --bypass-lock`,
+      // Web compilada, como em produção: o Vite de desenvolvimento serve ~390 módulos por página
+      // e, com vários navegadores em paralelo, saturava a máquina e esgotava os tempos de espera.
+      // O modo `e2e` só mantém a galeria /design. Porta própria: não conflita com o `pnpm dev`.
+      command: `pnpm exec vite build --mode e2e --outDir ${WEB_DIST} --emptyOutDir --logLevel warn && pnpm exec vite preview --outDir ${WEB_DIST} --port ${WEB_PORT} --strictPort`,
       url: WEB_URL,
       reuseExistingServer: !isCI,
       timeout: 60_000,

@@ -23,6 +23,7 @@ function digitsToCents(digits: string): Cents | null {
 /**
  * Campo de valor no estilo "calculadora" dos apps financeiros brasileiros:
  * cada dígito entra pela direita (1 → R$ 0,01; 1234 → R$ 12,34).
+ * Com texto selecionado, digitar substitui a seleção e Backspace a apaga.
  * Abre o teclado numérico no celular e nunca usa ponto flutuante.
  */
 export function MoneyInput({
@@ -38,13 +39,22 @@ export function MoneyInput({
     onKeyDown?.(event);
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
 
-    const current = value === null ? '' : String(value);
+    // Dígitos fora da seleção: sem seleção, é o valor inteiro (o cursor não importa).
+    const { selectionStart, selectionEnd } = event.currentTarget;
+    const start = selectionStart ?? 0;
+    const end = selectionEnd ?? start;
+    const selected = end > start;
+    const current = selected
+      ? (display.slice(0, start) + display.slice(end)).replace(/\D/g, '')
+      : value === null
+        ? ''
+        : String(value);
     if (/^\d$/.test(event.key)) {
       event.preventDefault();
       onValueChange(digitsToCents(current + event.key));
     } else if (event.key === 'Backspace') {
       event.preventDefault();
-      onValueChange(digitsToCents(current.slice(0, -1)));
+      onValueChange(digitsToCents(selected ? current : current.slice(0, -1)));
     } else if (event.key === 'Delete') {
       event.preventDefault();
       onValueChange(null);
