@@ -104,13 +104,13 @@ export default function SpendingPage() {
       <button
         type="button"
         onClick={() => setSelected(category)}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-2 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/70"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-2 text-left max-sm:gap-2 max-sm:px-0 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/70"
       >
         {!child && <CategoryIcon icon={category.icon} color={category.color} />}
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{category.name}</span>
           {(forecast !== 0 || variation) && (
-            <span className="block truncate text-sm text-muted-foreground">
+            <span className="block text-sm text-muted-foreground">
               {[forecast !== 0 && `Previsto: ${formatBRL(forecast)}`, variation]
                 .filter(Boolean)
                 .join(' · ')}
@@ -192,10 +192,10 @@ export default function SpendingPage() {
           <ToggleGroupItem value="expense">Despesas</ToggleGroupItem>
           <ToggleGroupItem value="income">Receitas</ToggleGroupItem>
         </ToggleGroup>
-        <div className="grid gap-1.5">
+        <div className="grid w-full gap-1.5 sm:w-auto">
           <Label htmlFor="compare-select">Comparar com</Label>
           <Select value={compare} onValueChange={(value) => setCompare(value as CompareOption)}>
-            <SelectTrigger id="compare-select" className="w-64">
+            <SelectTrigger id="compare-select" className="w-full sm:w-64">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -245,7 +245,7 @@ export default function SpendingPage() {
               description="Os lançamentos pagos, pendentes e as parcelas de cartão aparecem aqui por categoria."
             />
           ) : (
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               {slices.length > 0 ? (
                 <CategoryDonut
                   title={isExpense ? 'Gastos realizados' : 'Receitas realizadas'}

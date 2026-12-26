@@ -54,11 +54,11 @@ export function KpiCard({
           <Skeleton className="h-4 w-24" />
         </div>
       ) : (
-        <div className="space-y-1">
+        <div className="@container space-y-1">
           <MoneyValue
             cents={valueCents}
             tone={tone}
-            className="block truncate text-2xl font-semibold tracking-tight"
+            className="block text-lg font-semibold tracking-tight wrap-anywhere @[8rem]:text-xl @[10rem]:text-2xl"
           />
           {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
         </div>

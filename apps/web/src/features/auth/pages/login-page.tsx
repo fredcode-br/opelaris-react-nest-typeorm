@@ -83,7 +83,7 @@ export default function LoginPage() {
             />
           )}
         </FormField>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
           <Controller
             control={form.control}
             name="rememberMe"

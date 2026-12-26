@@ -127,7 +127,7 @@ export default function AccountStatementPage() {
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <PeriodPicker value={period} onChange={resetPage(setPeriod)} />
+        <PeriodPicker value={period} onChange={resetPage(setPeriod)} className="w-full sm:w-auto" />
         <Select
           value={kind}
           onValueChange={(value) => {
@@ -136,7 +136,7 @@ export default function AccountStatementPage() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-44" aria-label="Tipo de movimentação">
+          <SelectTrigger className="w-full sm:w-44" aria-label="Tipo de movimentação">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -149,7 +149,7 @@ export default function AccountStatementPage() {
           </SelectContent>
         </Select>
         {(kind === 'income' || kind === 'expense') && (
-          <div className="w-56">
+          <div className="w-full sm:w-56">
             <CategorySelect
               type={kind}
               value={categoryId}
@@ -254,7 +254,7 @@ function EntryDescription({ entry }: { entry: StatementEntry }) {
       )}
       <div className="min-w-0">
         <span className="block truncate">{entry.description}</span>
-        <span className="block truncate text-xs text-muted-foreground">
+        <span className="block text-xs text-muted-foreground">
           {entry.kind === 'transfer' && entry.counterpartAccount
             ? `${entry.amountCents < 0 ? 'Para' : 'De'} ${entry.counterpartAccount.name}`
             : entry.category

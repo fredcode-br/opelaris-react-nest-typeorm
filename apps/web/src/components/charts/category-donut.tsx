@@ -86,7 +86,7 @@ export function CategoryDonut({
   return (
     <ChartCard title={title} description={description} table={table} actions={actions}>
       <div className="@container">
-        <div className="grid items-center gap-6 @md:grid-cols-[180px_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-6 @md:grid-cols-[180px_minmax(0,1fr)]">
           <div className="relative mx-auto size-[180px]" aria-hidden>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart accessibilityLayer={false}>
@@ -145,7 +145,10 @@ export function CategoryDonut({
                   <span className="text-muted-foreground tabular-nums">
                     {formatPercent(percentOfTotal(slice.valueCents, total))}
                   </span>
-                  <MoneyValue cents={slice.valueCents} className="w-28 text-right font-medium" />
+                  <MoneyValue
+                    cents={slice.valueCents}
+                    className="min-w-22 text-right font-medium"
+                  />
                 </>
               );
               return (
@@ -154,12 +157,12 @@ export function CategoryDonut({
                     <button
                       type="button"
                       onClick={() => onSelect(slice)}
-                      className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/70"
+                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/70"
                     >
                       {content}
                     </button>
                   ) : (
-                    <div className="flex items-center gap-3 px-2 py-1.5 text-sm">{content}</div>
+                    <div className="flex items-center gap-2 px-2 py-1.5 text-sm">{content}</div>
                   )}
                 </li>
               );

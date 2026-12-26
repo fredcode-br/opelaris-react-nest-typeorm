@@ -20,7 +20,7 @@ export function PeriodPicker({ value, onChange, className }: PeriodPickerProps) 
   const label = formatYearMonth(value);
 
   return (
-    <div className={cn('inline-flex items-center gap-1', className)}>
+    <div className={cn('inline-flex items-center justify-between gap-1', className)}>
       <Button
         variant="ghost"
         size="icon"

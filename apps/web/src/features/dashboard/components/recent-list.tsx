@@ -69,7 +69,7 @@ export function RecentList({ items }: { items: RecentMovement[] | undefined }) {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{item.description}</span>
-                  <span className="block truncate text-sm text-muted-foreground">
+                  <span className="block text-sm text-muted-foreground">
                     {shortDate(item.date)} · {item.account.name}
                     {item.category && ` · ${item.category.name}`}
                   </span>

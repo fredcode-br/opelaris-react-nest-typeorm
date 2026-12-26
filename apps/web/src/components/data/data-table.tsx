@@ -36,7 +36,7 @@ interface DataTableProps<T> {
 }
 
 /**
- * Tabela no desktop, lista de cartões no celular. A mesma fonte de dados alimenta as duas
+ * Tabela quando há largura para ela (640 px no próprio espaço), lista de cartões quando não há. A mesma fonte de dados alimenta as duas
  * versões; só uma fica visível (a outra recebe display: none e sai da árvore de acessibilidade).
  */
 export function DataTable<T>({
@@ -68,8 +68,8 @@ export function DataTable<T>({
   if (rows.length === 0 && empty) return <>{empty}</>;
 
   return (
-    <div className="space-y-3">
-      <div className="hidden overflow-hidden rounded-xl border bg-card md:block">
+    <div className="@container space-y-3">
+      <div className="hidden overflow-hidden rounded-xl border bg-card @[40rem]:block">
         <Table>
           <caption className="sr-only">{caption}</caption>
           <TableHeader>
@@ -124,7 +124,7 @@ export function DataTable<T>({
       </div>
 
       <ul
-        className="divide-y overflow-hidden rounded-xl border bg-card md:hidden"
+        className="divide-y overflow-hidden rounded-xl border bg-card @[40rem]:hidden"
         aria-label={caption}
       >
         {rows.map((row) => (

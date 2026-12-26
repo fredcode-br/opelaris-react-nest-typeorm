@@ -275,7 +275,7 @@ function ItemRow({
       )}
       <span className="min-w-0 flex-1">
         <span className="block truncate">{item.description}</span>
-        <span className="block truncate text-xs text-muted-foreground">{detail}</span>
+        <span className="block text-xs text-muted-foreground">{detail}</span>
       </span>
       <MoneyValue
         cents={item.amountCents}

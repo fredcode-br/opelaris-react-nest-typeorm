@@ -74,7 +74,7 @@ export function FactList({ query, label, empty, categoryId, onOpen }: FactListPr
           >
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{factTitle(fact)}</span>
-              <span className="block truncate text-sm text-muted-foreground">
+              <span className="block text-sm text-muted-foreground">
                 {formatDate(fact.date)} · {FACT_SOURCE_LABELS[fact.source]}
                 {fact.sourceName && ` · ${fact.sourceName}`}
                 {fact.category.id !== categoryId && ` · ${fact.category.name}`}
