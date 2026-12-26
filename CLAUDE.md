@@ -40,7 +40,7 @@ Monorepo pnpm: `apps/api` (NestJS monólito modular), `apps/web` (React SPA), `p
 
 ## Ambiente (Windows do PO)
 
-- Projeto em `C:\dev\opelaris` (fora do OneDrive de propósito).
+- Projeto em `D:\Programação\Projetos\opelaris` (fora do OneDrive de propósito).
 - PostgreSQL nativo (sem Docker na máquina); `infra/postgres/init.sql` cria usuário e bancos.
 - No PowerShell 5.1, `Set-Content` corrompe UTF-8: edite arquivos com as ferramentas de edição ou Node, nunca com `Set-Content`.
 - pnpm 12 bloqueia pacotes publicados há menos de 1 dia e scripts de instalação não aprovados (`allowBuilds` em `pnpm-workspace.yaml`).
