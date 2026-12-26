@@ -92,6 +92,8 @@ Migration `people` (com `down` testado):
 - `whatsapp_reminders`: pessoa, vencimento, valor e situação (`sent`, `failed`, `unconfirmed`). Apagados com a pessoa.
 - `whatsapp_reminder_items`: chave única por pessoa e cobrança; impede lembrar duas vezes — ADR-067.
 
+Migration `card-receivables` (Q-32, com `down` testado): `transactions` ganha `card_id` e `invoice_id`, preenchidos só nas receitas a receber geradas por compras no cartão. Uma por pessoa e fatura, garantido pela trava do cartão — ADR-068.
+
 ## Planejamento (Etapa 7)
 
 Migration `planning` (com `down` testado):

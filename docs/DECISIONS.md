@@ -394,12 +394,23 @@ Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU
 
 ## ADR-067 — Pessoas e lembretes pelo WhatsApp (Q-31)
 
-- **"Quem vai pagar":** lançamento, compra ou assinatura no cartão pode ter uma pessoa. É só uma marcação: saldo, fatura, limite e gastos não mudam. Cada cobrança de uma assinatura herda a pessoa. Em compra já faturada (Q-17), a pessoa ainda pode mudar.
-- **O que é lembrado:** lançamento pendente, pelo valor que falta, no vencimento dele; no cartão, cada parcela no vencimento da fatura em que caiu, menos estornos na mesma fatura. Quitados, cancelados e faturas pagas não geram lembrete.
-- **Limite conhecido:** o sistema não registra se a pessoa já reembolsou uma compra no cartão. Pagar a fatura antes do lembrete encerra a cobrança.
+- **"Responsável":** lançamento, compra ou assinatura no cartão pode ter uma pessoa. Cada cobrança de uma assinatura herda a pessoa. Em compra já faturada (Q-17), a pessoa ainda pode mudar. Saldo, fatura e limite não mudam.
+- **O que é lembrado:** lançamento pendente, pelo valor que falta, no vencimento dele. As compras no cartão entram pela receita a receber que geram (ADR-068).
 - **Quando:** `WHATSAPP_REMINDER_DAYS` dias antes (padrão 3), das 9h às 20h de Brasília. Uma mensagem por pessoa e vencimento, com a soma; algo lançado depois, já dentro do prazo, gera outra só com o que é novo. Atrasados não são cobrados.
 - **Agendador:** `setInterval` de 15 minutos no próprio serviço, como na ADR-060. Antes de enviar, lança as assinaturas vencidas do espaço, porque pode não ter havido acesso no dia (ADR-063).
 - **Sem cobrança em dobro:** o registro e a chave de cada cobrança são gravados antes do envio, com a pessoa travada. Sem resposta do WhatsApp, fica "sem confirmação" e não repete. Só recusas (HTTP 4xx) são tentadas de novo, até 3 por dia.
 - **API oficial da Meta (Cloud API):** automatizar o WhatsApp comum viola os termos e pode bloquear o número. Fora de uma conversa aberta, a API só aceita modelo aprovado, então o texto é fixo com cinco variáveis (`DEPLOY.md`). "Enviado" significa aceito pelo WhatsApp; a entrega exigiria webhook, fora do escopo.
 - **Quem pode enviar:** o cadastro é aberto, e as mensagens saem do número e da conta de quem opera. Só contas em `WHATSAPP_ALLOWED_EMAILS` enviam; demonstrações, nunca. Desligado por padrão, e a tela avisa.
 - **Dados de terceiros (LGPD):** excluir a pessoa apaga nome, telefone e lembretes. A auditoria não guarda esses valores, e os logs só trazem status e código do erro.
+
+## ADR-068 — Compra de outra pessoa no cartão vira receita a receber (Q-32)
+
+- **Uma receita por pessoa, cartão e fatura** (formato pedido pelo PO): as parcelas de compras com responsável são somadas em "Thamires Cartão X", com data e vencimento no **fechamento** da fatura. A fatura continua inteira do titular, e a compra continua contando como despesa.
+- **Sempre recalculada** a partir das compras, na mesma transação e com o cartão travado: compra, edição, estorno, cancelamento, antecipação, assinatura, ciclo, nome da pessoa ou do cartão. Por isso valor, datas, descrição e pessoa não são editáveis na receita; conta, categoria e observações, sim.
+- **Conta e categoria:** a conta de pagamento do cartão ou, sem ela, a mais antiga; categoria "Outros". Sem nenhuma conta, a API recusa atribuir a compra.
+- **Recebido é preservado:** compra nova depois de receber deixa só a diferença pendente. Se o responsável muda, o anterior mantém só o que já pagou, e o novo deve o valor inteiro.
+- **Estornos e descontos** abatem o que a pessoa ainda deve naquele cartão, do mais antigo em diante, limitados às parcelas da própria compra.
+- **Cancelar a receita é perdoar a dívida:** ela não volta; compra nova na mesma fatura é cobrada. Limite conhecido: o perdão é um valor por fatura, não por compra. Se a compra perdoada for cancelada depois, ele abate as outras da mesma pessoa nessa fatura.
+- **Parcelas pagas fora do Opelaris** (Q-18) não geram receita. Atribuir a pessoa a uma compra antiga gera também as receitas de faturas já fechadas.
+- **Excluir a pessoa** remove as receitas que ninguém pagou e tira o nome dela da descrição das demais.
+- **Lembrete:** valor total da receita e, na variável 5 do mesmo modelo, cada gasto com o valor: "Cartão X: Internet R$ 50,00; Mercado R$ 50,00". O que já foi pago ou estornado aparece como "já abatido". Se o total subir depois do aviso, sai outro, no máximo um por dia.

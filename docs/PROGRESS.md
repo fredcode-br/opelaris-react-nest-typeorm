@@ -148,7 +148,9 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 
 - **Banco:** migration `people` com `down` testado.
 - **API:** cadastro de pessoas; pessoa em lançamentos, compras e assinaturas; lembretes automáticos (ADR-067).
-- **Web:** página "Pessoas" e campo "Quem vai pagar" nos formulários.
+- **Web:** página "Pessoas" e campo "Responsável" nos formulários.
+- **Cartão (Q-32):** as compras de outra pessoa viram uma receita a receber por fatura, no fechamento (ADR-068). Migration `card-receivables` com `down` testado.
+- **Falta:** ligar o envio pelo WhatsApp, que depende da conta do PO na Meta (`DEPLOY.md`).
 - **Demonstração:** uma pessoa fictícia; nunca envia mensagens.
 - **Falta para enviar de verdade:** P-13.
 

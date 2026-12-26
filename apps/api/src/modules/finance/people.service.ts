@@ -17,9 +17,9 @@ import { Person, WhatsAppReminder } from './entities.js';
 import { assertVersion } from './finance-dates.js';
 import { FinanceErrors } from './finance-errors.js';
 import { HistoryService } from './history.service.js';
-import { InvoiceBook } from './invoice-book.service.js';
 import { toCents } from './money.js';
-import { isUniqueViolation } from './sql.js';
+import { ReceivablesService } from './receivables.service.js';
+import { cardItemsJson, isUniqueViolation } from './sql.js';
 
 const MAX_REMINDERS = 20;
 
@@ -30,7 +30,7 @@ export type OwnedOpenItem = PersonOpenItem & { personId: string };
 export class PeopleService {
   constructor(
     private readonly dataSource: DataSource,
-    private readonly book: InvoiceBook,
+    private readonly receivables: ReceivablesService,
     private readonly historyLog: HistoryService,
     private readonly whatsapp: WhatsAppService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -94,22 +94,31 @@ export class PeopleService {
 
   update(ctx: AuthContext, id: string, data: PersonUpdateData): Promise<PersonDetail> {
     return this.write(async (manager) => {
+      const cards = await this.receivables.lockCardsOf(manager, ctx.workspaceId, id);
       const person = await this.load(manager, ctx.workspaceId, id, true);
       assertVersion(person.version, data.version);
       const { version: _version, ...fields } = data;
       Object.assign(person, fields);
       await manager.save(person);
+      // O nome aparece nas receitas a receber do cartão (Q-32).
+      for (const cardId of cards) await this.receivables.sync(manager, ctx, cardId);
       // Sem os valores: nome e telefone de terceiros não ficam na auditoria (LGPD).
       await this.historyLog.record(manager, ctx, 'person', id, 'updated');
       return this.get(ctx.workspaceId, id, manager);
     });
   }
 
-  /** Apaga os dados da pessoa; as movimentações continuam, sem ela. */
+  /**
+   * Apaga os dados da pessoa; as movimentações continuam, sem ela. Compras no cartão voltam a ser
+   * do titular, então as receitas que elas geraram e ninguém pagou saem (Q-32).
+   */
   async remove(ctx: AuthContext, id: string): Promise<void> {
     await this.write(async (manager) => {
+      // Cartões antes da pessoa: mesma ordem das compras.
+      const cards = await this.receivables.lockCardsOf(manager, ctx.workspaceId, id);
       await this.load(manager, ctx.workspaceId, id, true);
       await manager.delete(Person, { id, workspaceId: ctx.workspaceId });
+      for (const cardId of cards) await this.receivables.sync(manager, ctx, cardId);
       await this.historyLog.record(manager, ctx, 'person', id, 'deleted');
     });
   }
@@ -128,9 +137,8 @@ export class PeopleService {
 
   /**
    * O que as pessoas têm em aberto, por vencimento:
-   * - lançamentos pendentes, pelo valor que falta;
-   * - parcelas e créditos de compras no cartão, no vencimento da fatura em que caíram, enquanto
-   *   a fatura não estiver paga. Compras canceladas ficam de fora.
+   * lançamentos pendentes, pelo valor que falta. Compras no cartão entram pelas receitas a
+   * receber que geram (Q-32), não pela fatura.
    */
   async openItems(
     manager: EntityManager,
@@ -142,81 +150,40 @@ export class PeopleService {
       person_id: string;
       description: string;
       due_date: string;
+      amount_cents: string;
       remaining: string;
+      card_name: string | null;
+      card_items: PersonOpenItem['cardItems'];
     }[] = await manager.query(
-      `SELECT t.id, t.person_id, t.description, t.due_date,
+      `SELECT t.id, t.person_id, t.description, t.due_date, t.amount_cents,
+              cc.name AS card_name, ${cardItemsJson('t.invoice_id', 't.person_id')} AS card_items,
               t.amount_cents - COALESCE((SELECT SUM(s.amount_cents) FROM settlements s
                  WHERE s.transaction_id = t.id AND s.reversed_at IS NULL), 0) AS remaining
-         FROM transactions t
+         FROM transactions t LEFT JOIN credit_cards cc ON cc.id = t.card_id
         WHERE t.workspace_id = $1 AND t.status = 'pending' AND t.person_id IS NOT NULL
           AND ($2::uuid IS NULL OR t.person_id = $2)`,
       [workspaceId, personId],
     );
-    const cardItems: {
-      id: string;
-      kind: 'installment' | 'credit';
-      purchase_id: string;
-      person_id: string;
-      card_id: string;
-      invoice_id: string;
-      description: string;
-      amount_cents: string;
-      due_date: string;
-      installment_number: number | null;
-      installments_count: number;
-    }[] = await manager.query(
-      `SELECT it.id, it.kind, it.purchase_id, p.person_id, it.card_id, it.invoice_id,
-              it.description, it.amount_cents, i.due_date, it.installment_number,
-              p.installments_count
-         FROM invoice_items it
-         JOIN purchases p ON p.id = it.purchase_id
-         JOIN invoices i ON i.id = it.invoice_id
-        WHERE p.workspace_id = $1 AND p.status = 'active' AND p.person_id IS NOT NULL
-          AND ($2::uuid IS NULL OR p.person_id = $2)`,
-      [workspaceId, personId],
-    );
-    const cardIds = [...new Set(cardItems.map((item) => item.card_id))];
-    const paid = new Set(
-      [...(await this.book.summaries(manager, workspaceId, cardIds)).values()]
-        .flat()
-        .filter((invoice) => invoice.status === 'paid')
-        .map((invoice) => invoice.id),
-    );
-
-    return [
-      ...transactions.map((row): OwnedOpenItem => ({
-        key: `transaction:${row.id}:${row.due_date}`,
+    return transactions
+      .map((row): OwnedOpenItem => ({
+        // No cartão, o total entra na chave: ele cresce até a fatura fechar.
+        key: row.card_name
+          ? `card:${row.id}:${row.due_date}:${row.amount_cents}`
+          : `transaction:${row.id}:${row.due_date}`,
         personId: row.person_id,
-        kind: 'transaction',
-        sourceId: row.id,
+        transactionId: row.id,
+        cardName: row.card_name,
+        cardItems: row.card_items,
         description: row.description,
         amountCents: toCents(row.remaining),
         dueDate: row.due_date,
-      })),
-      ...cardItems
-        .filter((row) => !paid.has(row.invoice_id))
-        .map((row): OwnedOpenItem => ({
-          // Editar a compra recria as parcelas: a chave usa a compra e o número, não a linha.
-          key:
-            row.kind === 'credit'
-              ? `credit:${row.id}:${row.due_date}`
-              : `purchase:${row.purchase_id}:${row.installment_number}:${row.due_date}`,
-          personId: row.person_id,
-          kind: 'purchase',
-          sourceId: row.purchase_id,
-          description:
-            row.kind === 'installment' && row.installments_count > 1
-              ? `${row.description} (${row.installment_number}/${row.installments_count})`
-              : row.description,
-          amountCents: toCents(row.amount_cents),
-          dueDate: row.due_date,
-        })),
-    ].sort(
-      (a, b) =>
-        a.dueDate.localeCompare(b.dueDate) ||
-        a.description.localeCompare(b.description, 'pt-BR') ||
-        a.key.localeCompare(b.key),
-    );
+      }))
+      .sort(
+        (a, b) =>
+          a.dueDate.localeCompare(b.dueDate) ||
+          a.description.localeCompare(b.description, 'pt-BR') ||
+          a.key.localeCompare(b.key),
+      );
   }
 
   private async load(

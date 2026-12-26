@@ -135,7 +135,16 @@ function Summary({ purchase }: { purchase: PurchaseDetail }) {
             <MoneyValue cents={purchase.creditedCents} />
           </Row>
         )}
-        {purchase.person && <Row label="Quem vai pagar">{purchase.person.name}</Row>}
+        {purchase.person && (
+          <Row label="Responsável">
+            {purchase.person.name}
+            {!canceled && (
+              <span className="block text-xs text-muted-foreground">
+                Entra na receita a receber dela, no fechamento de cada fatura
+              </span>
+            )}
+          </Row>
+        )}
         {purchase.notes && <Row label="Observações">{purchase.notes}</Row>}
       </dl>
     </div>

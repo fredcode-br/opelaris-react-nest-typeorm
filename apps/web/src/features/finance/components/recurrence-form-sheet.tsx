@@ -358,6 +358,7 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
               onChange={field.onChange}
               error={errors.personId?.message}
               onLeave={onClose}
+              card
             />
           )}
         />

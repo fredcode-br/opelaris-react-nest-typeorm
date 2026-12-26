@@ -203,7 +203,7 @@ export class DemoSeeder {
       const ym = shiftYearMonth(current, -months);
       return dateWithClampedDay(ym.year, ym.month, value);
     };
-    // Q-31: uma compra feita para outra pessoa. Demonstrações nunca enviam mensagens.
+    // Q-31, Q-32: uma compra feita por outra pessoa, que vira receita a receber dela. Demonstrações nunca enviam mensagens.
     const { id: friend } = await this.people.create(
       ctx,
       personCreateSchema.parse({ name: 'Ana (exemplo)', phone: '11900000000' }),
@@ -252,6 +252,15 @@ export class DemoSeeder {
           paidOn: summary.dueDate,
         }),
       );
+    }
+
+    // O que a outra pessoa devia de faturas já fechadas, ela já pagou (Q-32).
+    for (const item of (await this.people.get(ctx.workspaceId, friend)).openItems) {
+      if (item.dueDate >= now) continue;
+      await this.transactions.settle(ctx, item.transactionId, {
+        amountCents: item.amountCents,
+        settledOn: item.dueDate,
+      });
     }
 
     // Planejamento do mês (LR011).

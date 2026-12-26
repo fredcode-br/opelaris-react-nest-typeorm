@@ -95,7 +95,7 @@ export function PersonDetailSheet({
         open={dialog === 'delete'}
         onOpenChange={(open) => !open && setDialog(null)}
         title="Excluir pessoa?"
-        description="O nome, o telefone e os lembretes dela são apagados. As movimentações continuam, sem ninguém atribuído."
+        description="O nome, o telefone e os lembretes dela são apagados. As movimentações continuam, sem ninguém atribuído, mas as receitas a receber geradas por compras no cartão e ainda não recebidas são removidas."
         confirmLabel="Excluir"
         destructive
         pending={remove.isPending}
@@ -130,7 +130,7 @@ function OpenItems({
       </h3>
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Nada em aberto. Escolha esta pessoa em “Quem vai pagar” ao registrar uma movimentação ou
+          Nada em aberto. Escolha esta pessoa em “Responsável” ao registrar uma movimentação ou
           compra no cartão.
         </p>
       ) : (
@@ -141,20 +141,20 @@ function OpenItems({
                 <p className="truncate font-medium">{item.description}</p>
                 <p className="text-xs text-muted-foreground">
                   {item.dueDate < today ? 'Venceu' : 'Vence'} em {formatDate(item.dueDate)}
-                  {item.kind === 'purchase' && ' · cartão'}
+                  {item.cardName && ' · fechamento da fatura'}
                 </p>
+                {item.cardItems.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {item.cardItems.map((entry) => entry.description).join(', ')}
+                  </p>
+                )}
               </div>
               <MoneyValue cents={item.amountCents} />
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label={`Ver ${item.description}`}
-                onClick={() =>
-                  onOpen({
-                    kind: item.kind === 'purchase' ? 'purchase-detail' : 'transaction-detail',
-                    id: item.sourceId,
-                  })
-                }
+                aria-label={`Ver ${item.description}, vencimento ${formatDate(item.dueDate)}`}
+                onClick={() => onOpen({ kind: 'transaction-detail', id: item.transactionId })}
               >
                 Ver
               </Button>

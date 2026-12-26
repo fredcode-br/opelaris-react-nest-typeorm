@@ -50,7 +50,7 @@ export default function PeoplePage() {
             <EmptyState
               icon={Users}
               title="Nenhuma pessoa cadastrada"
-              description="Cadastre alguém e escolha em “Quem vai pagar” ao registrar uma movimentação ou compra no cartão."
+              description="Cadastre alguém e escolha em “Responsável” ao registrar uma movimentação ou compra no cartão."
             />
           ) : (
             <ul className="divide-y overflow-hidden rounded-xl border bg-card">

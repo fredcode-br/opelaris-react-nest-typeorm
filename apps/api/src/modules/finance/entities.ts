@@ -75,6 +75,9 @@ export class Transaction {
   @Column({ type: 'varchar', length: 1000, nullable: true }) notes!: string | null;
   @Column({ name: 'person_id', type: 'uuid', nullable: true }) personId!: string | null;
   @Column({ name: 'transfer_id', type: 'uuid', nullable: true }) transferId!: string | null;
+  /** Receita a receber de compras no cartão feitas por outra pessoa: cartão e fatura (Q-32). */
+  @Column({ name: 'card_id', type: 'uuid', nullable: true }) cardId!: string | null;
+  @Column({ name: 'invoice_id', type: 'uuid', nullable: true }) invoiceId!: string | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
   @VersionColumn() version!: number;

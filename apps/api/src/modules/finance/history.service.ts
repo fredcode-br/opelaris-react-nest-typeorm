@@ -151,6 +151,8 @@ function summarize(action: string, changes: Record<string, unknown>): string {
   switch (action) {
     case 'created':
       return 'Criado.';
+    case 'receivable_created':
+      return 'Criada pelas compras no cartão.';
     case 'updated': {
       const parts = Object.entries(changes).map(([field, change]) => {
         const label = FIELD_LABELS[field] ?? field;

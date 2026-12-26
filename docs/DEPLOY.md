@@ -43,7 +43,7 @@ Usa a API oficial do WhatsApp (Cloud API da Meta), que cobra por mensagem entreg
 
    > Olá, {{1}}! Lembrete de {{2}}: o valor de {{3}} vence em {{4}}. Referente a: {{5}}. Esta é uma mensagem automática.
 
-   As variáveis são: pessoa, seu nome, valor, vencimento e descrição.
+   As variáveis são: pessoa, seu nome, valor, vencimento e descrição (no cartão, cada gasto com o valor).
 
 3. Nas configurações do portfólio, criar um usuário do sistema, dar a ele acesso ao app e à conta do WhatsApp e gerar um token com as permissões `whatsapp_business_messaging` e `whatsapp_business_management`. Se o token tiver validade (a Meta sugere 60 dias), os envios param quando ele vencer: anotar a data e trocar antes.
 4. Registrar o número na API, o que o painel da Meta não faz. No PowerShell, sem gravar o token em arquivo:

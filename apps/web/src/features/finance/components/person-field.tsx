@@ -4,18 +4,21 @@ import { FormField } from '@/components/form/form-field';
 import { usePeople } from '../api/finance-api';
 import { PersonSelect } from './finance-selects';
 
-/** "Quem vai pagar" nos formulários de lançamento, compra e recorrência (Q-31). */
+/** "Responsável" nos formulários de lançamento, compra e recorrência (Q-31). */
 export function PersonField({
   value,
   onChange,
   error,
   onLeave,
+  card = false,
 }: {
   value: string | null;
   onChange: (value: string | null) => void;
   error?: string;
   /** Fecha o formulário ao ir para o cadastro de pessoas. */
   onLeave: () => void;
+  /** Compra no cartão: entra na receita a receber da pessoa (Q-32). */
+  card?: boolean;
 }) {
   const people = usePeople();
   const empty = people.data?.items.length === 0;
@@ -27,12 +30,14 @@ export function PersonField({
       </Link>
       .
     </>
+  ) : card ? (
+    'Se a compra é de outra pessoa, o valor entra numa receita a receber dela, somada por fatura, na data de fechamento.'
   ) : (
     'Se outra pessoa deve pagar isto a você. Ela pode receber um lembrete antes do vencimento.'
   );
   return (
     <FormField
-      label="Quem vai pagar"
+      label="Responsável"
       error={error}
       description={description}
       className="sm:col-span-2"

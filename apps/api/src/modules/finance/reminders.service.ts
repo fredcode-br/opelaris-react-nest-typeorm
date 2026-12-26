@@ -6,7 +6,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { addDays, DEFAULT_TIMEZONE, formatBRL } from '@opelaris/shared';
-import { DataSource, In } from 'typeorm';
+import { DataSource, type EntityManager, In } from 'typeorm';
 import { APP_CONFIG } from '../../config/app-config.module.js';
 import type { AppConfig } from '../../config/env.js';
 import { WhatsAppRejectedError, WhatsAppService } from '../whatsapp/whatsapp.service.js';
@@ -22,7 +22,7 @@ const LAST_HOUR = 19;
 /** Recusas aceitas por dia para a mesma pessoa e vencimento antes de desistir até amanhã. */
 const MAX_DAILY_FAILURES = 3;
 /** O corpo do modelo tem limite de 1024 caracteres, somando as variáveis. */
-const MAX_ITEMS_TEXT = 500;
+const MAX_ITEMS_TEXT = 600;
 
 const hourFormatter = new Intl.DateTimeFormat('en-US', {
   hour: 'numeric',
@@ -149,6 +149,33 @@ export class RemindersService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * A receita do cartão cresce enquanto a fatura está aberta: se o total passou do que a pessoa já
+   * foi avisada, sai um novo lembrete com o valor atualizado, no máximo um por dia.
+   */
+  private async raisedCardItems(
+    manager: EntityManager,
+    personId: string,
+    dueDate: string,
+    group: readonly OwnedOpenItem[],
+  ): Promise<Set<string>> {
+    const result = new Set<string>();
+    for (const item of group.filter(({ cardName }) => cardName !== null)) {
+      const prefix = `card:${item.transactionId}:${dueDate}:`;
+      const [last]: { cents: string | null; today: boolean | null }[] = await manager.query(
+        `SELECT MAX(split_part(ri.item_key, ':', 4)::bigint) AS cents,
+                bool_or((r.created_at AT TIME ZONE $3)::date = $4::date) AS today
+           FROM whatsapp_reminder_items ri JOIN whatsapp_reminders r ON r.id = ri.reminder_id
+          WHERE ri.person_id = $1 AND ri.item_key LIKE $2 || '%'`,
+        [personId, prefix, DEFAULT_TIMEZONE, today()],
+      );
+      const notified = last?.cents ? Number(last.cents) : 0;
+      const total = Number(item.key.slice(prefix.length));
+      if (total > notified && !last?.today) result.add(item.key);
+    }
+    return result;
+  }
+
   /** Reserva os itens ainda não lembrados. Trava a pessoa: duas execuções não se atropelam. */
   private claim(workspaceId: string, group: OwnedOpenItem[]) {
     const [first] = group;
@@ -165,7 +192,10 @@ export class RemindersService implements OnModuleInit, OnModuleDestroy {
         itemKey: In(group.map((item) => item.key)),
       });
       const doneKeys = new Set(done.map((item) => item.itemKey));
-      const items = group.filter((item) => !doneKeys.has(item.key));
+      const raised = await this.raisedCardItems(manager, personId, dueDate, group);
+      const items = group.filter((item) =>
+        item.cardName === null ? !doneKeys.has(item.key) : raised.has(item.key),
+      );
       const amountCents = items.reduce((sum, item) => sum + item.amountCents, 0);
       if (amountCents <= 0) return null;
       const [failures]: { n: number }[] = await manager.query(
@@ -193,14 +223,28 @@ export class RemindersService implements OnModuleInit, OnModuleDestroy {
   }
 }
 
-/** "Geladeira (3/10), Mercado e mais 4": cabe no limite do modelo. */
+/**
+ * O que está sendo cobrado: lançamentos pela descrição, cartão com cada gasto e o valor dele.
+ * "Aluguel; Cartão X: Internet R$ 50,00; Mercado R$ 50,00 e mais 4": cabe no limite do modelo.
+ */
 function describe(items: readonly OwnedOpenItem[]): string {
-  const names = items.map((item) => item.description);
+  const names = items.flatMap((item) => {
+    if (item.cardItems.length === 0) return [item.description];
+    const lines = item.cardItems.map(
+      (entry) => `${entry.description} ${formatBRL(entry.amountCents)}`,
+    );
+    const total = item.cardItems.reduce((sum, entry) => sum + entry.amountCents, 0);
+    // Parte já paga, estornos e descontos: a soma dos gastos precisa bater com o valor cobrado.
+    if (total > item.amountCents) {
+      lines.push(`já abatido ${formatBRL(total - item.amountCents)}`);
+    }
+    return [`${item.cardName}: ${lines[0]}`, ...lines.slice(1)];
+  });
   const shown: string[] = [];
   for (const name of names) {
-    if ([...shown, name].join(', ').length > MAX_ITEMS_TEXT) break;
+    if ([...shown, name].join('; ').length > MAX_ITEMS_TEXT) break;
     shown.push(name);
   }
   const hidden = names.length - shown.length;
-  return hidden > 0 ? `${shown.join(', ')} e mais ${hidden}` : shown.join(', ');
+  return hidden > 0 ? `${shown.join('; ')} e mais ${hidden}` : shown.join('; ');
 }

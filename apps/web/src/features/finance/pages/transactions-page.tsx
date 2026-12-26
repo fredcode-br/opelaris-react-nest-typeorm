@@ -402,6 +402,7 @@ function Description({ transaction }: { transaction: Transaction }) {
         <span className="block text-xs text-muted-foreground">
           {[transaction.category.parentName, transaction.category.name].filter(Boolean).join(' › ')}
           {transaction.transferId && ' · Tarifa de transferência'}
+          {transaction.cardId && ' · Compras no cartão'}
         </span>
       </div>
     </div>

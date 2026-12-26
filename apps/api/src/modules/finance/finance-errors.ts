@@ -132,6 +132,19 @@ export const FinanceErrors = {
     ),
   invalidState: (message: string) =>
     new AppException('INVALID_STATE', message, HttpStatus.CONFLICT),
+  receivableManagedByCard: () =>
+    new AppException(
+      'RECEIVABLE_MANAGED_BY_CARD',
+      'Esta receita soma as compras da pessoa na fatura: valor, descrição, datas e responsável mudam pelas compras. Se a pessoa não vai mais pagar, cancele a receita.',
+      HttpStatus.UNPROCESSABLE_ENTITY,
+    ),
+  receivableNeedsAccount: () =>
+    new AppException(
+      'ACCOUNT_REQUIRED',
+      'Cadastre uma conta antes: é nela que o valor da pessoa será recebido.',
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      [{ path: 'personId', message: 'Cadastre uma conta para receber.' }],
+    ),
   feeManagedByTransfer: () =>
     new AppException(
       'FEE_MANAGED_BY_TRANSFER',

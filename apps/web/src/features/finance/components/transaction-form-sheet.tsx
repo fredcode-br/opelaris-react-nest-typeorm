@@ -49,6 +49,8 @@ export function TransactionFormSheet({ draft, editing, onClose }: Props) {
   const [formError, setFormError] = useState<string | null>(null);
   const [settleNow, setSettleNow] = useState(false);
   const today = todayIso();
+  /** Receita de compras no cartão (Q-32): só conta, categoria e observações mudam aqui. */
+  const fromCard = Boolean(editing?.cardId);
 
   const form = useForm<TransactionCreateInput, unknown, TransactionCreateData>({
     resolver: zodResolver(transactionCreateSchema),
@@ -108,9 +110,11 @@ export function TransactionFormSheet({ draft, editing, onClose }: Props) {
     <SideSheet
       title={editing ? `Editar ${noun}` : `Nova ${noun}`}
       description={
-        editing && editing.settledCents > 0
-          ? 'Os pagamentos já feitos são recalculados no saldo automaticamente.'
-          : undefined
+        fromCard
+          ? 'Soma as compras da pessoa na fatura: aqui só mudam conta, categoria e observações.'
+          : editing && editing.settledCents > 0
+            ? 'Os pagamentos já feitos são recalculados no saldo automaticamente.'
+            : undefined
       }
       onClose={onClose}
       footer={
@@ -171,6 +175,7 @@ export function TransactionFormSheet({ draft, editing, onClose }: Props) {
                 <MoneyInput
                   {...control}
                   autoFocus={!editing}
+                  disabled={fromCard}
                   value={field.value ?? null}
                   onValueChange={(cents) => field.onChange(cents)}
                 />
@@ -179,7 +184,14 @@ export function TransactionFormSheet({ draft, editing, onClose }: Props) {
           )}
         </FormField>
         <FormField label="Descrição" error={errors.description?.message} required>
-          {(control) => <Input {...control} maxLength={120} {...form.register('description')} />}
+          {(control) => (
+            <Input
+              {...control}
+              readOnly={fromCard}
+              maxLength={120}
+              {...form.register('description')}
+            />
+          )}
         </FormField>
         <FormField label="Categoria" error={errors.categoryId?.message} required>
           {(control) => (
@@ -209,10 +221,14 @@ export function TransactionFormSheet({ draft, editing, onClose }: Props) {
           )}
         </FormField>
         <FormField label="Data" error={errors.date?.message} required>
-          {(control) => <Input {...control} type="date" {...form.register('date')} />}
+          {(control) => (
+            <Input {...control} readOnly={fromCard} type="date" {...form.register('date')} />
+          )}
         </FormField>
         <FormField label="Vencimento" error={errors.dueDate?.message} required>
-          {(control) => <Input {...control} type="date" {...form.register('dueDate')} />}
+          {(control) => (
+            <Input {...control} readOnly={fromCard} type="date" {...form.register('dueDate')} />
+          )}
         </FormField>
 
         {editing ? (
@@ -255,18 +271,20 @@ export function TransactionFormSheet({ draft, editing, onClose }: Props) {
           </div>
         )}
 
-        <Controller
-          control={form.control}
-          name="personId"
-          render={({ field }) => (
-            <PersonField
-              value={field.value ?? null}
-              onChange={field.onChange}
-              error={errors.personId?.message}
-              onLeave={onClose}
-            />
-          )}
-        />
+        {!fromCard && (
+          <Controller
+            control={form.control}
+            name="personId"
+            render={({ field }) => (
+              <PersonField
+                value={field.value ?? null}
+                onChange={field.onChange}
+                error={errors.personId?.message}
+                onLeave={onClose}
+              />
+            )}
+          />
+        )}
         <FormField label="Observações" error={errors.notes?.message} className="sm:col-span-2">
           {(control) => (
             <Textarea {...control} rows={3} maxLength={1000} {...form.register('notes')} />

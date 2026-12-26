@@ -26,6 +26,7 @@ import { PiggyBanksService } from './piggy-banks.service.js';
 import { PurchasesController } from './purchases.controller.js';
 import { PurchasesService } from './purchases.service.js';
 import { RecurrenceSyncInterceptor } from './recurrence-sync.interceptor.js';
+import { ReceivablesService } from './receivables.service.js';
 import { RecurrencesController } from './recurrences.controller.js';
 import { RecurrencesService } from './recurrences.service.js';
 import { RemindersService } from './reminders.service.js';
@@ -39,6 +40,7 @@ import { TransfersService } from './transfers.service.js';
  * crédito (Etapa 6), planejamento — gastos por categoria, limites e metas (Etapa 7) — e
  * dashboard com previsão e vencimentos (Etapa 8). Compras recorrentes no cartão (LR010, Q-27).
  * Cofrinhos dentro das contas (Q-30). Pessoas e lembretes pelo WhatsApp (Q-31).
+ * Receitas a receber de compras feitas para outra pessoa (Q-32).
  */
 @Module({
   imports: [TypeOrmModule.forFeature(FINANCE_ENTITIES)],
@@ -66,6 +68,7 @@ import { TransfersService } from './transfers.service.js';
     TransfersService,
     InvoiceBook,
     CardsService,
+    ReceivablesService,
     PurchasesService,
     InvoicesService,
     BudgetsService,

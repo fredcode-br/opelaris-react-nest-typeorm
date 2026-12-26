@@ -157,7 +157,7 @@ function Summary({ recurrence }: { recurrence: RecurrenceDetail }) {
         <Row label="Categoria">
           {[recurrence.category.parentName, recurrence.category.name].filter(Boolean).join(' › ')}
         </Row>
-        {recurrence.person && <Row label="Quem vai pagar">{recurrence.person.name}</Row>}
+        {recurrence.person && <Row label="Responsável">{recurrence.person.name}</Row>}
         {recurrence.notes && <Row label="Observações">{recurrence.notes}</Row>}
       </dl>
     </div>

@@ -167,7 +167,7 @@ export function PersonSelect({
         <SelectValue placeholder={people.isError ? 'Não foi possível carregar' : 'Carregando…'} />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={NONE}>Ninguém</SelectItem>
+        <SelectItem value={NONE}>Eu</SelectItem>
         {people.data?.items.map((person) => (
           <SelectItem key={person.id} value={person.id}>
             {person.name}

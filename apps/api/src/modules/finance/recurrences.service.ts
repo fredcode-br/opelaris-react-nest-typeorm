@@ -22,6 +22,7 @@ import { FinanceErrors } from './finance-errors.js';
 import { HistoryService } from './history.service.js';
 import { InvoiceBook } from './invoice-book.service.js';
 import { PeopleService } from './people.service.js';
+import { ReceivablesService } from './receivables.service.js';
 import { cardRefJson, categoryRefJson, personRefJson } from './sql.js';
 
 /** Início no passado: no máximo um ano (evita lançar anos de cobranças por engano). */
@@ -42,6 +43,7 @@ export class RecurrencesService {
     private readonly book: InvoiceBook,
     private readonly categories: CategoriesService,
     private readonly people: PeopleService,
+    private readonly receivables: ReceivablesService,
     private readonly historyLog: HistoryService,
   ) {}
 
@@ -82,6 +84,7 @@ export class RecurrencesService {
       if (card.archivedAt) throw FinanceErrors.cardArchived(card.name);
       await this.categories.assertUsable(manager, ctx.workspaceId, data.categoryId, 'expense');
       await this.people.assertUsable(manager, ctx.workspaceId, data.personId);
+      if (data.personId) await this.receivables.assertAccount(manager, ctx.workspaceId);
       const { confirmOverLimit, ...fields } = data;
       const recurrence = await manager.save(
         manager.create(Recurrence, {
@@ -127,6 +130,7 @@ export class RecurrencesService {
       }
       if (data.personId !== recurrence.personId) {
         await this.people.assertUsable(manager, ctx.workspaceId, data.personId);
+        if (data.personId) await this.receivables.assertAccount(manager, ctx.workspaceId);
       }
       if (data.maxOccurrences !== null && data.maxOccurrences <= recurrence.launchedCount) {
         throw FinanceErrors.recurrenceCountTooLow(recurrence.launchedCount);
@@ -317,6 +321,7 @@ export class RecurrencesService {
           'recurrence_launched',
         );
       }
+      await this.receivables.sync(manager, actor, card.id);
       recurrence.launchedCount += due.length;
       recurrence.nextIndex = (due.at(-1)?.index ?? recurrence.nextIndex) + 1;
     }

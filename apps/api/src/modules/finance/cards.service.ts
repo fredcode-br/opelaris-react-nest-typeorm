@@ -35,6 +35,7 @@ import { FinanceErrors } from './finance-errors.js';
 import { HistoryService } from './history.service.js';
 import { InvoiceBook } from './invoice-book.service.js';
 import { toCents } from './money.js';
+import { ReceivablesService } from './receivables.service.js';
 import { accountRefJson, isUniqueViolation } from './sql.js';
 
 interface CardRow {
@@ -60,6 +61,7 @@ export class CardsService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly book: InvoiceBook,
+    private readonly receivables: ReceivablesService,
     private readonly historyLog: HistoryService,
   ) {}
 
@@ -120,6 +122,8 @@ export class CardsService {
       } else if (cycleChanged && cycleChange) {
         await this.changeCycle(manager, ctx, card, cycleChange);
       }
+      // O nome e as datas de fechamento aparecem nas receitas a receber.
+      await this.receivables.sync(manager, ctx, id);
       return this.get(ctx.workspaceId, id, manager);
     });
   }
@@ -392,6 +396,10 @@ export class CardsService {
       from.id,
     ]);
     await manager.query('UPDATE invoice_payments SET invoice_id = $1 WHERE invoice_id = $2', [
+      into.id,
+      from.id,
+    ]);
+    await manager.query('UPDATE transactions SET invoice_id = $1 WHERE invoice_id = $2', [
       into.id,
       from.id,
     ]);

@@ -40,3 +40,15 @@ export function isCheckViolation(error: unknown, constraint: string): boolean {
     .driverError;
   return driverError?.code === '23514' && driverError.constraint === constraint;
 }
+
+/** Parcelas de uma pessoa numa fatura, sem as compras canceladas (Q-32). */
+export const cardItemsJson = (invoiceId: string, personId: string) => `(
+  SELECT COALESCE(json_agg(json_build_object(
+           'purchaseId', cp.id,
+           'description', cp.description || CASE WHEN cp.installments_count > 1
+             THEN ' (' || ci.installment_number || '/' || cp.installments_count || ')' ELSE '' END,
+           'amountCents', ci.amount_cents
+         ) ORDER BY cp.purchase_date, cp.created_at, ci.installment_number), '[]'::json)
+    FROM invoice_items ci JOIN purchases cp ON cp.id = ci.purchase_id
+   WHERE ci.invoice_id = ${invoiceId} AND cp.person_id = ${personId}
+     AND ci.kind = 'installment' AND cp.status = 'active')`;
