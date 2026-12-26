@@ -7,6 +7,7 @@ import {
   dateWithClampedDay,
   DEFAULT_TIMEZONE,
   invoicePaymentCreateSchema,
+  piggyBankCreateSchema,
   purchaseCreateSchema,
   shiftYearMonth,
   todayInTimezone,
@@ -22,6 +23,7 @@ import { BudgetsService } from '../finance/budgets.service.js';
 import { CardsService } from '../finance/cards.service.js';
 import { InvoiceBook } from '../finance/invoice-book.service.js';
 import { InvoicesService } from '../finance/invoices.service.js';
+import { PiggyBanksService } from '../finance/piggy-banks.service.js';
 import { PurchasesService } from '../finance/purchases.service.js';
 import { TransactionsService } from '../finance/transactions.service.js';
 import { TransfersService } from '../finance/transfers.service.js';
@@ -47,6 +49,7 @@ export class DemoSeeder {
     private readonly invoices: InvoicesService,
     private readonly book: InvoiceBook,
     private readonly budgets: BudgetsService,
+    private readonly piggyBanks: PiggyBanksService,
   ) {}
 
   async seed(ctx: AuthContext): Promise<void> {
@@ -246,6 +249,23 @@ export class DemoSeeder {
     await budget('Transporte', 35_000);
     await budget('Lazer', 30_000);
     await budget('Salário', 680_000);
+
+    // Cofrinhos na poupança (Q-30): um com objetivo e outro sem.
+    const piggyBank = async (
+      name: string,
+      icon: string,
+      color: string,
+      savedCents: number,
+      targetCents: number | null,
+    ) => {
+      const { id } = await this.piggyBanks.create(
+        ctx,
+        piggyBankCreateSchema.parse({ accountId: savings, name, icon, color, targetCents }),
+      );
+      await this.piggyBanks.deposit(ctx, id, { amountCents: savedCents });
+    };
+    await piggyBank('Viagem de férias', 'plane', 'sky', 320_000, 500_000);
+    await piggyBank('Emergências', 'piggy-bank', 'emerald', 600_000, null);
   }
 
   private async purchase(

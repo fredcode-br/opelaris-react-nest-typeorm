@@ -140,6 +140,22 @@ export const adjustmentCreateSchema = z.object({
   reason: requiredText('o motivo do ajuste', 200),
 });
 
+// ---------- Cofrinhos (Q-30) ----------
+
+const piggyBankFields = {
+  name: requiredText('o nome do cofrinho', 60),
+  targetCents: positiveCentsSchema.nullish().transform((value) => value ?? null),
+  color: colorSchema,
+  icon: iconSchema,
+};
+
+export const piggyBankCreateSchema = z.object({ ...piggyBankFields, accountId: uuidSchema });
+/** A conta não muda: para trocar, resgate e guarde em um cofrinho da outra conta. */
+export const piggyBankUpdateSchema = z.object({ ...piggyBankFields, version: versionSchema });
+/** Guardar ou resgatar: sempre na data de hoje. */
+export const piggyBankMoveSchema = z.object({ amountCents: positiveCentsSchema });
+export const piggyBankListQuerySchema = z.object({ accountId: uuidSchema.optional() });
+
 // ---------- Categorias (LR003) ----------
 
 export const CATEGORY_TYPES = ['income', 'expense'] as const;
@@ -467,6 +483,11 @@ export type AccountUpdateInput = z.input<typeof accountUpdateSchema>;
 export type AccountUpdateData = z.output<typeof accountUpdateSchema>;
 export type AdjustmentCreateInput = z.input<typeof adjustmentCreateSchema>;
 export type AdjustmentCreateData = z.output<typeof adjustmentCreateSchema>;
+export type PiggyBankCreateInput = z.input<typeof piggyBankCreateSchema>;
+export type PiggyBankCreateData = z.output<typeof piggyBankCreateSchema>;
+export type PiggyBankUpdateData = z.output<typeof piggyBankUpdateSchema>;
+export type PiggyBankMoveData = z.output<typeof piggyBankMoveSchema>;
+export type PiggyBankListQuery = z.output<typeof piggyBankListQuerySchema>;
 export type CategoryCreateInput = z.input<typeof categoryCreateSchema>;
 export type CategoryCreateData = z.output<typeof categoryCreateSchema>;
 export type CategoryUpdateInput = z.input<typeof categoryUpdateSchema>;

@@ -137,6 +137,13 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 - **Filtros** de Movimentações e de compras do cartão recolhidos no celular, como na tela inicial.
 - **Tablet:** o menu lateral começa recolhido, até a pessoa escolher.
 
+### Cofrinhos nas contas (Q-30) ✅
+
+- **Banco:** migration `piggy-banks` com `down` testado.
+- **API:** criar, editar, guardar, resgatar, encerrar, reabrir, excluir e histórico; contas informam o valor em cofrinhos e o disponível (ADR-066).
+- **Web:** seção "Cofrinhos" na página da conta, com objetivo e progresso; a lista de contas mostra o disponível quando há dinheiro guardado.
+- **Demonstração:** dois cofrinhos na poupança.
+
 ## Em andamento
 
 Etapa 9: publicação no Railway (`DEPLOY.md`, ADR-065). As revisões de segurança, desempenho e usabilidade da etapa ainda não foram feitas.

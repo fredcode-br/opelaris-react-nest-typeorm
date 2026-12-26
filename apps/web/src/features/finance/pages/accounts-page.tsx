@@ -5,6 +5,7 @@ import {
   EllipsisVertical,
   Landmark,
   Pencil,
+  PiggyBank,
   Plus,
   ReceiptText,
   Scale,
@@ -75,6 +76,11 @@ export default function AccountsPage() {
             {ACCOUNT_TYPE_LABELS[account.type]}
             {account.institution && ` · ${account.institution}`}
           </span>
+          {account.savedCents > 0 && (
+            <span className="block text-xs text-muted-foreground">
+              <MoneyValue cents={account.savedCents} /> em cofrinhos
+            </span>
+          )}
         </Link>
         <div className="text-right">
           <span className="sr-only">Saldo:</span>
@@ -84,6 +90,11 @@ export default function AccountsPage() {
               account.balanceCents < 0 ? 'font-semibold text-destructive' : 'font-semibold'
             }
           />
+          {account.savedCents > 0 && (
+            <span className="block text-xs text-muted-foreground">
+              Disponível <MoneyValue cents={account.availableCents} />
+            </span>
+          )}
         </div>
       </div>
       <DropdownMenu>
@@ -97,6 +108,12 @@ export default function AccountsPage() {
             <Link to={`/contas/${account.id}`}>
               <ReceiptText aria-hidden />
               Ver extrato
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to={`/contas/${account.id}`}>
+              <PiggyBank aria-hidden />
+              Cofrinhos
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog({ kind: 'edit', account })}>

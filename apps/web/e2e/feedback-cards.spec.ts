@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
 
 async function createCard(page: Page, closing = '10', due = '17') {
@@ -24,6 +24,12 @@ async function choose(
   await page.getByRole('option', { name: option, exact: true }).click();
 }
 
+/** Espera terminarem as animações do próprio elemento (abertura de painel ou lista). */
+const animationsEnd = (locator: Locator) =>
+  locator.evaluate(async (element) => {
+    await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
+  });
+
 async function expectAccessible(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(results.violations).toEqual([]);
@@ -40,11 +46,15 @@ test('compra: duplicar deixa apagar e trocar o valor; categorias rolam e o filtr
 
   // A lista abre junto ao campo, sem cobrir a tela, e rola já na primeira volta da roda.
   const category = form.getByRole('combobox', { name: 'Categoria' });
+  // A prévia da fatura chega da API e, no celular, empurra o campo para cima: espera por ela.
+  await expect(form.getByText(/Entra na fatura/)).toBeVisible();
+  await animationsEnd(form);
   // Com a lista aberta, o campo sai da árvore acessível: a posição é medida antes.
   const field = await category.boundingBox();
   await category.click();
   const list = page.locator('[data-slot="select-content"]');
   await expect(list).toBeVisible();
+  await animationsEnd(list);
   const box = await list.boundingBox();
   if (!field || !box) throw new Error('Lista de categorias sem posição');
   expect(box.height).toBeLessThanOrEqual(390);

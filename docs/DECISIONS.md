@@ -380,3 +380,14 @@ Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU
 - **Migrations** rodam num passo anterior à publicação; se falharem, a versão antiga continua no ar.
 - **Fotos** ficam em volume (`/data`), o que limita o serviço a uma réplica. Armazenamento de objetos fica para quando houver mais de uma.
 - **E-mail:** Resend por HTTPS, porque o plano Hobby do Railway bloqueia SMTP. `MAIL_TRANSPORT=none` permite publicar antes de haver provedor, mas precisa ser escolhido de forma explícita.
+
+## ADR-066 — Cofrinhos dentro das contas (Q-30)
+
+- **Separação, não movimentação:** o cofrinho marca parte do saldo de uma conta. Guardar e resgatar não passam pelo ledger da conta, então saldo, extrato, gastos, resultado e previsão não mudam. A conta passa a informar também `savedCents` (em cofrinhos) e `availableCents` (saldo menos o guardado).
+- **Alternativa descartada:** tratar o cofrinho como uma conta com transferências. Misturaria cofrinhos com contas em filtros e formulários e encheria o extrato de movimentos internos.
+- **Guardado nunca é armazenado:** é a soma de `piggy_bank_entries`, imutável como o ledger. Um engano se desfaz com a operação oposta.
+- **Só guarda o disponível:** a conta é travada antes de conferir, para dois cofrinhos não guardarem o mesmo dinheiro ao mesmo tempo.
+- **Gastar não é bloqueado:** uma despesa pode levar o saldo abaixo do guardado (RF019). O disponível fica negativo e a tela avisa quanto falta.
+- **Encerrar** resgata o que restar e preserva o histórico; pode ser reaberto. Excluir só vale para cofrinho nunca usado.
+- **Conta arquivada:** permite resgatar e encerrar, não guardar nem criar.
+- **Fora do escopo:** prazo e estimativa mensal (RF119), pausa (RF116), rendimento automático e depósito programado. Rendimento é lançado como receita na conta e depois guardado.

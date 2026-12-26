@@ -290,6 +290,35 @@ export class Budget {
   @VersionColumn() version!: number;
 }
 
+/** Cofrinho: parte do saldo de uma conta separada para um objetivo (Q-30). */
+@Entity({ name: 'piggy_banks' })
+export class PiggyBank {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'workspace_id', type: 'uuid' }) workspaceId!: string;
+  @Column({ name: 'account_id', type: 'uuid' }) accountId!: string;
+  @Column({ type: 'varchar', length: 60 }) name!: string;
+  @Column({ name: 'target_cents', type: 'bigint', nullable: true, transformer: centsTransformer })
+  targetCents!: number | null;
+  @Column({ type: 'varchar', length: 20 }) color!: ColorName;
+  @Column({ type: 'varchar', length: 40 }) icon!: IconName;
+  @Column({ name: 'closed_at', type: 'timestamptz', nullable: true }) closedAt!: Date | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
+  @VersionColumn() version!: number;
+}
+
+/** Guardado (positivo) ou resgatado (negativo). Imutável; o total guardado é a soma. */
+@Entity({ name: 'piggy_bank_entries' })
+export class PiggyBankEntry {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'workspace_id', type: 'uuid' }) workspaceId!: string;
+  @Column({ name: 'piggy_bank_id', type: 'uuid' }) piggyBankId!: string;
+  @Column({ name: 'amount_cents', type: 'bigint', transformer: centsTransformer })
+  amountCents!: number;
+  @Column({ name: 'entry_date', type: 'date' }) entryDate!: string;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
 export const FINANCE_ENTITIES = [
   Account,
   Category,
@@ -306,4 +335,6 @@ export const FINANCE_ENTITIES = [
   InvoicePayment,
   Budget,
   Recurrence,
+  PiggyBank,
+  PiggyBankEntry,
 ];

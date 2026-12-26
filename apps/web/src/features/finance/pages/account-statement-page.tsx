@@ -29,6 +29,7 @@ import { ApiError } from '@/lib/http';
 import { useStatement } from '../api/finance-api';
 import { AdjustmentDialog } from '../components/adjustment-dialog';
 import { CategorySelect } from '../components/finance-selects';
+import { PiggyBanksSection } from '../components/piggy-banks-section';
 import { formatDate, monthRange } from '../lib/finance-format';
 
 const KIND_LABELS: Record<StatementKind, string> = {
@@ -111,6 +112,16 @@ export default function AccountStatementPage() {
             <>
               Saldo atual:{' '}
               <MoneyValue cents={account.balanceCents} className="font-medium text-foreground" />
+              {account.savedCents > 0 && (
+                <>
+                  {' · '}Em cofrinhos: <MoneyValue cents={account.savedCents} />
+                  {' · '}Disponível:{' '}
+                  <MoneyValue
+                    cents={account.availableCents}
+                    className="font-medium text-foreground"
+                  />
+                </>
+              )}
               {account.archived && ' · Conta arquivada'}
             </>
           )
@@ -126,6 +137,9 @@ export default function AccountStatementPage() {
         }
       />
 
+      {account && <PiggyBanksSection account={account} />}
+
+      <h2 className="text-lg font-semibold">Extrato</h2>
       <div className="flex flex-wrap items-center gap-2">
         <PeriodPicker value={period} onChange={resetPage(setPeriod)} className="w-full sm:w-auto" />
         <Select

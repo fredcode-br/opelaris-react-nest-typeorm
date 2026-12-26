@@ -17,6 +17,11 @@ import type {
   InvoiceDetail,
   InvoicePaymentCreateData,
   InvoiceSummary,
+  PiggyBank,
+  PiggyBankCreateData,
+  PiggyBankDetail,
+  PiggyBankMoveData,
+  PiggyBankUpdateData,
   PurchaseAnticipateInput,
   PurchaseCreateInput,
   PurchaseDetail,
@@ -66,6 +71,8 @@ const keys = {
   purchases: (query: Partial<PurchaseListQuery>) => [...financeKey, 'purchases', query] as const,
   purchase: (id: string) => [...financeKey, 'purchase', id] as const,
   recurrences: [...financeKey, 'recurrences'] as const,
+  piggyBanks: (accountId: string) => [...financeKey, 'piggy-banks', { accountId }] as const,
+  piggyBank: (id: string) => [...financeKey, 'piggy-banks', id] as const,
   recurrence: (id: string) => [...financeKey, 'recurrences', id] as const,
 };
 
@@ -78,7 +85,8 @@ export type HistoryKind =
   | 'purchases'
   | 'invoices'
   | 'budgets'
-  | 'recurrences';
+  | 'recurrences'
+  | 'piggy-banks';
 
 export const json = (method: string, body?: unknown): RequestInit => ({
   method,
@@ -153,6 +161,57 @@ export const useDeleteAccount = () =>
 export const useAdjustAccount = () =>
   useFinanceMutation(({ accountId, ...input }: AdjustmentCreateData & { accountId: string }) =>
     apiRequest<Account>(`/accounts/${id(accountId)}/adjustments`, json('POST', input)),
+  );
+
+// ---------- Cofrinhos ----------
+
+export function usePiggyBanks(accountId: string) {
+  return useQuery({
+    queryKey: keys.piggyBanks(accountId),
+    queryFn: () => apiRequest<PiggyBank[]>(`/piggy-banks${toQuery({ accountId })}`),
+  });
+}
+
+export function usePiggyBank(piggyBankId: string) {
+  return useQuery({
+    queryKey: keys.piggyBank(piggyBankId),
+    queryFn: () => apiRequest<PiggyBankDetail>(`/piggy-banks/${id(piggyBankId)}`),
+  });
+}
+
+export const useCreatePiggyBank = () =>
+  useFinanceMutation((input: PiggyBankCreateData) =>
+    apiRequest<PiggyBankDetail>('/piggy-banks', json('POST', input)),
+  );
+
+export const useUpdatePiggyBank = () =>
+  useFinanceMutation(({ piggyBankId, ...input }: PiggyBankUpdateData & { piggyBankId: string }) =>
+    apiRequest<PiggyBankDetail>(`/piggy-banks/${id(piggyBankId)}`, json('PATCH', input)),
+  );
+
+export type PiggyBankMove = 'deposit' | 'withdraw';
+
+export const useMovePiggyBank = () =>
+  useFinanceMutation(
+    ({
+      piggyBankId,
+      move,
+      ...input
+    }: PiggyBankMoveData & { piggyBankId: string; move: PiggyBankMove }) =>
+      apiRequest<PiggyBankDetail>(`/piggy-banks/${id(piggyBankId)}/${move}`, json('POST', input)),
+  );
+
+export const useClosePiggyBank = () =>
+  useFinanceMutation(({ piggyBankId, closed }: { piggyBankId: string; closed: boolean }) =>
+    apiRequest<PiggyBankDetail>(
+      `/piggy-banks/${id(piggyBankId)}/${closed ? 'close' : 'reopen'}`,
+      json('POST'),
+    ),
+  );
+
+export const useDeletePiggyBank = () =>
+  useFinanceMutation((piggyBankId: string) =>
+    apiRequest<undefined>(`/piggy-banks/${id(piggyBankId)}`, json('DELETE')),
   );
 
 // ---------- Categorias ----------
