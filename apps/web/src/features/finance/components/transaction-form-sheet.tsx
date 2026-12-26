@@ -20,9 +20,10 @@ import { FormAlert } from '@/features/auth/components/auth-card';
 import { applyApiErrors } from '@/lib/form-errors';
 import { useCreateTransaction, useUpdateTransaction } from '../api/finance-api';
 import { todayIso } from '../lib/finance-format';
-import type { TransactionDraft } from './finance-forms-context';
+import type { FinanceSheet, TransactionDraft } from './finance-forms-context';
 import { AccountSelect, CategorySelect } from './finance-selects';
 import { PersonField } from './person-field';
+import { RepeatSwitch } from './repeat-switch';
 import { SideSheet } from './side-sheet';
 
 const FIELDS = [
@@ -38,16 +39,16 @@ const FIELDS = [
   'settledOn',
 ] as const;
 
-type Props = { onClose: () => void } & (
+type Props = { onClose: () => void; onOpen: (sheet: FinanceSheet) => void } & (
   { draft: TransactionDraft; editing?: never } | { editing: TransactionDetail; draft?: never }
 );
 
 /** Nova receita/despesa, duplicação (RF035) ou edição com recálculo pelo ledger (Q-15). */
-export function TransactionFormSheet({ draft, editing, onClose }: Props) {
+export function TransactionFormSheet({ draft, editing, onClose, onOpen }: Props) {
   const create = useCreateTransaction();
   const update = useUpdateTransaction();
   const [formError, setFormError] = useState<string | null>(null);
-  const [settleNow, setSettleNow] = useState(false);
+  const [settleNow, setSettleNow] = useState(draft?.settled ?? false);
   const today = todayIso();
   /** Receita de compras no cartão (Q-32): só conta, categoria e observações mudam aqui. */
   const fromCard = Boolean(editing?.cardId);
@@ -73,11 +74,11 @@ export function TransactionFormSheet({ draft, editing, onClose }: Props) {
           amountCents: draft.amountCents ?? (undefined as unknown as number),
           categoryId: draft.categoryId ?? '',
           accountId: draft.accountId ?? '',
-          date: today,
-          dueDate: today,
+          date: draft.date ?? today,
+          dueDate: draft.date ?? today,
           notes: draft.notes ?? '',
           personId: draft.personId ?? null,
-          settledOn: null,
+          settledOn: draft.settled ? today : null,
         },
   });
   const { errors, isSubmitting } = form.formState;
@@ -165,6 +166,30 @@ export function TransactionFormSheet({ draft, editing, onClose }: Props) {
               )}
             />
           </div>
+        )}
+        {!editing && (
+          <RepeatSwitch
+            kind={type}
+            checked={false}
+            onChange={() => {
+              const values = form.getValues();
+              onOpen({
+                kind: 'recurrence-form',
+                draft: {
+                  target: 'account',
+                  type: values.type,
+                  accountId: values.accountId,
+                  description: values.description,
+                  amountCents: values.amountCents,
+                  categoryId: values.categoryId,
+                  notes: values.notes,
+                  personId: values.personId,
+                  date: values.dueDate,
+                  pastSettled: settleNow,
+                },
+              });
+            }}
+          />
         )}
         <FormField label="Valor" error={errors.amountCents?.message} required>
           {(control) => (

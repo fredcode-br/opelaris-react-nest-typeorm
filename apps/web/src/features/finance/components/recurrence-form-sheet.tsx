@@ -23,21 +23,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { FormAlert } from '@/features/auth/components/auth-card';
 import { applyApiErrors } from '@/lib/form-errors';
 import { ApiError } from '@/lib/http';
 import { useCards, useCreateRecurrence, useUpdateRecurrence } from '../api/finance-api';
 import { formatDate, todayIso } from '../lib/finance-format';
 import { ConfirmDialog } from './confirm-dialog';
-import type { FinanceSheet, PurchaseDraft } from './finance-forms-context';
-import { CardSelect, CategorySelect } from './finance-selects';
+import type { FinanceSheet, RecurrenceDraft } from './finance-forms-context';
+import { AccountSelect, CardSelect, CategorySelect } from './finance-selects';
 import { PersonField } from './person-field';
-import { RepeatSwitch } from './repeat-switch';
+import { type RepeatKind, RepeatSwitch } from './repeat-switch';
 import { SideSheet } from './side-sheet';
 
 const FIELDS = [
   'cardId',
+  'accountId',
   'description',
   'amountCents',
   'categoryId',
@@ -50,17 +53,56 @@ const FIELDS = [
 ] as const;
 
 type EndMode = 'never' | 'date' | 'count';
-const END_LABELS: Record<EndMode, string> = {
-  never: 'Sem data para acabar',
-  date: 'Em uma data',
-  count: 'Depois de N cobranças',
-};
+const END_MODES: EndMode[] = ['never', 'date', 'count'];
+
+/** Textos conforme o destino: cartão, despesa ou receita em conta. */
+const TEXTS = {
+  card: {
+    noun: 'compra recorrente',
+    created: 'Compra recorrente cadastrada.',
+    amount: 'Valor de cada cobrança',
+    first: 'Primeira cobrança',
+    next: 'Próxima cobrança',
+    count: 'Depois de N cobranças',
+    total: 'Total de cobranças',
+    about:
+      'Cada cobrança entra na fatura sozinha, na data dela. Até lá, aparece só na previsão e não ocupa o limite.',
+    editing:
+      'As mudanças valem para as próximas cobranças. Para mudar uma já lançada, edite a compra dela.',
+  },
+  expense: {
+    noun: 'despesa recorrente',
+    created: 'Despesa recorrente cadastrada. A próxima já está nas movimentações.',
+    amount: 'Valor de cada vez',
+    first: 'Primeiro vencimento',
+    next: 'Próximo vencimento',
+    count: 'Depois de N vezes',
+    total: 'Total de vezes',
+    about:
+      'A próxima despesa fica sempre pendente nas movimentações. O saldo só muda quando você marca como paga.',
+    editing:
+      'As mudanças valem do próximo vencimento em diante. Para mudar um só, edite o lançamento dele.',
+  },
+  income: {
+    noun: 'receita recorrente',
+    created: 'Receita recorrente cadastrada. A próxima já está nas movimentações.',
+    amount: 'Valor de cada vez',
+    first: 'Primeiro recebimento',
+    next: 'Próximo recebimento',
+    count: 'Depois de N vezes',
+    total: 'Total de vezes',
+    about:
+      'A próxima receita fica sempre pendente nas movimentações. O saldo só muda quando você marca como recebida.',
+    editing:
+      'As mudanças valem do próximo recebimento em diante. Para mudar um só, edite o lançamento dele.',
+  },
+} satisfies Record<RepeatKind, Record<string, string>>;
 
 type Props = { onClose: () => void; onOpen: (sheet: FinanceSheet) => void } & (
-  { draft: PurchaseDraft; editing?: never } | { editing: RecurrenceDetail; draft?: never }
+  { draft: RecurrenceDraft; editing?: never } | { editing: RecurrenceDetail; draft?: never }
 );
 
-/** Compra recorrente no cartão (LR010, Q-27). Na edição, muda só as próximas cobranças (RF099). */
+/** Recorrência no cartão (Q-27) ou numa conta (Q-33). Na edição, muda só as próximas (RF099). */
 export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) {
   const create = useCreateRecurrence();
   const update = useUpdateRecurrence();
@@ -72,6 +114,7 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
   const [endMode, setEndMode] = useState<EndMode>(
     editing?.endDate ? 'date' : editing?.maxOccurrences ? 'count' : 'never',
   );
+  const [onCard, setOnCard] = useState(editing ? editing.card !== null : draft.target === 'card');
   const today = todayIso();
 
   // Na edição, `startDate` é a próxima cobrança.
@@ -79,7 +122,9 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
     resolver: zodResolver(recurrenceCreateSchema),
     defaultValues: editing
       ? {
-          cardId: editing.card.id,
+          type: editing.type,
+          cardId: editing.card?.id ?? null,
+          accountId: editing.account?.id ?? null,
           description: editing.description,
           amountCents: editing.amountCents,
           categoryId: editing.category.id,
@@ -91,9 +136,11 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
           personId: editing.person?.id ?? null,
         }
       : {
-          cardId: draft.cardId ?? '',
+          type: draft.type ?? 'expense',
+          cardId: draft.target === 'card' ? (draft.cardId ?? '') : null,
+          accountId: draft.target === 'account' ? (draft.accountId ?? '') : null,
           description: draft.description ?? '',
-          amountCents: draft.totalCents ?? (undefined as unknown as number),
+          amountCents: draft.amountCents ?? (undefined as unknown as number),
           categoryId: draft.categoryId ?? '',
           frequency: 'monthly',
           startDate: draft.date ?? today,
@@ -101,21 +148,71 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
           maxOccurrences: null,
           notes: draft.notes ?? '',
           personId: draft.personId ?? null,
+          pastSettled: draft.pastSettled ?? false,
         },
   });
   const { errors, isSubmitting } = form.formState;
-  const [frequency, startDate] = useWatch({
+  const [frequency, startDate, type = 'expense'] = useWatch({
     control: form.control,
-    name: ['frequency', 'startDate'],
+    name: ['frequency', 'startDate', 'type'],
   });
+  const kind: RepeatKind = onCard ? 'card' : type;
+  const texts = TEXTS[kind];
+  const settledWord = type === 'income' ? 'recebida' : 'paga';
 
   // Com um único cartão ativo, ele já vem escolhido.
   const cards = useCards();
   const active = cards.data?.items.filter((card) => !card.archived);
   const onlyCardId = active?.length === 1 ? active[0]?.id : undefined;
   useEffect(() => {
-    if (onlyCardId && !form.getValues('cardId')) form.setValue('cardId', onlyCardId);
-  }, [onlyCardId, form]);
+    if (onCard && onlyCardId && !form.getValues('cardId')) form.setValue('cardId', onlyCardId);
+  }, [onCard, onlyCardId, form]);
+
+  const changeKind = (next: RepeatKind) => {
+    const nextType = next === 'income' ? 'income' : 'expense';
+    if (nextType !== type) form.setValue('categoryId', '');
+    form.setValue('type', nextType);
+    setOnCard(next === 'card');
+    if (onCard !== (next === 'card')) {
+      form.setValue('cardId', next === 'card' ? '' : null);
+      form.setValue('accountId', next === 'card' ? null : '');
+    }
+    form.clearErrors(['cardId', 'accountId', 'categoryId']);
+  };
+
+  /** Volta ao lançamento único, com o que já foi digitado. */
+  const openSingle = () => {
+    const values = form.getValues();
+    const common = {
+      description: values.description,
+      categoryId: values.categoryId,
+      notes: values.notes,
+      personId: values.personId,
+    };
+    if (onCard) {
+      onOpen({
+        kind: 'purchase-form',
+        draft: {
+          ...common,
+          cardId: values.cardId,
+          totalCents: values.amountCents,
+          date: values.startDate > today ? today : values.startDate,
+        },
+      });
+    } else {
+      onOpen({
+        kind: 'transaction-form',
+        draft: {
+          ...common,
+          type,
+          accountId: values.accountId,
+          amountCents: values.amountCents,
+          date: values.startDate,
+          settled: values.pastSettled,
+        },
+      });
+    }
+  };
 
   const changeEnd = (mode: EndMode) => {
     setEndMode(mode);
@@ -128,20 +225,20 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
     setFormError(null);
     try {
       if (editing) {
-        const { startDate: nextDate, ...fields } = values;
+        const { startDate: nextDate, type: _type, pastSettled: _settled, ...fields } = values;
         await update.mutateAsync({
           ...fields,
           nextDate,
           recurrenceId: editing.id,
           version: editing.version,
         });
-        toast.success('Próximas cobranças atualizadas.');
+        toast.success(onCard ? 'Próximas cobranças atualizadas.' : 'Recorrência atualizada.');
       } else {
         const created = await create.mutateAsync(values);
         toast.success(
-          created.launchedCount > 0
+          onCard && created.launchedCount > 0
             ? `Compra recorrente cadastrada: ${created.launchedCount} cobrança(s) já na fatura.`
-            : 'Compra recorrente cadastrada.',
+            : texts.created,
         );
       }
       onClose();
@@ -164,12 +261,8 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
 
   return (
     <SideSheet
-      title={editing ? 'Editar compra recorrente' : 'Nova compra recorrente'}
-      description={
-        editing
-          ? 'As mudanças valem para as próximas cobranças. Para mudar uma já lançada, edite a compra dela.'
-          : 'Cada cobrança entra na fatura sozinha, na data dela. Até lá, aparece só na previsão e não ocupa o limite.'
-      }
+      title={`${editing ? 'Editar' : 'Nova'} ${texts.noun}`}
+      description={editing ? texts.editing : texts.about}
       onClose={onClose}
       footer={
         <>
@@ -192,38 +285,58 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
           <FormAlert message={formError} />
         </div>
         {!editing && (
-          <RepeatSwitch
-            checked
-            autoFocus
-            onChange={() => {
-              const values = form.getValues();
-              onOpen({
-                kind: 'purchase-form',
-                draft: {
-                  cardId: values.cardId,
-                  description: values.description,
-                  totalCents: values.amountCents,
-                  categoryId: values.categoryId,
-                  notes: values.notes,
-                  personId: values.personId,
-                  date: values.startDate > today ? today : values.startDate,
-                },
-              });
-            }}
-          />
+          <>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              className="w-full sm:col-span-2"
+              aria-label="Tipo de recorrência"
+              value={kind}
+              onValueChange={(value) => value && changeKind(value as RepeatKind)}
+            >
+              <ToggleGroupItem value="expense" className="flex-1">
+                Despesa
+              </ToggleGroupItem>
+              <ToggleGroupItem value="income" className="flex-1">
+                Receita
+              </ToggleGroupItem>
+              <ToggleGroupItem value="card" className="flex-1">
+                No cartão
+              </ToggleGroupItem>
+            </ToggleGroup>
+            <RepeatSwitch kind={kind} checked autoFocus onChange={openSingle} />
+          </>
         )}
-        <FormField label="Cartão" error={errors.cardId?.message} required>
-          {(control) => (
-            <Controller
-              control={form.control}
-              name="cardId"
-              render={({ field }) => (
-                <CardSelect {...control} value={field.value || null} onChange={field.onChange} />
-              )}
-            />
-          )}
-        </FormField>
-        <FormField label="Valor de cada cobrança" error={errors.amountCents?.message} required>
+        {onCard ? (
+          <FormField key="card" label="Cartão" error={errors.cardId?.message} required>
+            {(control) => (
+              <Controller
+                control={form.control}
+                name="cardId"
+                render={({ field }) => (
+                  <CardSelect {...control} value={field.value || null} onChange={field.onChange} />
+                )}
+              />
+            )}
+          </FormField>
+        ) : (
+          <FormField key="account" label="Conta" error={errors.accountId?.message} required>
+            {(control) => (
+              <Controller
+                control={form.control}
+                name="accountId"
+                render={({ field }) => (
+                  <AccountSelect
+                    {...control}
+                    value={field.value || null}
+                    onChange={field.onChange}
+                  />
+                )}
+              />
+            )}
+          </FormField>
+        )}
+        <FormField label={texts.amount} error={errors.amountCents?.message} required>
           {(control) => (
             <Controller
               control={form.control}
@@ -249,7 +362,7 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
               render={({ field }) => (
                 <CategorySelect
                   {...control}
-                  type="expense"
+                  type={type}
                   value={field.value || null}
                   onChange={field.onChange}
                 />
@@ -258,7 +371,7 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
           )}
         </FormField>
         <FormField
-          label={editing ? 'Próxima cobrança' : 'Primeira cobrança'}
+          label={editing ? texts.next : texts.first}
           error={errors.startDate?.message}
           required
         >
@@ -300,9 +413,13 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(Object.keys(END_LABELS) as EndMode[]).map((mode) => (
+                {END_MODES.map((mode) => (
                   <SelectItem key={mode} value={mode}>
-                    {END_LABELS[mode]}
+                    {mode === 'count'
+                      ? texts.count
+                      : mode === 'date'
+                        ? 'Em uma data'
+                        : 'Sem data para acabar'}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -318,7 +435,7 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
         )}
         {endMode === 'count' && (
           <FormField
-            label="Total de cobranças"
+            label={texts.total}
             error={errors.maxOccurrences?.message}
             required
             description={
@@ -342,12 +459,26 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
         {preview.length > 0 && (
           <p className="rounded-lg bg-muted px-3 py-2 text-sm sm:col-span-2" aria-live="polite">
             Datas: {preview.join(', ')}…
-            {!editing && startDate <= today && (
+            {!editing && onCard && startDate <= today && (
               <span className="block text-muted-foreground">
                 As cobranças até hoje são lançadas ao salvar.
               </span>
             )}
           </p>
+        )}
+        {!editing && !onCard && startDate <= today && (
+          <label className="flex items-center gap-3 rounded-lg border p-3 text-sm font-medium sm:col-span-2">
+            <Controller
+              control={form.control}
+              name="pastSettled"
+              render={({ field }) => (
+                <Switch checked={field.value ?? false} onCheckedChange={field.onChange} />
+              )}
+            />
+            {startDate === today
+              ? `A de hoje já foi ${settledWord}`
+              : `As que venceram até hoje já foram ${settledWord}s`}
+          </label>
         )}
         <Controller
           control={form.control}
@@ -358,7 +489,7 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
               onChange={field.onChange}
               error={errors.personId?.message}
               onLeave={onClose}
-              card
+              card={onCard}
             />
           )}
         />

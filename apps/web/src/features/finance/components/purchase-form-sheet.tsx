@@ -182,15 +182,17 @@ export function PurchaseFormSheet({ draft, editing, onClose, onOpen }: Props) {
         </div>
         {!editing && (
           <RepeatSwitch
+            kind="card"
             checked={false}
             onChange={() => {
               const values = form.getValues();
               onOpen({
                 kind: 'recurrence-form',
                 draft: {
+                  target: 'card',
                   cardId: values.cardId,
                   description: values.description,
-                  totalCents: values.totalCents,
+                  amountCents: values.totalCents,
                   categoryId: values.categoryId,
                   notes: values.notes,
                   personId: values.personId,

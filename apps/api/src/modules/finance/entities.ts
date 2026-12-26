@@ -78,6 +78,10 @@ export class Transaction {
   /** Receita a receber de compras no cartão feitas por outra pessoa: cartão e fatura (Q-32). */
   @Column({ name: 'card_id', type: 'uuid', nullable: true }) cardId!: string | null;
   @Column({ name: 'invoice_id', type: 'uuid', nullable: true }) invoiceId!: string | null;
+  @Column({ name: 'recurrence_id', type: 'uuid', nullable: true }) recurrenceId!: string | null;
+  /** Data da série que gerou o lançamento: única por recorrência, mesmo se as datas mudarem. */
+  @Column({ name: 'occurrence_date', type: 'date', nullable: true })
+  occurrenceDate!: string | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
   @VersionColumn() version!: number;
@@ -217,12 +221,14 @@ export class Purchase {
   @VersionColumn() version!: number;
 }
 
-/** Compra recorrente no cartão (LR010, Q-27). */
+/** Recorrência no cartão (Q-27) ou numa conta (Q-33): exatamente um dos dois. */
 @Entity({ name: 'recurrences' })
 export class Recurrence {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Column({ name: 'workspace_id', type: 'uuid' }) workspaceId!: string;
-  @Column({ name: 'card_id', type: 'uuid' }) cardId!: string;
+  @Column({ type: 'varchar', length: 10 }) type!: CategoryType;
+  @Column({ name: 'card_id', type: 'uuid', nullable: true }) cardId!: string | null;
+  @Column({ name: 'account_id', type: 'uuid', nullable: true }) accountId!: string | null;
   @Column({ name: 'category_id', type: 'uuid' }) categoryId!: string;
   @Column({ type: 'varchar', length: 120 }) description!: string;
   @Column({ name: 'amount_cents', type: 'bigint', transformer: centsTransformer })

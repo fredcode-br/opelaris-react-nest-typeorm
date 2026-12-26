@@ -277,7 +277,7 @@ describe('Compras recorrentes no cartão (LR010, integração com PostgreSQL)', 
     expect(moved).toMatchObject({ frequency: 'annual', nextDate: addDays(today(), 10) });
     const history = (await api.get(`/api/v1/recurrences/${created.id}/history`).expect(200))
       .body as HistoryEvent[];
-    expect(history[0]?.summary).toContain('próxima cobrança');
+    expect(history[0]?.summary).toContain('próxima data');
   });
 
   it('RF100: pausa não lança nem acumula; encerrar preserva as compras', async () => {

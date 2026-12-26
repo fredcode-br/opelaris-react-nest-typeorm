@@ -325,7 +325,7 @@ Assim nada bloqueia despesas (RF107) e não há tabela de notificações para ma
 - **Transferências internas** se anulam. Com filtro de conta, contam como entrada ou saída dessa conta.
 - **Vencidos e não pagos (Q-22)** entram hoje, com aviso de quantos e quanto.
 - **Horizontes** de 30, 90, 180 e 365 dias (L-12), com saldo final e menor saldo do período. O gráfico é em degraus, porque o saldo muda em datas específicas.
-- **Limite:** só considera o que já está registrado e, desde a ADR-063, as compras recorrentes no cartão ainda não lançadas. Outras recorrências (contas, receitas) não existem ainda.
+- **Limite:** só considera o que já está registrado e, desde a ADR-063, as compras recorrentes no cartão ainda não lançadas. Recorrências em contas (ADR-069) contam só pelo lançamento pendente já criado.
 
 ## ADR-059 — Vencimentos e avisos derivados
 
@@ -414,3 +414,15 @@ Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU
 - **Parcelas pagas fora do Opelaris** (Q-18) não geram receita. Atribuir a pessoa a uma compra antiga gera também as receitas de faturas já fechadas.
 - **Excluir a pessoa** remove as receitas que ninguém pagou e tira o nome dela da descrição das demais.
 - **Lembrete:** valor total da receita e, na variável 5 do mesmo modelo, cada gasto com o valor: "Cartão X: Internet R$ 50,00; Mercado R$ 50,00". O que já foi pago ou estornado aparece como "já abatido". Se o total subir depois do aviso, sai outro, no máximo um por dia.
+
+## ADR-069 — Receitas e despesas recorrentes em contas (Q-33)
+
+- **Mesma recorrência, outro destino:** a tabela `recurrences` passa a ter um cartão ou uma conta, nunca os dois. Série, término, pausa, edição e lançamento sem agendador seguem a ADR-063. Uma recorrência não troca de conta para cartão.
+- **Pendente até confirmar (RF098):** cada data vira um lançamento pendente, com data e vencimento iguais. O saldo só muda quando o usuário marca como pago ou recebido.
+- **O próximo é criado logo:** além do que já venceu, existe sempre um lançamento à frente. Assim ele aparece nos vencimentos, pode ser pago antes e gera o lembrete por WhatsApp (ADR-067). No cartão isso não acontece, porque ocuparia o limite antes da hora (Q-28).
+- **Editar, pausar ou encerrar** alcança esse lançamento à frente enquanto ele estiver intocado: a edição o atualiza no lugar; pausa e encerramento o removem. Se o usuário já mudou ou pagou parte dele, ele fica como está. O que já venceu nunca muda.
+- **Excluir o lançamento à frente** pula só aquela vez: o seguinte é criado no próximo acesso do dia.
+- **Início no passado:** até 366 dias; o usuário diz se o que venceu até hoje já foi pago. Se sim, cada um é liquidado no próprio dia, respeitando a data do saldo inicial (Q-14).
+- **Previsão (RF102):** soma as datas ainda não lançadas às pendentes, sem repetir. Limites e metas só contam o que já foi lançado.
+- **Conta arquivada** pausa as recorrências dela, sem retomada automática. Conta com recorrência não pode ser excluída.
+- **Onde fica:** botão "Despesa/Receita recorrente" no próprio formulário e a tela `/recorrentes`, com contas e cartões juntos (`/cartoes/recorrentes` redireciona).

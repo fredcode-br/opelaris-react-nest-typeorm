@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { RECURRENCE_FREQUENCIES } from '../recurrence.js';
 import { isoDateSchema, positiveCentsSchema, uuidSchema } from './common.js';
+import { categoryTypeSchema } from './finance.js';
 
-// ---------- Compras recorrentes no cartão (LR010; só cartão — Q-27) ----------
+// ---------- Recorrências no cartão (Q-27) e nas contas (Q-33) — LR010 ----------
 
 export const RECURRENCE_STATUSES = ['active', 'paused', 'ended'] as const;
 export type RecurrenceStatus = (typeof RECURRENCE_STATUSES)[number];
@@ -15,8 +16,12 @@ export const RECURRENCE_STATUS_LABELS: Record<RecurrenceStatus, string> = {
 
 export const MAX_OCCURRENCES = 999;
 
+const optionalUuid = uuidSchema.nullish().transform((value) => value ?? null);
+
 const recurrenceFields = {
-  cardId: uuidSchema,
+  /** Destino: cartão (só despesa) ou conta. Exatamente um dos dois. */
+  cardId: optionalUuid,
+  accountId: optionalUuid,
   description: z
     .string({ message: 'Informe a descrição.' })
     .trim()
@@ -46,6 +51,10 @@ const recurrenceFields = {
   confirmOverLimit: z.boolean().default(false),
 };
 
+type TargetShape = { cardId: string | null; accountId: string | null };
+const oneTarget = (value: TargetShape) => (value.cardId === null) !== (value.accountId === null);
+const oneTargetIssue = { message: 'Escolha a conta ou o cartão.', path: ['accountId'] };
+
 type EndShape = { endDate: string | null; maxOccurrences: number | null };
 const oneEnd = (value: EndShape) => value.endDate === null || value.maxOccurrences === null;
 const oneEndIssue = {
@@ -55,7 +64,18 @@ const oneEndIssue = {
 const endIssue = { message: 'O término deve ser depois da primeira cobrança.', path: ['endDate'] };
 
 export const recurrenceCreateSchema = z
-  .object({ ...recurrenceFields, startDate: isoDateSchema })
+  .object({
+    ...recurrenceFields,
+    type: categoryTypeSchema.default('expense'),
+    startDate: isoDateSchema,
+    /** Conta: as datas até hoje já foram pagas ou recebidas, cada uma no próprio dia. */
+    pastSettled: z.boolean().default(false),
+  })
+  .refine(oneTarget, oneTargetIssue)
+  .refine((value) => value.cardId === null || value.type === 'expense', {
+    message: 'No cartão, só despesas.',
+    path: ['type'],
+  })
   .refine(oneEnd, oneEndIssue)
   .refine((value) => value.endDate === null || value.endDate >= value.startDate, endIssue);
 
@@ -66,12 +86,14 @@ export const recurrenceUpdateSchema = z
     nextDate: isoDateSchema,
     version: z.number().int().min(1),
   })
+  .refine(oneTarget, oneTargetIssue)
   .refine(oneEnd, oneEndIssue)
   .refine((value) => value.endDate === null || value.endDate >= value.nextDate, endIssue);
 
 export const recurrenceListQuerySchema = z.object({
   status: z.enum(RECURRENCE_STATUSES).optional(),
   cardId: uuidSchema.optional(),
+  accountId: uuidSchema.optional(),
 });
 
 export type RecurrenceCreateInput = z.input<typeof recurrenceCreateSchema>;

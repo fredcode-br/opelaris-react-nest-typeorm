@@ -123,7 +123,9 @@ test('compra recorrente: cadastra pelo formulário de compra, pausa, retoma e en
   await expect(form).toBeHidden();
 
   await page.getByRole('link', { name: 'Recorrentes' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Compras recorrentes' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Recorrentes', exact: true }),
+  ).toBeVisible();
   await page.getByRole('button', { name: /Streaming.*Mensal/ }).click();
   const detail = page.getByRole('dialog', { name: 'Streaming' });
   await expect(detail.getByText('Compras lançadas (1)')).toBeVisible();

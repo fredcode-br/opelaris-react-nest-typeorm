@@ -50,6 +50,7 @@ interface TransactionRow {
   transfer_id: string | null;
   card_id: string | null;
   invoice_id: string | null;
+  recurrence_id: string | null;
   version: number;
   created_at: Date;
   total: string;
@@ -538,7 +539,7 @@ export class TransactionsService {
   ): Promise<TransactionRow[]> {
     return manager.query(
       `SELECT t.id, t.type, t.description, t.amount_cents, t.status, t.date, t.due_date, t.notes,
-              t.transfer_id, t.card_id, t.invoice_id, t.version, t.created_at,
+              t.transfer_id, t.card_id, t.invoice_id, t.recurrence_id, t.version, t.created_at,
               COALESCE((SELECT SUM(s.amount_cents) FROM settlements s
                          WHERE s.transaction_id = t.id AND s.reversed_at IS NULL), 0) AS settled,
               ${categoryRefJson('c', 'p')} AS category, ${accountRefJson('a')} AS account,
@@ -575,6 +576,7 @@ export class TransactionsService {
       transferId: row.transfer_id,
       cardId: row.card_id,
       invoiceId: row.invoice_id,
+      recurrenceId: row.recurrence_id,
       version: row.version,
       createdAt: row.created_at.toISOString(),
     };

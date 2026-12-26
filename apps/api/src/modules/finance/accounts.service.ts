@@ -12,7 +12,7 @@ import type {
 } from '@opelaris/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { AuthContext } from '../../common/auth/auth-context.js';
-import { Account, Adjustment } from './entities.js';
+import { Account, Adjustment, Recurrence } from './entities.js';
 import { assertActive, assertEffectiveDate, assertVersion } from './finance-dates.js';
 import { FinanceErrors } from './finance-errors.js';
 import { HistoryService } from './history.service.js';
@@ -29,6 +29,7 @@ import {
 const HAS_MOVEMENTS = (alias: string) => `(
   EXISTS (SELECT 1 FROM account_entries x WHERE x.account_id = ${alias}.id)
   OR EXISTS (SELECT 1 FROM transactions x WHERE x.account_id = ${alias}.id)
+  OR EXISTS (SELECT 1 FROM recurrences x WHERE x.account_id = ${alias}.id)
   OR EXISTS (SELECT 1 FROM transfers x WHERE x.from_account_id = ${alias}.id OR x.to_account_id = ${alias}.id)
   OR EXISTS (SELECT 1 FROM adjustments x WHERE x.account_id = ${alias}.id)
   OR EXISTS (SELECT 1 FROM piggy_bank_entries x JOIN piggy_banks b ON b.id = x.piggy_bank_id WHERE b.account_id = ${alias}.id)
@@ -130,9 +131,28 @@ export class AccountsService {
           id,
           archived ? 'archived' : 'unarchived',
         );
+        if (archived) await this.pauseRecurrences(manager, ctx, id);
       }
       return this.get(ctx.workspaceId, id, manager);
     });
+  }
+
+  /** Conta arquivada não recebe lançamentos: as recorrências dela param (retomada é manual). */
+  private async pauseRecurrences(
+    manager: EntityManager,
+    ctx: AuthContext,
+    accountId: string,
+  ): Promise<void> {
+    const active = await manager.find(Recurrence, {
+      where: { accountId, workspaceId: ctx.workspaceId, status: 'active' },
+    });
+    for (const recurrence of active) {
+      recurrence.status = 'paused';
+      await manager.save(recurrence);
+      await this.historyLog.record(manager, ctx, 'recurrence', recurrence.id, 'paused', {
+        accountArchived: true,
+      });
+    }
   }
 
   /** RF016: só sem movimentações; caso contrário, arquivar. */

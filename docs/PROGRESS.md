@@ -154,6 +154,12 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 - **Demonstração:** uma pessoa fictícia; nunca envia mensagens.
 - **Falta para enviar de verdade:** P-13.
 
+### Recorrência em receitas e despesas (Q-33)
+
+- **Pedido do PO (26/12/2026):** a opção de recorrência no cadastro de despesa e receita; no cartão ela já existia (Q-27).
+- **No formulário:** "Despesa recorrente" ou "Receita recorrente", levando o que já foi digitado. A tela Recorrentes reúne contas e cartões.
+- **Regras (ADR-069):** o próximo lançamento já fica pendente; o usuário confirma o pagamento. Migration `account-recurrences` com `down` testado.
+
 ## Em andamento
 
 Etapa 9: publicação no Railway (`DEPLOY.md`, ADR-065). As revisões de segurança, desempenho e usabilidade da etapa ainda não foram feitas.

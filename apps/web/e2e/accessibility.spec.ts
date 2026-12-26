@@ -8,7 +8,7 @@ const APP_ROUTES = [
   '/contas',
   '/categorias',
   '/cartoes',
-  '/cartoes/recorrentes',
+  '/recorrentes',
   '/pessoas',
   '/gastos',
   '/planejamento',

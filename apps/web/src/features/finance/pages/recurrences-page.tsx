@@ -3,9 +3,8 @@ import {
   RECURRENCE_FREQUENCY_LABELS,
   type RecurrenceStatus,
 } from '@opelaris/shared';
-import { ArrowLeft, Plus, Repeat } from 'lucide-react';
+import { Plus, Repeat } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { CategoryIcon } from '@/components/data/category-icon';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
@@ -21,19 +20,19 @@ import { useFinanceForms } from '../components/finance-forms-context';
 import { formatDate } from '../lib/finance-format';
 
 const TABS: { status: RecurrenceStatus; label: string; empty: string }[] = [
-  { status: 'active', label: 'Ativas', empty: 'Nenhuma compra recorrente ativa' },
-  { status: 'paused', label: 'Pausadas', empty: 'Nenhuma compra recorrente pausada' },
-  { status: 'ended', label: 'Encerradas', empty: 'Nenhuma compra recorrente encerrada' },
+  { status: 'active', label: 'Ativas', empty: 'Nada recorrente ativo' },
+  { status: 'paused', label: 'Pausadas', empty: 'Nada recorrente pausado' },
+  { status: 'ended', label: 'Encerradas', empty: 'Nada recorrente encerrado' },
 ];
 
-/** Compras recorrentes no cartão: ativas, pausadas e encerradas (RF103). */
+/** Recorrências no cartão e nas contas: ativas, pausadas e encerradas (RF103). */
 export default function RecurrencesPage() {
-  useDocumentTitle('Compras recorrentes');
+  useDocumentTitle('Recorrentes');
   const recurrences = useRecurrences();
   const forms = useFinanceForms();
   const [tab, setTab] = useState<RecurrenceStatus>('active');
   const items = recurrences.data ?? [];
-  const openForm = () => forms.open({ kind: 'recurrence-form', draft: {} });
+  const openForm = () => forms.open({ kind: 'recurrence-form', draft: { target: 'account' } });
 
   const renderItem = (item: Recurrence) => (
     <li key={item.id}>
@@ -46,28 +45,26 @@ export default function RecurrencesPage() {
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{item.description}</span>
           <span className="block text-xs text-muted-foreground">
-            {RECURRENCE_FREQUENCY_LABELS[item.frequency]} · {item.card.name}
+            {RECURRENCE_FREQUENCY_LABELS[item.frequency]} · {(item.card ?? item.account)?.name}
             {item.status === 'active' && item.nextDate && (
               <> · próxima em {formatDate(item.nextDate)}</>
             )}
           </span>
         </span>
-        <MoneyValue cents={item.amountCents} className="font-medium" />
+        <MoneyValue
+          cents={item.amountCents}
+          tone={item.type === 'income' ? 'income' : 'neutral'}
+          className="font-medium"
+        />
       </button>
     </li>
   );
 
   return (
     <div className="space-y-6">
-      <Button variant="ghost" size="sm" asChild className="-ml-3">
-        <Link to="/cartoes">
-          <ArrowLeft aria-hidden />
-          Cartões
-        </Link>
-      </Button>
       <PageHeader
-        title="Compras recorrentes"
-        description="Assinaturas e cobranças que se repetem no cartão. Cada uma entra na fatura sozinha, na data."
+        title="Recorrentes"
+        description="Receitas, despesas e compras no cartão que se repetem. Cada uma é lançada sozinha."
         actions={
           <Button onClick={openForm}>
             <Plus aria-hidden />
@@ -101,7 +98,7 @@ export default function RecurrencesPage() {
                   <EmptyState
                     icon={Repeat}
                     title={empty}
-                    description="Cadastre assinaturas e outras cobranças fixas do cartão."
+                    description="Cadastre salário, aluguel, assinaturas e o que mais se repete."
                   />
                 ) : (
                   <ul className="divide-y overflow-hidden rounded-xl border bg-card">

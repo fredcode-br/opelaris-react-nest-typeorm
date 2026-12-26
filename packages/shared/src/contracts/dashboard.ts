@@ -82,6 +82,9 @@ export interface Forecast {
   invoicesCents: number;
   /** Parte de `invoicesCents` que vem de compras recorrentes ainda não lançadas (RF102). */
   recurringCents: number;
+  /** Partes de `incomeCents` e `expenseCents` de recorrências em conta ainda não lançadas. */
+  recurringIncomeCents: number;
+  recurringExpenseCents: number;
   /** Transferências agendadas que entram (+) ou saem (−) das contas consideradas. */
   transfersCents: number;
   /** Pendências vencidas contadas como hoje (Q-22). */

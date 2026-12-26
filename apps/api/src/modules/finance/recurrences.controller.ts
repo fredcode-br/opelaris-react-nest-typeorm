@@ -27,7 +27,7 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import { RecurrencesService } from './recurrences.service.js';
 import { uuidParam } from './uuid-param.js';
 
-@ApiTags('Compras recorrentes')
+@ApiTags('Recorrências')
 @ApiBearerAuth()
 @Controller('recurrences')
 export class RecurrencesController {
@@ -43,7 +43,7 @@ export class RecurrencesController {
   }
 
   @Post()
-  @ApiOperation({ summary: 'Cadastra compra recorrente no cartão e lança as datas até hoje.' })
+  @ApiOperation({ summary: 'Cadastra no cartão ou numa conta e lança as datas até hoje.' })
   create(
     @CurrentAuth() auth: AuthContext,
     @Body(new ZodValidationPipe(recurrenceCreateSchema)) body: RecurrenceCreateData,
@@ -60,7 +60,7 @@ export class RecurrencesController {
   }
 
   @Put(':id')
-  @ApiOperation({ summary: 'Edita as próximas cobranças; as lançadas não mudam (RF099).' })
+  @ApiOperation({ summary: 'Edita as próximas datas; o que já venceu não muda (RF099).' })
   update(
     @CurrentAuth() auth: AuthContext,
     @Param('id', uuidParam()) id: string,
@@ -90,7 +90,7 @@ export class RecurrencesController {
 
   @Post(':id/end')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Encerra; as compras lançadas são preservadas (RF100).' })
+  @ApiOperation({ summary: 'Encerra e preserva o que já foi lançado (RF100).' })
   end(
     @CurrentAuth() auth: AuthContext,
     @Param('id', uuidParam()) id: string,

@@ -1,4 +1,8 @@
-import { RECURRENCE_FREQUENCY_LABELS, type RecurrenceDetail } from '@opelaris/shared';
+import {
+  RECURRENCE_FREQUENCY_LABELS,
+  type RecurrenceDetail,
+  type TransactionStatus,
+} from '@opelaris/shared';
 import { CircleStop, Pause, Pencil, Play } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
@@ -16,10 +20,20 @@ import { HistoryList } from './history-list';
 import { RecurrenceStatusBadge } from './recurrence-status-badge';
 import { SideSheet } from './side-sheet';
 
+/** A API devolve no máximo este tanto de lançamentos. */
+const MAX_LISTED = 24;
+
+const TRANSACTION_STATES: Record<TransactionStatus, string> = {
+  pending: 'pendente',
+  paid: 'paga',
+  received: 'recebida',
+  canceled: 'cancelada',
+};
+
 const errorMessage = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Não foi possível concluir. Tente novamente.';
 
-/** Compra recorrente: dados, compras lançadas (RF101), pausar, retomar e encerrar (RF100). */
+/** Recorrência: dados, o que ela lançou (RF101), pausar, retomar e encerrar (RF100). */
 export function RecurrenceDetailSheet({
   id,
   onClose,
@@ -47,7 +61,7 @@ export function RecurrenceDetailSheet({
     );
 
   return (
-    <SideSheet title={recurrence?.description ?? 'Compra recorrente'} onClose={onClose}>
+    <SideSheet title={recurrence?.description ?? 'Recorrência'} onClose={onClose}>
       {query.isError ? (
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : !recurrence ? (
@@ -94,7 +108,7 @@ export function RecurrenceDetailSheet({
               </div>
               {recurrence.status === 'paused' && (
                 <p className="text-xs text-muted-foreground">
-                  Ao retomar, as cobranças que cairiam durante a pausa não são lançadas.
+                  Ao retomar, o que cairia durante a pausa não é lançado.
                 </p>
               )}
             </div>
@@ -107,7 +121,11 @@ export function RecurrenceDetailSheet({
         open={ending}
         onOpenChange={setEnding}
         title="Encerrar recorrência?"
-        description="Nenhuma cobrança nova será lançada, e não dá para reativar. As compras já lançadas continuam nas faturas."
+        description={
+          recurrence?.account
+            ? 'Nada novo será lançado, e não dá para reativar. O próximo lançamento, se ainda estiver em aberto e sem mudanças, sai das movimentações; os que já venceram ficam.'
+            : 'Nenhuma cobrança nova será lançada, e não dá para reativar. As compras já lançadas continuam nas faturas.'
+        }
         confirmLabel="Encerrar"
         destructive
         pending={action.isPending}
@@ -133,7 +151,7 @@ function Summary({ recurrence }: { recurrence: RecurrenceDetail }) {
         <CategoryIcon icon={recurrence.category.icon} color={recurrence.category.color} size="lg" />
         <div className="min-w-0 flex-1">
           <p className="text-2xl font-semibold">
-            <MoneyValue cents={recurrence.amountCents} tone="expense" />
+            <MoneyValue cents={recurrence.amountCents} tone={recurrence.type} />
           </p>
           <RecurrenceStatusBadge status={recurrence.status} />
         </div>
@@ -141,7 +159,7 @@ function Summary({ recurrence }: { recurrence: RecurrenceDetail }) {
       <dl className="divide-y rounded-xl border px-4">
         <Row label="Repete">{RECURRENCE_FREQUENCY_LABELS[recurrence.frequency]}</Row>
         {recurrence.nextDate && (
-          <Row label={recurrence.status === 'paused' ? 'Próxima, se retomar' : 'Próxima cobrança'}>
+          <Row label={recurrence.status === 'paused' ? 'Próxima, se retomar' : 'Próxima'}>
             {formatDate(recurrence.nextDate)}
           </Row>
         )}
@@ -150,10 +168,11 @@ function Summary({ recurrence }: { recurrence: RecurrenceDetail }) {
           {recurrence.endDate
             ? formatDate(recurrence.endDate)
             : recurrence.maxOccurrences
-              ? `Depois de ${recurrence.maxOccurrences} cobrança(s)`
+              ? `Depois de ${recurrence.maxOccurrences} ${recurrence.card ? 'cobrança(s)' : 'vez(es)'}`
               : 'Sem data'}
         </Row>
-        <Row label="Cartão">{recurrence.card.name}</Row>
+        {recurrence.card && <Row label="Cartão">{recurrence.card.name}</Row>}
+        {recurrence.account && <Row label="Conta">{recurrence.account.name}</Row>}
         <Row label="Categoria">
           {[recurrence.category.parentName, recurrence.category.name].filter(Boolean).join(' › ')}
         </Row>
@@ -171,29 +190,46 @@ function Launched({
   recurrence: RecurrenceDetail;
   onOpen: (sheet: FinanceSheet) => void;
 }) {
+  const onAccount = recurrence.account !== null;
+  const items = onAccount
+    ? recurrence.transactions.map(({ id, dueDate, amountCents, status }) => ({
+        id,
+        date: dueDate,
+        cents: amountCents,
+        state: TRANSACTION_STATES[status],
+      }))
+    : recurrence.purchases.map(({ id, date, totalCents, status }) => ({
+        id,
+        date,
+        cents: totalCents,
+        state: status === 'canceled' ? 'cancelada' : null,
+      }));
   return (
     <section aria-labelledby="launched-title" className="space-y-2">
       <h3 id="launched-title" className="text-sm font-semibold">
-        Compras lançadas ({recurrence.launchedCount})
+        {onAccount ? 'Lançamentos' : 'Compras lançadas'} ({recurrence.launchedCount})
       </h3>
-      {recurrence.purchases.length === 0 ? (
+      {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nenhuma ainda.</p>
       ) : (
         <ul className="divide-y rounded-xl border">
-          {recurrence.purchases.map((purchase) => (
-            <li key={purchase.id} className="flex items-center gap-3 px-4 py-2 text-sm">
+          {items.map((item) => (
+            <li key={item.id} className="flex items-center gap-3 px-4 py-2 text-sm">
               <span className="flex-1">
-                {formatDate(purchase.date)}
-                {purchase.status === 'canceled' && (
-                  <span className="text-muted-foreground"> · cancelada</span>
-                )}
+                {formatDate(item.date)}
+                {item.state && <span className="text-muted-foreground"> · {item.state}</span>}
               </span>
-              <MoneyValue cents={purchase.totalCents} className="font-medium" />
+              <MoneyValue cents={item.cents} className="font-medium" />
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label={`Ver compra de ${formatDate(purchase.date)}`}
-                onClick={() => onOpen({ kind: 'purchase-detail', id: purchase.id })}
+                aria-label={`Ver ${onAccount ? 'lançamento' : 'compra'} de ${formatDate(item.date)}`}
+                onClick={() =>
+                  onOpen({
+                    kind: onAccount ? 'transaction-detail' : 'purchase-detail',
+                    id: item.id,
+                  })
+                }
               >
                 Ver
               </Button>
@@ -201,9 +237,9 @@ function Launched({
           ))}
         </ul>
       )}
-      {recurrence.launchedCount > recurrence.purchases.length && (
+      {items.length >= MAX_LISTED && recurrence.launchedCount > items.length && (
         <p className="text-xs text-muted-foreground">
-          Mostrando as {recurrence.purchases.length} mais recentes.
+          Mostrando só {items.length}, a partir da data mais recente.
         </p>
       )}
     </section>

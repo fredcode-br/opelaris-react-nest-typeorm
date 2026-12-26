@@ -242,7 +242,7 @@ export const FinanceErrors = {
   recurrenceStartTooOld: () =>
     new AppException(
       'DATE_TOO_OLD',
-      'A primeira cobrança pode ter no máximo um ano.',
+      'A primeira data pode ter no máximo um ano.',
       HttpStatus.UNPROCESSABLE_ENTITY,
       [{ path: 'startDate', message: 'Use uma data de até um ano atrás.' }],
     ),
@@ -252,17 +252,23 @@ export const FinanceErrors = {
       'Esta recorrência não está ativa. Se ela foi encerrada, cadastre outra.',
       HttpStatus.CONFLICT,
     ),
+  recurrenceTargetFixed: () =>
+    new AppException(
+      'INVALID_STATE',
+      'Uma recorrência em conta não pode passar para o cartão, nem o contrário. Encerre esta e cadastre outra.',
+      HttpStatus.UNPROCESSABLE_ENTITY,
+    ),
   recurrenceNextDateInvalid: () =>
     new AppException(
       'DATE_INVALID',
-      'A próxima cobrança deve ser de hoje em diante e depois da última já lançada.',
+      'A próxima data deve ser de hoje em diante e depois da última já lançada.',
       HttpStatus.UNPROCESSABLE_ENTITY,
       [{ path: 'nextDate', message: 'Use hoje ou uma data futura ainda não lançada.' }],
     ),
   recurrenceCountTooLow: (launched: number) =>
     new AppException(
       'COUNT_TOO_LOW',
-      `Já foram lançadas ${launched} cobrança(s). Use um número maior ou encerre a recorrência.`,
+      `Esta recorrência já foi lançada ${launched} vez(es). Use um número maior ou encerre a recorrência.`,
       HttpStatus.UNPROCESSABLE_ENTITY,
       [{ path: 'maxOccurrences', message: `Use mais que ${launched}.` }],
     ),

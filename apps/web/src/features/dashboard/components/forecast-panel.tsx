@@ -36,6 +36,12 @@ export function ForecastPanel({ accountId }: { accountId?: string }) {
     </ToggleGroup>
   );
 
+  const recurringOut = data ? data.recurringCents + data.recurringExpenseCents : 0;
+  const recurring = [
+    ...(data && data.recurringIncomeCents > 0 ? [`+${formatBRL(data.recurringIncomeCents)}`] : []),
+    ...(recurringOut > 0 ? [`−${formatBRL(recurringOut)}`] : []),
+  ];
+
   if (forecast.isError)
     return (
       <ErrorState
@@ -93,9 +99,9 @@ export function ForecastPanel({ accountId }: { accountId?: string }) {
               <dd className="tabular-nums">
                 +{formatBRL(data.incomeCents)} · −
                 {formatBRL(data.expenseCents + data.invoicesCents)}
-                {data.recurringCents > 0 && (
+                {recurring.length > 0 && (
                   <span className="block text-muted-foreground">
-                    Inclui {formatBRL(data.recurringCents)} de compras recorrentes
+                    Inclui recorrentes futuras: {recurring.join(' · ')}
                   </span>
                 )}
                 {data.transfersCents !== 0 && (
