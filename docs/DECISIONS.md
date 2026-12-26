@@ -372,3 +372,11 @@ Assim nada bloqueia despesas (RF107) e não há tabela de notificações para ma
 O servidor de desenvolvimento do Vite entrega cerca de 390 módulos por página. Com vários navegadores em paralelo, isso esgotava tempos de espera sem defeito no app (P-12). Os E2E passaram a usar `vite build --mode e2e` com `vite preview`: menos carga e o mesmo código da produção. O modo `e2e` só mantém a galeria `/design`.
 
 Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU fazia consultas de 0,1 s levarem mais de 4 s) e uma passagem de aquecimento pela demonstração antes da suíte. Nenhum tempo limite dos testes existentes foi aumentado.
+
+## ADR-065 — Publicação no Railway
+
+- **Um serviço só:** a API serve o build da web (`WEB_DIST_DIR`), com fallback do React para rotas de página. Mantém a mesma origem exigida pelo cookie `SameSite=Strict`, sem proxy reverso próprio nem segundo serviço pago. Vale só quando a variável existe; em desenvolvimento nada muda.
+- **CSP:** o script de tema do `index.html` é liberado por hash calculado do build; `img-src` aceita `blob:` por causa da foto de perfil.
+- **Migrations** rodam num passo anterior à publicação; se falharem, a versão antiga continua no ar.
+- **Fotos** ficam em volume (`/data`), o que limita o serviço a uma réplica. Armazenamento de objetos fica para quando houver mais de uma.
+- **E-mail:** Resend por HTTPS, porque o plano Hobby do Railway bloqueia SMTP. `MAIL_TRANSPORT=none` permite publicar antes de haver provedor, mas precisa ser escolhido de forma explícita.

@@ -12,7 +12,7 @@ Navegador (React SPA) ──/api──► API NestJS (/api/v1) ──► Postgre
    Controllers → Services de domínio (transações) → Repositórios TypeORM
 ```
 
-Em desenvolvimento, o Vite encaminha `/api` para `localhost:3000`, então web e API compartilham a origem (como em produção, atrás de um proxy reverso).
+Em desenvolvimento, o Vite encaminha `/api` para `localhost:3000`, então web e API compartilham a origem (como em produção, onde a própria API serve o build da web: `web-app.ts`, ADR-065).
 
 ## Monorepo
 

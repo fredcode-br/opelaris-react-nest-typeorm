@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 23/12/2026 — ajustes pedidos pelo PO após a Etapa 8.
+Última atualização: 26/12/2026 — preparação para publicar no Railway (Etapa 9, parcial).
 
 ## Concluído
 
@@ -129,19 +129,16 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 
 ## Em andamento
 
-Nada.
+Etapa 9: publicação no Railway (`DEPLOY.md`, ADR-065). As revisões de segurança, desempenho e usabilidade da etapa ainda não foram feitas.
 
 ## Pendências
 
 | #    | Pendência                                                                | Motivo                                                                                                        | Ação                                                                  |
 | ---- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| P-2  | CI nunca executado                                                       | Repositório ainda não está no GitHub (push só com autorização)                                                | Criar repositório e enviar quando o PO autorizar                      |
 | P-3  | `docker-compose.yml` não validado localmente                             | Sem Docker na máquina                                                                                         | Validado indiretamente pelo CI (mesma imagem) ou quando houver Docker |
-| P-4  | Dockerfiles de produção da API e da web                                  | Dependem do destino de hospedagem                                                                             | Etapa 9                                                               |
 | P-5  | Atualizar o documento oficial v0.3 (Express → NestJS, decisões Q-1…Q-12) | Documento é do PO                                                                                             | Próxima revisão do documento                                          |
-| P-8  | Provedor de e-mail de produção (SMTP) não definido                       | Q-6: decisão na implantação                                                                                   | Etapa 9                                                               |
+| P-8  | E-mail de produção sem provedor configurado                              | Resend pronto no código; falta conta, domínio verificado e chave                                              | PO cria a conta; ver `DEPLOY.md`                                      |
 | P-9  | Termos de uso e política de privacidade em versão preliminar             | L-16: precisam de revisão jurídica antes da publicação                                                        | Revisão pelo PO/jurídico antes da Etapa 9                             |
-| P-10 | Fotos de perfil em disco local                                           | Armazenamento de objetos depende da hospedagem                                                                | Etapa 9                                                               |
 | P-12 | E2E intermitentes por tempo esgotado: resolvida em 23/12/2026            | Disputa de CPU entre navegadores, API e Vite de desenvolvimento; e um defeito real no link de e-mail (abaixo) | Web compilada, 3 navegadores e aquecimento (ADR-064); observar        |
 | P-11 | Envio de foto não tem teste E2E (coberto na integração)                  | Seleção de arquivo pelo navegador não automatizada nesta etapa                                                | Avaliar na Etapa 9                                                    |
 
@@ -179,6 +176,7 @@ Nada.
 
 ## Histórico
 
+- 26/12/2026: P-2 resolvida (CI aprovado na `main`), P-4 resolvida (`Dockerfile` único) e P-10 resolvida (fotos em volume, ADR-065).
 - 14/12/2026: P-7 resolvida — "Compra no cartão" habilitado no lançamento rápido (Etapa 6).
 - 14/12/2026: P-6 resolvida — marca (estrela Polaris) aprovada pelo PO.
 - 14/12/2026: P-1 resolvida — PostgreSQL 19 instalado; migrations e testes de integração executados com sucesso. CI e Docker Compose alinhados ao PostgreSQL 19 (ADR-014).

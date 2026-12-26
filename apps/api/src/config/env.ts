@@ -30,15 +30,19 @@ const envSchema = z
     APP_URL: z.url({ message: 'deve ser uma URL' }).default('http://localhost:5173'),
 
     // ---------- E-mail ----------
-    MAIL_TRANSPORT: z.enum(['file', 'smtp', 'memory']).default('file'),
+    MAIL_TRANSPORT: z.enum(['file', 'smtp', 'resend', 'none', 'memory']).default('file'),
     MAIL_FROM: z.string().min(3).default('Opelaris <nao-responda@opelaris.local>'),
     SMTP_URL: z
       .url({ protocol: /^smtps?$/, message: 'deve ser uma URL smtp:// ou smtps://' })
       .optional(),
+    /** Chave da API do Resend (HTTPS; o Railway bloqueia SMTP fora do plano Pro). */
+    RESEND_API_KEY: z.string().min(1).optional(),
     MAIL_OUTBOX_DIR: z.string().min(1).default('.data/outbox'),
 
     // ---------- Arquivos ----------
     STORAGE_DIR: z.string().min(1).default('.data/uploads'),
+    /** Build do app web servido pela própria API (produção). Vazio: só a API. */
+    WEB_DIST_DIR: z.string().min(1).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.MAIL_TRANSPORT === 'smtp' && !env.SMTP_URL) {
@@ -46,6 +50,13 @@ const envSchema = z
         code: 'custom',
         path: ['SMTP_URL'],
         message: 'obrigatório quando MAIL_TRANSPORT=smtp',
+      });
+    }
+    if (env.MAIL_TRANSPORT === 'resend' && !env.RESEND_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RESEND_API_KEY'],
+        message: 'obrigatório quando MAIL_TRANSPORT=resend',
       });
     }
     if (env.NODE_ENV === 'production') {
@@ -56,11 +67,11 @@ const envSchema = z
           message: 'use um segredo próprio em produção',
         });
       }
-      if (env.MAIL_TRANSPORT !== 'smtp') {
+      if (!['smtp', 'resend', 'none'].includes(env.MAIL_TRANSPORT)) {
         ctx.addIssue({
           code: 'custom',
           path: ['MAIL_TRANSPORT'],
-          message: 'deve ser smtp em produção',
+          message: 'deve ser smtp, resend ou none em produção',
         });
       }
       if (env.COOKIE_SECURE === false) {
@@ -94,9 +105,11 @@ const envSchema = z
       transport: env.MAIL_TRANSPORT,
       from: env.MAIL_FROM,
       smtpUrl: env.SMTP_URL,
+      resendApiKey: env.RESEND_API_KEY,
       outboxDir: env.MAIL_OUTBOX_DIR,
     },
     storageDir: env.STORAGE_DIR,
+    webDistDir: env.WEB_DIST_DIR,
   }));
 
 export type AppConfig = z.output<typeof envSchema>;

@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import type { AppConfig } from './config/env.js';
+import { inlineScriptHashes, serveWebApp } from './web-app.js';
 
 export const API_PREFIX = 'api/v1';
 
@@ -15,7 +16,20 @@ export function configureApp(app: NestExpressApplication, config: AppConfig): vo
   app.useLogger(app.get(Logger));
   app.setGlobalPrefix(API_PREFIX);
   if (config.trustProxy) app.set('trust proxy', 1);
-  app.use(helmet());
+  const scriptHashes = config.webDistDir ? inlineScriptHashes(config.webDistDir) : [];
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          // O index.html tem um script embutido (tema antes da primeira pintura): liberado pelo hash.
+          'script-src': ["'self'", ...scriptHashes],
+          // Foto de perfil: baixada com autenticação e exibida por URL blob.
+          'img-src': ["'self'", 'data:', 'blob:'],
+        },
+      },
+    }),
+  );
+  if (config.webDistDir) serveWebApp(app, config.webDistDir);
   app.use(cookieParser());
   app.enableCors({
     origin: config.corsOrigins,

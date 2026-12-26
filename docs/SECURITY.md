@@ -45,7 +45,7 @@ Estratégia completa aprovada: `ETAPA_1_PLANEJAMENTO.md` §11.
 ## Próximas etapas
 
 - Etapa 5 em diante: isolamento por workspace com teste de IDOR em todos os endpoints de dados financeiros (CT003).
-- Etapa 9: provedor SMTP real, armazenamento de fotos em objeto, revisão jurídica de termos/privacidade (L-16).
+- Etapa 9: provedor de e-mail configurado (Resend), revisão jurídica de termos/privacidade (L-16).
 - Etapa 9: revisão completa, HTTPS/HSTS em produção, política de privacidade e termos (LGPD).
 
 ## Proibições

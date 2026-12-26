@@ -12,9 +12,14 @@ export interface MailMessage {
   html: string;
 }
 
+const RESEND_ENDPOINT = 'https://api.resend.com/emails';
+const RESEND_TIMEOUT_MS = 10_000;
+
 /**
  * Envio de e-mails transacionais (confirmação, recuperação, troca de e-mail).
- * - smtp: produção (provedor definido na Etapa 9 — Q-6);
+ * - resend: produção, pela API HTTPS do Resend;
+ * - smtp: produção, por SMTP (indisponível no Railway fora do plano Pro);
+ * - none: produção ainda sem provedor; nada é enviado e um aviso sai na inicialização;
  * - file: desenvolvimento, grava cada mensagem como .eml em MAIL_OUTBOX_DIR;
  * - memory: testes, guarda as mensagens em `sent`.
  * Nunca registra o conteúdo (contém links com token) nem o destinatário nos logs.
@@ -34,10 +39,15 @@ export class MailService {
         : transport === 'file'
           ? nodemailer.createTransport({ streamTransport: true, buffer: true, newline: 'unix' })
           : null;
+    if (transport === 'none') {
+      this.logger.warn('MAIL_TRANSPORT=none: nenhum e-mail será enviado.');
+    }
   }
 
   async send(message: MailMessage): Promise<void> {
     const { transport, from, outboxDir } = this.config.mail;
+    if (transport === 'none') return;
+    if (transport === 'resend') return this.sendWithResend(message);
     if (transport === 'memory' || !this.transporter) {
       this.sent.push(message);
       return;
@@ -54,6 +64,21 @@ export class MailService {
       await writeFile(file, info.message);
       this.logger.log(`E-mail de desenvolvimento gravado em ${file}`);
     }
+  }
+
+  private async sendWithResend(message: MailMessage): Promise<void> {
+    const { from, resendApiKey } = this.config.mail;
+    const response = await fetch(RESEND_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendApiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from, ...message }),
+      signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
+    });
+    // Só o status: o corpo do erro pode repetir o destinatário.
+    if (!response.ok) throw new Error(`Resend respondeu ${response.status}`);
   }
 }
 
