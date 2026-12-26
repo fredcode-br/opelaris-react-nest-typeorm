@@ -27,7 +27,11 @@ export interface Account extends AccountRef {
   initialBalanceDate: string;
   /** Saldo inicial + entradas efetivadas do ledger (nunca armazenado). */
   balanceCents: number;
-  /** Tem lançamentos, transferências ou ajustes (não pode ser excluída — RF016). */
+  /** Parte do saldo guardada em cofrinhos (Q-30). */
+  savedCents: number;
+  /** Saldo menos o guardado; negativo quando o saldo não cobre mais os cofrinhos. */
+  availableCents: number;
+  /** Tem lançamentos, transferências, ajustes ou uso de cofrinho (não pode ser excluída — RF016). */
   hasMovements: boolean;
   version: number;
 }
@@ -36,6 +40,37 @@ export interface AccountList {
   items: Account[];
   /** Soma de todas as contas, inclusive arquivadas com saldo (RF017). */
   totalBalanceCents: number;
+}
+
+export interface PiggyBank {
+  id: string;
+  account: AccountRef;
+  name: string;
+  /** Objetivo opcional. */
+  targetCents: number | null;
+  color: ColorName;
+  icon: IconName;
+  closed: boolean;
+  /** Σ do que foi guardado e resgatado (nunca armazenado). */
+  savedCents: number;
+  /** Parte inteira do progresso; nulo sem objetivo. Pode passar de 100. */
+  percent: number | null;
+  missingCents: number | null;
+  /** Já foi usado: não pode ser excluído, só encerrado. */
+  hasEntries: boolean;
+  version: number;
+}
+
+export interface PiggyBankEntry {
+  id: string;
+  /** Positivo = guardado; negativo = resgatado. */
+  amountCents: number;
+  date: string;
+}
+
+export interface PiggyBankDetail extends PiggyBank {
+  /** As 100 movimentações mais recentes. */
+  entries: PiggyBankEntry[];
 }
 
 export interface CategoryRef {

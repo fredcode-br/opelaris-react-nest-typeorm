@@ -50,6 +50,16 @@ test('nenhuma tela rola na horizontal, do celular ao tablet (RNF001)', async ({ 
   await expect(page.getByText('Saldo no início do período')).toBeVisible();
   await expectNoOverflow(page, 'extrato');
 
+  // A poupança da demonstração tem cofrinhos.
+  await page.goto('/contas');
+  await page
+    .locator('main')
+    .getByRole('link', { name: /Poupança/ })
+    .first()
+    .click();
+  await expect(page.getByRole('button', { name: 'Guardar em Viagem de férias' })).toBeVisible();
+  await expectNoOverflow(page, 'cofrinhos');
+
   await page.goto('/cartoes');
   await page.locator('main').getByRole('link', { name: 'Cartão Roxo' }).first().click();
   await expect(page.getByRole('heading', { name: 'Faturas' })).toBeVisible();

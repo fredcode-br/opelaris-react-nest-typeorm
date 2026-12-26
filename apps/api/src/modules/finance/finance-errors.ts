@@ -253,6 +253,43 @@ export const FinanceErrors = {
       HttpStatus.UNPROCESSABLE_ENTITY,
       [{ path: 'maxOccurrences', message: `Use mais que ${launched}.` }],
     ),
+  piggyBankNameInUse: () =>
+    new AppException(
+      'NAME_IN_USE',
+      'Já existe um cofrinho com este nome nesta conta.',
+      HttpStatus.CONFLICT,
+      [{ path: 'name', message: 'Já existe um cofrinho com este nome nesta conta.' }],
+    ),
+  piggyBankDepositExceeds: (available: number) =>
+    new AppException(
+      'AMOUNT_EXCEEDS_AVAILABLE',
+      available > 0
+        ? `O valor é maior que o disponível na conta (${formatBRL(available)}).`
+        : 'Esta conta não tem dinheiro livre para guardar.',
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      [
+        {
+          path: 'amountCents',
+          message:
+            available > 0
+              ? `Disponível na conta: ${formatBRL(available)}.`
+              : 'A conta não tem dinheiro livre para guardar.',
+        },
+      ],
+    ),
+  piggyBankWithdrawExceeds: (saved: number) =>
+    new AppException(
+      'AMOUNT_EXCEEDS_SAVED',
+      `O valor é maior que o guardado no cofrinho (${formatBRL(saved)}).`,
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      [{ path: 'amountCents', message: `Guardado: ${formatBRL(saved)}.` }],
+    ),
+  piggyBankHasEntries: () =>
+    new AppException(
+      'PIGGY_BANK_HAS_ENTRIES',
+      'Este cofrinho já foi usado e não pode ser excluído. Você pode encerrá-lo.',
+      HttpStatus.CONFLICT,
+    ),
   budgetExists: (kind: 'expense_limit' | 'income_goal') =>
     new AppException(
       'BUDGET_EXISTS',

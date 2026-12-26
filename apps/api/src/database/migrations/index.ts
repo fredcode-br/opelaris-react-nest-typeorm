@@ -6,6 +6,7 @@ import { Planning1797638400000 } from './1797638400000-planning.js';
 import { Demo1797724800000 } from './1797724800000-demo.js';
 
 import { Recurrences1797811200000 } from './1797811200000-recurrences.js';
+import { PiggyBanks1798243200000 } from './1798243200000-piggy-banks.js';
 
 /** Lista explícita e ordenada de migrations (compatível com ESM, sem globs). */
 export const migrations = [
@@ -16,4 +17,5 @@ export const migrations = [
   Planning1797638400000,
   Demo1797724800000,
   Recurrences1797811200000,
+  PiggyBanks1798243200000,
 ];

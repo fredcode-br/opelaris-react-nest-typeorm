@@ -31,6 +31,7 @@ const HAS_MOVEMENTS = (alias: string) => `(
   OR EXISTS (SELECT 1 FROM transactions x WHERE x.account_id = ${alias}.id)
   OR EXISTS (SELECT 1 FROM transfers x WHERE x.from_account_id = ${alias}.id OR x.to_account_id = ${alias}.id)
   OR EXISTS (SELECT 1 FROM adjustments x WHERE x.account_id = ${alias}.id)
+  OR EXISTS (SELECT 1 FROM piggy_bank_entries x JOIN piggy_banks b ON b.id = x.piggy_bank_id WHERE b.account_id = ${alias}.id)
 )`;
 
 interface AccountRow {
@@ -45,6 +46,7 @@ interface AccountRow {
   initial_balance_date: string;
   archived: boolean;
   balance: string;
+  saved: string;
   has_movements: boolean;
   version: number;
 }
@@ -297,6 +299,7 @@ export class AccountsService {
       `SELECT a.id, a.name, a.type, a.institution, a.description, a.color, a.icon,
               a.initial_balance_cents, a.initial_balance_date, a.archived_at IS NOT NULL AS archived,
               a.initial_balance_cents + COALESCE((SELECT SUM(e.amount_cents) FROM account_entries e WHERE e.account_id = a.id), 0) AS balance,
+              COALESCE((SELECT SUM(x.amount_cents) FROM piggy_bank_entries x JOIN piggy_banks b ON b.id = x.piggy_bank_id WHERE b.account_id = a.id), 0) AS saved,
               ${HAS_MOVEMENTS('a')} AS has_movements, a.version
          FROM accounts a
         WHERE a.workspace_id = $1 AND ($2::uuid IS NULL OR a.id = $2)
@@ -315,6 +318,8 @@ export class AccountsService {
       initialBalanceCents: toCents(row.initial_balance_cents),
       initialBalanceDate: row.initial_balance_date,
       balanceCents: toCents(row.balance),
+      savedCents: toCents(row.saved),
+      availableCents: toCents(row.balance) - toCents(row.saved),
       hasMovements: row.has_movements,
       version: row.version,
     }));

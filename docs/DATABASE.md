@@ -75,6 +75,14 @@ Migration `recurrences` (com `down` testado):
 - `recurrences`: cartão, categoria, valor, frequência, início, âncora e índice da série, próxima data, término (data ou quantidade), total lançado, situação e `version`.
 - `purchases` ganhou `recurrence_id` e `occurrence_date`, únicos em conjunto: a mesma cobrança nunca é lançada duas vezes (RN012, RN026) — ADR-063.
 
+## Cofrinhos (Q-30)
+
+Migration `piggy-banks` (com `down` testado):
+
+- `piggy_banks`: conta (FK composta com o espaço), nome único entre os abertos da conta, objetivo opcional > 0, cor, ícone, `closed_at` e `version`.
+- `piggy_bank_entries`: valor guardado (positivo) ou resgatado (negativo) e data; só recebe INSERT (trigger). O guardado é sempre a soma — ADR-066.
+- Nada disso toca `account_entries`: o saldo da conta não muda.
+
 ## Planejamento (Etapa 7)
 
 Migration `planning` (com `down` testado):

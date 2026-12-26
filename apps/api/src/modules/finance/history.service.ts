@@ -12,7 +12,8 @@ export type FinanceEntity =
   | 'purchase'
   | 'invoice'
   | 'budget'
-  | 'recurrence';
+  | 'recurrence'
+  | 'piggy_bank';
 
 /** Valor anterior e novo de um campo alterado. */
 export type FieldChange = { from: unknown; to: unknown };
@@ -47,9 +48,16 @@ const FIELD_LABELS: Record<string, string> = {
   nextDate: 'próxima cobrança',
   endDate: 'data de término',
   maxOccurrences: 'quantidade de cobranças',
+  targetCents: 'objetivo',
 };
 
-const MONEY_FIELDS = new Set(['amountCents', 'feeCents', 'limitCents', 'totalCents']);
+const MONEY_FIELDS = new Set([
+  'amountCents',
+  'feeCents',
+  'limitCents',
+  'totalCents',
+  'targetCents',
+]);
 const NUMBER_FIELDS = new Set(['closingDay', 'dueDay', 'installments', 'paidOutsideCount']);
 
 const DATE_FIELDS = new Set(['date', 'dueDate', 'nextDate', 'endDate']);
@@ -202,6 +210,12 @@ function summarize(action: string, changes: Record<string, unknown>): string {
       return 'Encerrada.';
     case 'completed':
       return 'Terminou: não há mais cobranças a lançar.';
+    case 'piggy_bank_closed':
+      return typeof changes.amountCents === 'number' && changes.amountCents > 0
+        ? `Encerrado, com ${money(changes.amountCents)} de volta ao disponível da conta.`
+        : 'Encerrado.';
+    case 'piggy_bank_reopened':
+      return 'Reaberto.';
     case 'reassigned':
       return `${String(changes.count ?? 0)} lançamento(s) reclassificado(s).`;
     default:
