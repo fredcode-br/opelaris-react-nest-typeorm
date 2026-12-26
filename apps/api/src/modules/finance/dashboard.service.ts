@@ -248,6 +248,22 @@ export class DashboardService {
       add(row.fact_date, isIncome ? cents : -cents);
     }
 
+    // RF102: só o que ainda não foi lançado; o já lançado está nos pendentes.
+    let recurringIncomeCents = 0;
+    let recurringExpenseCents = 0;
+    for (const { type, date, amountCents } of await this.recurrences.forecastAccounts(
+      manager,
+      workspaceId,
+      query.accountId,
+      until,
+    )) {
+      if (type === 'income') recurringIncomeCents += amountCents;
+      else recurringExpenseCents += amountCents;
+      add(date, type === 'income' ? amountCents : -amountCents);
+    }
+    incomeCents += recurringIncomeCents;
+    expenseCents += recurringExpenseCents;
+
     // Transferências agendadas: só o que cruza a fronteira das contas consideradas.
     const transfers: { date: string; delta: string }[] = await manager.query(
       `SELECT t.date,
@@ -273,7 +289,7 @@ export class DashboardService {
     const cardIds = cards.map((card) => card.id);
     const summaries = await this.book.summaries(manager, workspaceId, cardIds);
     const segments = await this.book.segmentsByCard(manager, cardIds);
-    const expected = await this.recurrences.forecast(manager, cardIds, until);
+    const expected = await this.recurrences.forecastCards(manager, cardIds, until);
     let invoicesCents = 0;
     let recordedCents = 0;
     for (const cardId of cardIds) {
@@ -320,6 +336,8 @@ export class DashboardService {
       expenseCents,
       invoicesCents,
       recurringCents: invoicesCents - recordedCents,
+      recurringIncomeCents,
+      recurringExpenseCents,
       transfersCents,
       overdue,
       lowest,

@@ -24,6 +24,7 @@ export default function FinanceSheets({ sheet, onClose, onOpen }: FinanceSheetsP
           key={JSON.stringify(sheet.draft)}
           draft={sheet.draft}
           onClose={onClose}
+          onOpen={onOpen}
         />
       );
     case 'transaction-edit':
@@ -32,6 +33,7 @@ export default function FinanceSheets({ sheet, onClose, onOpen }: FinanceSheetsP
           key={sheet.transaction.id}
           editing={sheet.transaction}
           onClose={onClose}
+          onOpen={onOpen}
         />
       );
     case 'transaction-detail':

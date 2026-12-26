@@ -6,6 +6,7 @@ import {
   CreditCard,
   HandCoins,
   Pencil,
+  Repeat,
   Trash2,
   Undo2,
 } from 'lucide-react';
@@ -214,7 +215,7 @@ function Actions({
 }) {
   const isFee = Boolean(transaction.transferId);
   const canceled = transaction.status === 'canceled';
-  const { cardId, invoiceId } = transaction;
+  const { cardId, invoiceId, recurrenceId } = transaction;
   const deletable =
     transaction.status === 'pending' && transaction.settlements.length === 0 && !isFee && !cardId;
 
@@ -270,6 +271,15 @@ function Actions({
         <Copy aria-hidden />
         Duplicar
       </Button>
+      {recurrenceId && (
+        <Button
+          variant="outline"
+          onClick={() => onOpen({ kind: 'recurrence-detail', id: recurrenceId })}
+        >
+          <Repeat aria-hidden />
+          Ver recorrência
+        </Button>
+      )}
       {invoiceId && (
         <Button variant="outline" onClick={() => onOpen({ kind: 'invoice-detail', id: invoiceId })}>
           <CreditCard aria-hidden />

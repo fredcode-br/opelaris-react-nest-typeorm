@@ -6,7 +6,7 @@ const ROUTES = [
   '/movimentacoes',
   '/contas',
   '/cartoes',
-  '/cartoes/recorrentes',
+  '/recorrentes',
   '/categorias',
   '/pessoas',
   '/gastos',

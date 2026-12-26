@@ -479,7 +479,7 @@ export const useAnticipatePurchase = () =>
     apiRequest<PurchaseDetail>(`/purchases/${id(purchaseId)}/anticipate`, json('POST', input)),
   );
 
-// ---------- Compras recorrentes no cartão ----------
+// ---------- Recorrências no cartão e nas contas ----------
 
 export function useRecurrences() {
   return useQuery({

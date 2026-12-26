@@ -134,6 +134,8 @@ export interface Transaction {
   /** Receita a receber das compras de outra pessoa no cartão: cartão e fatura (Q-32). */
   cardId: string | null;
   invoiceId: string | null;
+  /** Recorrência que gerou o lançamento (RF101, Q-33). */
+  recurrenceId: string | null;
   version: number;
   createdAt: string;
 }

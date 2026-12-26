@@ -157,7 +157,7 @@ export default function CardsPage() {
           <>
             {items.length > 0 && (
               <Button variant="outline" asChild>
-                <Link to="/cartoes/recorrentes">
+                <Link to="/recorrentes">
                   <Repeat aria-hidden />
                   Recorrentes
                 </Link>

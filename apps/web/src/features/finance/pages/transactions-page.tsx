@@ -15,9 +15,11 @@ import {
   ArrowRight,
   ArrowUpRight,
   FilterX,
+  Repeat,
   Search,
 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { CategoryIcon } from '@/components/data/category-icon';
 import { type DataColumn, DataTable, Pagination } from '@/components/data/data-table';
 import { FilterPanel } from '@/components/data/filter-panel';
@@ -109,6 +111,12 @@ export default function TransactionsPage() {
         description="Receitas, despesas e transferências entre as suas contas."
         actions={
           <>
+            <Button variant="outline" asChild>
+              <Link to="/recorrentes">
+                <Repeat aria-hidden />
+                Recorrentes
+              </Link>
+            </Button>
             <Button
               variant="outline"
               onClick={() => forms.open({ kind: 'transaction-form', draft: { type: 'income' } })}

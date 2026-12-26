@@ -16,6 +16,8 @@ export interface TransactionDraft {
   accountId?: string | null;
   notes?: string | null;
   personId?: string | null;
+  date?: string;
+  settled?: boolean;
 }
 
 export interface TransferDraft {
@@ -40,6 +42,22 @@ export interface PurchaseDraft {
   date?: string;
 }
 
+/** Pré-preenchimento de uma recorrência, no cartão ou numa conta. */
+export interface RecurrenceDraft {
+  target: 'card' | 'account';
+  type?: CategoryType;
+  cardId?: string | null;
+  accountId?: string | null;
+  description?: string;
+  amountCents?: number | null;
+  categoryId?: string | null;
+  notes?: string | null;
+  personId?: string | null;
+  date?: string;
+  /** Conta: o que venceu até hoje já foi pago ou recebido. */
+  pastSettled?: boolean;
+}
+
 export type FinanceSheet =
   | { kind: 'transaction-form'; draft: TransactionDraft }
   | { kind: 'transaction-edit'; transaction: TransactionDetail }
@@ -51,7 +69,7 @@ export type FinanceSheet =
   | { kind: 'purchase-edit'; purchase: PurchaseDetail }
   | { kind: 'purchase-detail'; id: string }
   | { kind: 'invoice-detail'; id: string }
-  | { kind: 'recurrence-form'; draft: PurchaseDraft }
+  | { kind: 'recurrence-form'; draft: RecurrenceDraft }
   | { kind: 'recurrence-edit'; recurrence: RecurrenceDetail }
   | { kind: 'recurrence-detail'; id: string }
   | { kind: 'person-detail'; id: string };

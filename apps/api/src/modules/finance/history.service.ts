@@ -46,9 +46,9 @@ const FIELD_LABELS: Record<string, string> = {
   paidOutsideCount: 'parcelas pagas fora do Opelaris',
   cardId: 'cartão',
   frequency: 'frequência',
-  nextDate: 'próxima cobrança',
+  nextDate: 'próxima data',
   endDate: 'data de término',
-  maxOccurrences: 'quantidade de cobranças',
+  maxOccurrences: 'quantidade de vezes',
   targetCents: 'objetivo',
   personId: 'pessoa',
 };
@@ -206,15 +206,16 @@ function summarize(action: string, changes: Record<string, unknown>): string {
         ? `Compra cancelada. Parcelas já faturadas viraram crédito de ${money(changes.creditCents)}.`
         : 'Compra cancelada.';
     case 'recurrence_launched':
-      return 'Lançada automaticamente pela compra recorrente.';
+      return 'Criado automaticamente pela recorrência.';
     case 'paused':
-      return changes.cardArchived ? 'Pausada porque o cartão foi arquivado.' : 'Pausada.';
+      if (changes.cardArchived) return 'Pausada porque o cartão foi arquivado.';
+      return changes.accountArchived ? 'Pausada porque a conta foi arquivada.' : 'Pausada.';
     case 'resumed':
       return 'Retomada.';
     case 'ended':
       return 'Encerrada.';
     case 'completed':
-      return 'Terminou: não há mais cobranças a lançar.';
+      return 'Terminou: não há mais nada a lançar.';
     case 'piggy_bank_closed':
       return typeof changes.amountCents === 'number' && changes.amountCents > 0
         ? `Encerrado, com ${money(changes.amountCents)} de volta ao disponível da conta.`

@@ -1,4 +1,4 @@
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { FullScreenLoader } from '@/components/page-loader';
 import { RedirectIfAuthenticated, RequireAuth } from './guards';
 
@@ -37,7 +37,12 @@ const appRoutes: RouteObject[] = [
     }),
   },
   {
+    // Endereço antigo, de quando só havia recorrência no cartão.
     path: 'cartoes/recorrentes',
+    element: <Navigate to="/recorrentes" replace />,
+  },
+  {
+    path: 'recorrentes',
     lazy: async () => ({
       Component: (await import('@/features/finance/pages/recurrences-page')).default,
     }),

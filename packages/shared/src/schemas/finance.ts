@@ -160,7 +160,9 @@ export const piggyBankListQuerySchema = z.object({ accountId: uuidSchema.optiona
 
 export const CATEGORY_TYPES = ['income', 'expense'] as const;
 export type CategoryType = (typeof CATEGORY_TYPES)[number];
-const categoryTypeSchema = z.enum(CATEGORY_TYPES, { message: 'Escolha receita ou despesa.' });
+export const categoryTypeSchema = z.enum(CATEGORY_TYPES, {
+  message: 'Escolha receita ou despesa.',
+});
 
 export const categoryCreateSchema = z.object({
   name: requiredText('o nome da categoria', 60),
