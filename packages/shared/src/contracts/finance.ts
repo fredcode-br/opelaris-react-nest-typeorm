@@ -10,6 +10,7 @@ import type {
   TransactionStatus,
   TransferStatus,
 } from '../schemas/finance.js';
+import type { PersonRef } from './people.js';
 
 export interface AccountRef {
   id: string;
@@ -126,13 +127,28 @@ export interface Transaction {
   notes: string | null;
   category: CategoryRef;
   account: AccountRef;
+  /** Quem deve pagar (Q-31). */
+  person: PersonRef | null;
   /** Tarifa de transferência: id da transferência vinculada (RF045). */
   transferId: string | null;
+  /** Receita a receber das compras de outra pessoa no cartão: cartão e fatura (Q-32). */
+  cardId: string | null;
+  invoiceId: string | null;
   version: number;
   createdAt: string;
 }
 
+/** Parcela que compõe uma receita a receber de compras no cartão (Q-32). */
+export interface CardReceivableItem {
+  purchaseId: string;
+  /** Com o número da parcela: "Geladeira (3/10)". */
+  description: string;
+  amountCents: number;
+}
+
 export interface TransactionDetail extends Transaction {
+  /** Vazio fora das receitas geradas pelo cartão. */
+  cardItems: CardReceivableItem[];
   settlements: Settlement[];
 }
 
@@ -288,6 +304,8 @@ export interface InvoiceItem {
   /** Créditos são negativos. */
   amountCents: number;
   category: CategoryRef | null;
+  /** Responsável pela compra, se não for o titular (Q-32). */
+  person: PersonRef | null;
   purchaseId: string | null;
   purchaseDate: string | null;
   installmentNumber: number | null;
@@ -335,6 +353,8 @@ export interface Purchase {
   id: string;
   card: CardRef;
   category: CategoryRef;
+  /** Quem deve pagar (Q-31). */
+  person: PersonRef | null;
   description: string;
   totalCents: number;
   date: string;

@@ -83,6 +83,17 @@ Migration `piggy-banks` (com `down` testado):
 - `piggy_bank_entries`: valor guardado (positivo) ou resgatado (negativo) e data; só recebe INSERT (trigger). O guardado é sempre a soma — ADR-066.
 - Nada disso toca `account_entries`: o saldo da conta não muda.
 
+## Pessoas e lembretes (Q-31)
+
+Migration `people` (com `down` testado):
+
+- `people`: nome (único no espaço), telefone em E.164, `reminders_enabled` e `version`.
+- `transactions`, `purchases` e `recurrences` ganharam `person_id` (FK composta com o espaço, `ON DELETE SET NULL` só nessa coluna).
+- `whatsapp_reminders`: pessoa, vencimento, valor e situação (`sent`, `failed`, `unconfirmed`). Apagados com a pessoa.
+- `whatsapp_reminder_items`: chave única por pessoa e cobrança; impede lembrar duas vezes — ADR-067.
+
+Migration `card-receivables` (Q-32, com `down` testado): `transactions` ganha `card_id` e `invoice_id`, preenchidos só nas receitas a receber geradas por compras no cartão. Uma por pessoa e fatura, garantido pela trava do cartão — ADR-068.
+
 ## Planejamento (Etapa 7)
 
 Migration `planning` (com `down` testado):

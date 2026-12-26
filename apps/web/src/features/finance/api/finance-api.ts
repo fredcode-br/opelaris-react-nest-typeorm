@@ -17,6 +17,10 @@ import type {
   InvoiceDetail,
   InvoicePaymentCreateData,
   InvoiceSummary,
+  PersonCreateInput,
+  PersonDetail,
+  PersonList,
+  PersonUpdateData,
   PiggyBank,
   PiggyBankCreateData,
   PiggyBankDetail,
@@ -73,6 +77,8 @@ const keys = {
   recurrences: [...financeKey, 'recurrences'] as const,
   piggyBanks: (accountId: string) => [...financeKey, 'piggy-banks', { accountId }] as const,
   piggyBank: (id: string) => [...financeKey, 'piggy-banks', id] as const,
+  people: [...financeKey, 'people'] as const,
+  person: (id: string) => [...financeKey, 'people', id] as const,
   recurrence: (id: string) => [...financeKey, 'recurrences', id] as const,
 };
 
@@ -504,6 +510,34 @@ export const useRecurrenceAction = () =>
   useFinanceMutation(
     ({ recurrenceId, action }: { recurrenceId: string; action: 'pause' | 'resume' | 'end' }) =>
       apiRequest<RecurrenceDetail>(`/recurrences/${id(recurrenceId)}/${action}`, json('POST')),
+  );
+
+// ---------- Pessoas ----------
+
+export function usePeople() {
+  return useQuery({ queryKey: keys.people, queryFn: () => apiRequest<PersonList>('/people') });
+}
+
+export function usePerson(personId: string) {
+  return useQuery({
+    queryKey: keys.person(personId),
+    queryFn: () => apiRequest<PersonDetail>(`/people/${id(personId)}`),
+  });
+}
+
+export const useCreatePerson = () =>
+  useFinanceMutation((input: PersonCreateInput) =>
+    apiRequest<PersonDetail>('/people', json('POST', input)),
+  );
+
+export const useUpdatePerson = () =>
+  useFinanceMutation(({ personId, ...input }: PersonUpdateData & { personId: string }) =>
+    apiRequest<PersonDetail>(`/people/${id(personId)}`, json('PATCH', input)),
+  );
+
+export const useDeletePerson = () =>
+  useFinanceMutation((personId: string) =>
+    apiRequest<undefined>(`/people/${id(personId)}`, json('DELETE')),
   );
 
 // ---------- Histórico ----------

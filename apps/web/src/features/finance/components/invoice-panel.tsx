@@ -276,6 +276,9 @@ function ItemRow({
       <span className="min-w-0 flex-1">
         <span className="block truncate">{item.description}</span>
         <span className="block text-xs text-muted-foreground">{detail}</span>
+        {item.person && (
+          <span className="block text-xs font-medium">Responsável: {item.person.name}</span>
+        )}
       </span>
       <MoneyValue
         cents={item.amountCents}

@@ -144,6 +144,16 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 - **Web:** seção "Cofrinhos" na página da conta, com objetivo e progresso; a lista de contas mostra o disponível quando há dinheiro guardado.
 - **Demonstração:** dois cofrinhos na poupança.
 
+### Pessoas e lembretes pelo WhatsApp (Q-31) ✅
+
+- **Banco:** migration `people` com `down` testado.
+- **API:** cadastro de pessoas; pessoa em lançamentos, compras e assinaturas; lembretes automáticos (ADR-067).
+- **Web:** página "Pessoas" e campo "Responsável" nos formulários.
+- **Cartão (Q-32):** as compras de outra pessoa viram uma receita a receber por fatura, no fechamento (ADR-068). Migration `card-receivables` com `down` testado.
+- **Falta:** ligar o envio pelo WhatsApp, que depende da conta do PO na Meta (`DEPLOY.md`).
+- **Demonstração:** uma pessoa fictícia; nunca envia mensagens.
+- **Falta para enviar de verdade:** P-13.
+
 ## Em andamento
 
 Etapa 9: publicação no Railway (`DEPLOY.md`, ADR-065). As revisões de segurança, desempenho e usabilidade da etapa ainda não foram feitas.
@@ -158,6 +168,7 @@ Etapa 9: publicação no Railway (`DEPLOY.md`, ADR-065). As revisões de seguran
 | P-9  | Termos de uso e política de privacidade em versão preliminar             | L-16: precisam de revisão jurídica antes da publicação                                                        | Revisão pelo PO/jurídico antes da Etapa 9                             |
 | P-12 | E2E intermitentes por tempo esgotado: resolvida em 23/12/2026            | Disputa de CPU entre navegadores, API e Vite de desenvolvimento; e um defeito real no link de e-mail (abaixo) | Web compilada, 3 navegadores e aquecimento (ADR-064); observar        |
 | P-11 | Envio de foto não tem teste E2E (coberto na integração)                  | Seleção de arquivo pelo navegador não automatizada nesta etapa                                                | Avaliar na Etapa 9                                                    |
+| P-13 | Envio pelo WhatsApp desligado; nunca testado contra a API real           | Falta conta comercial na Meta, número e modelo aprovado                                                       | PO escolhe o serviço e cria a conta; ver `DEPLOY.md`                  |
 
 ## Problemas identificados
 

@@ -39,6 +39,24 @@ const envSchema = z
     RESEND_API_KEY: z.string().min(1).optional(),
     MAIL_OUTBOX_DIR: z.string().min(1).default('.data/outbox'),
 
+    // ---------- WhatsApp (lembretes de vencimento) ----------
+    WHATSAPP_TRANSPORT: z.enum(['none', 'cloud', 'memory']).default('none'),
+    WHATSAPP_ACCESS_TOKEN: z.string().min(1).optional(),
+    WHATSAPP_PHONE_NUMBER_ID: z.string().regex(/^\d+$/, 'deve ter só números').optional(),
+    /** Modelo aprovado na Meta, em pt_BR, com as cinco variáveis descritas em DEPLOY.md. */
+    WHATSAPP_TEMPLATE_NAME: z
+      .string()
+      .regex(/^[a-z0-9_]+$/, 'use letras minúsculas, números e _')
+      .default('lembrete_vencimento'),
+    WHATSAPP_API_VERSION: z
+      .string()
+      .regex(/^v\d+\.\d+$/, 'use o formato v23.0')
+      .default('v23.0'),
+    /** Contas do Opelaris que podem enviar (e-mails separados por vírgula). */
+    WHATSAPP_ALLOWED_EMAILS: z.string().default(''),
+    /** Quantos dias antes do vencimento o lembrete sai. */
+    WHATSAPP_REMINDER_DAYS: z.coerce.number().int().min(0).max(30).default(3),
+
     // ---------- Arquivos ----------
     STORAGE_DIR: z.string().min(1).default('.data/uploads'),
     /** Build do app web servido pela própria API (produção). Vazio: só a API. */
@@ -59,7 +77,29 @@ const envSchema = z
         message: 'obrigatório quando MAIL_TRANSPORT=resend',
       });
     }
+    if (env.WHATSAPP_TRANSPORT === 'cloud') {
+      for (const name of [
+        'WHATSAPP_ACCESS_TOKEN',
+        'WHATSAPP_PHONE_NUMBER_ID',
+        'WHATSAPP_ALLOWED_EMAILS',
+      ] as const) {
+        if (!env[name]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [name],
+            message: 'obrigatório quando WHATSAPP_TRANSPORT=cloud',
+          });
+        }
+      }
+    }
     if (env.NODE_ENV === 'production') {
+      if (env.WHATSAPP_TRANSPORT === 'memory') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['WHATSAPP_TRANSPORT'],
+          message: 'deve ser cloud ou none em produção',
+        });
+      }
       if (env.JWT_ACCESS_SECRET === EXAMPLE_JWT_SECRET) {
         ctx.addIssue({
           code: 'custom',
@@ -107,6 +147,17 @@ const envSchema = z
       smtpUrl: env.SMTP_URL,
       resendApiKey: env.RESEND_API_KEY,
       outboxDir: env.MAIL_OUTBOX_DIR,
+    },
+    whatsapp: {
+      transport: env.WHATSAPP_TRANSPORT,
+      accessToken: env.WHATSAPP_ACCESS_TOKEN,
+      phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID,
+      templateName: env.WHATSAPP_TEMPLATE_NAME,
+      apiVersion: env.WHATSAPP_API_VERSION,
+      allowedEmails: env.WHATSAPP_ALLOWED_EMAILS.split(',')
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean),
+      reminderDays: env.WHATSAPP_REMINDER_DAYS,
     },
     storageDir: env.STORAGE_DIR,
     webDistDir: env.WEB_DIST_DIR,

@@ -450,6 +450,9 @@ function Description({ purchase }: { purchase: Purchase }) {
         <span className="block text-xs text-muted-foreground">
           {[purchase.category.parentName, purchase.category.name].filter(Boolean).join(' › ')}
         </span>
+        {purchase.person && (
+          <span className="block text-xs font-medium">Responsável: {purchase.person.name}</span>
+        )}
       </div>
     </div>
   );

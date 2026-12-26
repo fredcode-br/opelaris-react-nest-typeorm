@@ -1,5 +1,14 @@
 import { type TransactionDetail } from '@opelaris/shared';
-import { ArrowLeftRight, Ban, Copy, HandCoins, Pencil, Trash2, Undo2 } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Ban,
+  Copy,
+  CreditCard,
+  HandCoins,
+  Pencil,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 import { CategoryIcon } from '@/components/data/category-icon';
@@ -64,6 +73,7 @@ export function TransactionDetailSheet({
             onConfirm={setConfirm}
             onOpen={onOpen}
           />
+          <CardItems transaction={transaction} onOpen={onOpen} />
           <Settlements
             transaction={transaction}
             onReverse={(settlementId) => setConfirm({ kind: 'reverse', settlementId })}
@@ -79,7 +89,11 @@ export function TransactionDetailSheet({
         open={confirm?.kind === 'cancel'}
         onOpenChange={(open) => !open && setConfirm(null)}
         title="Cancelar lançamento?"
-        description="Todos os pagamentos deste lançamento serão estornados e ele ficará como cancelado no histórico."
+        description={
+          transaction?.cardId
+            ? 'A pessoa deixa de dever este valor, e o que já foi recebido é estornado. A fatura do cartão não muda.'
+            : 'Todos os pagamentos deste lançamento serão estornados e ele ficará como cancelado no histórico.'
+        }
         confirmLabel="Cancelar lançamento"
         destructive
         pending={cancel.isPending}
@@ -180,6 +194,7 @@ function Summary({ transaction }: { transaction: TransactionDetail }) {
             </Row>
           </>
         )}
+        {transaction.person && <Row label="Responsável">{transaction.person.name}</Row>}
         {transaction.notes && <Row label="Observações">{transaction.notes}</Row>}
       </dl>
     </div>
@@ -199,8 +214,9 @@ function Actions({
 }) {
   const isFee = Boolean(transaction.transferId);
   const canceled = transaction.status === 'canceled';
+  const { cardId, invoiceId } = transaction;
   const deletable =
-    transaction.status === 'pending' && transaction.settlements.length === 0 && !isFee;
+    transaction.status === 'pending' && transaction.settlements.length === 0 && !isFee && !cardId;
 
   if (isFee) {
     return (
@@ -220,7 +236,7 @@ function Actions({
     );
   }
 
-  return (
+  const buttons = (
     <div className="flex flex-wrap gap-2">
       {transaction.status === 'pending' && (
         <Button onClick={onSettle}>
@@ -246,6 +262,7 @@ function Actions({
               categoryId: transaction.category.archived ? null : transaction.category.id,
               accountId: transaction.account.archived ? null : transaction.account.id,
               notes: transaction.notes,
+              personId: transaction.person?.id,
             },
           })
         }
@@ -253,6 +270,12 @@ function Actions({
         <Copy aria-hidden />
         Duplicar
       </Button>
+      {invoiceId && (
+        <Button variant="outline" onClick={() => onOpen({ kind: 'invoice-detail', id: invoiceId })}>
+          <CreditCard aria-hidden />
+          Ver fatura
+        </Button>
+      )}
       {!canceled && (
         <Button variant="outline" onClick={() => onConfirm({ kind: 'cancel' })}>
           <Ban aria-hidden />
@@ -270,6 +293,61 @@ function Actions({
         </Button>
       )}
     </div>
+  );
+  if (!cardId) return buttons;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-muted-foreground">
+        Soma as compras desta pessoa na fatura. Valor, datas e responsável mudam pelas compras.
+      </p>
+      {buttons}
+    </div>
+  );
+}
+
+/** Compras que formam a receita a receber do cartão (Q-32). */
+function CardItems({
+  transaction,
+  onOpen,
+}: {
+  transaction: TransactionDetail;
+  onOpen: (sheet: FinanceSheet) => void;
+}) {
+  const { cardItems } = transaction;
+  if (cardItems.length === 0) return null;
+  const adjustment =
+    transaction.amountCents - cardItems.reduce((sum, item) => sum + item.amountCents, 0);
+  return (
+    <section aria-labelledby="card-items-title" className="space-y-2">
+      <h3 id="card-items-title" className="text-sm font-semibold">
+        Compras no cartão
+      </h3>
+      <ul className="divide-y rounded-xl border">
+        {cardItems.map((item) => (
+          <li
+            key={`${item.purchaseId}:${item.description}`}
+            className="flex items-center gap-3 px-4 py-2 text-sm"
+          >
+            <span className="min-w-0 flex-1 truncate">{item.description}</span>
+            <MoneyValue cents={item.amountCents} />
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`Ver ${item.description}`}
+              onClick={() => onOpen({ kind: 'purchase-detail', id: item.purchaseId })}
+            >
+              Ver
+            </Button>
+          </li>
+        ))}
+        {adjustment !== 0 && transaction.status !== 'canceled' && (
+          <li className="flex items-center gap-3 px-4 py-2 text-sm">
+            <span className="min-w-0 flex-1 text-muted-foreground">Estornos e ajustes</span>
+            <MoneyValue cents={adjustment} />
+          </li>
+        )}
+      </ul>
+    </section>
   );
 }
 

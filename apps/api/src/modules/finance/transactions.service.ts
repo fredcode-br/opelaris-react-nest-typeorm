@@ -21,7 +21,9 @@ import { FinanceErrors } from './finance-errors.js';
 import { HistoryService } from './history.service.js';
 import { LedgerService } from './ledger.service.js';
 import { toCents } from './money.js';
-import { accountRefJson, categoryRefJson, SqlParams } from './sql.js';
+import { PeopleService } from './people.service.js';
+import { ReceivablesService } from './receivables.service.js';
+import { accountRefJson, cardItemsJson, categoryRefJson, personRefJson, SqlParams } from './sql.js';
 
 type Ctx = Pick<AuthContext, 'workspaceId' | 'userId'>;
 
@@ -44,7 +46,10 @@ interface TransactionRow {
   notes: string | null;
   category: TransactionDto['category'];
   account: TransactionDto['account'];
+  person: TransactionDto['person'];
   transfer_id: string | null;
+  card_id: string | null;
+  invoice_id: string | null;
   version: number;
   created_at: Date;
   total: string;
@@ -52,6 +57,9 @@ interface TransactionRow {
 
 /** Status de quitado conforme o tipo (RF029). */
 export const settledStatus = (type: CategoryType) => (type === 'income' ? 'received' : 'paid');
+
+/** Receita gerada pelas compras no cartão (Q-32): o resto segue as compras. */
+const RECEIVABLE_EDITABLE = new Set(['categoryId', 'accountId', 'notes']);
 
 /** Sinal no saldo: receita entra, despesa sai. */
 const signed = (type: CategoryType, cents: number) => (type === 'income' ? cents : -cents);
@@ -66,6 +74,8 @@ export class TransactionsService {
     private readonly ledger: LedgerService,
     private readonly accounts: AccountsService,
     private readonly categories: CategoriesService,
+    private readonly people: PeopleService,
+    private readonly receivables: ReceivablesService,
     private readonly historyLog: HistoryService,
   ) {}
 
@@ -135,6 +145,7 @@ export class TransactionsService {
     );
     return {
       ...this.toDto(row),
+      cardItems: await this.cardItems(manager, row),
       settlements: settlements.map((item) => ({
         id: item.id,
         amountCents: toCents(item.amount_cents),
@@ -157,6 +168,7 @@ export class TransactionsService {
         date: data.date,
         dueDate: data.dueDate,
         notes: data.notes,
+        personId: data.personId,
         transferId: null,
         settledOn: data.settledOn,
       });
@@ -179,6 +191,7 @@ export class TransactionsService {
     const account = await this.accounts.load(manager, ctx.workspaceId, data.accountId);
     assertActive(account, 'accountId');
     await this.categories.assertUsable(manager, ctx.workspaceId, data.categoryId, data.type);
+    await this.people.assertUsable(manager, ctx.workspaceId, data.personId);
     if (data.settledOn) assertEffectiveDate(data.settledOn, account, 'settledOn');
 
     const { settledOn, ...fields } = data;
@@ -212,6 +225,12 @@ export class TransactionsService {
         throw FinanceErrors.invalidState('Lançamento cancelado não pode ser editado.');
       }
       const { version: _version, ...fields } = data;
+      if (transaction.cardId) {
+        const changed = Object.keys(this.historyLog.diff(transaction, fields));
+        if (changed.some((field) => !RECEIVABLE_EDITABLE.has(field))) {
+          throw FinanceErrors.receivableManagedByCard();
+        }
+      }
       await this.applyChanges(manager, ctx, transaction, fields);
       return this.get(ctx.workspaceId, id, manager);
     });
@@ -229,7 +248,14 @@ export class TransactionsService {
     fields: Partial<
       Pick<
         Transaction,
-        'description' | 'amountCents' | 'categoryId' | 'accountId' | 'date' | 'dueDate' | 'notes'
+        | 'description'
+        | 'amountCents'
+        | 'categoryId'
+        | 'accountId'
+        | 'date'
+        | 'dueDate'
+        | 'notes'
+        | 'personId'
       >
     >,
   ): Promise<void> {
@@ -243,6 +269,9 @@ export class TransactionsService {
         fields.categoryId as string,
         transaction.type,
       );
+    }
+    if (changes.personId) {
+      await this.people.assertUsable(manager, ctx.workspaceId, fields.personId ?? null);
     }
     const active = await this.activeSettlements(manager, transaction.id);
     const settled = active.reduce((sum, item) => sum + item.amountCents, 0);
@@ -321,6 +350,7 @@ export class TransactionsService {
     settlementId: string,
   ): Promise<TransactionDetail> {
     return this.dataSource.transaction(async (manager) => {
+      await this.receivables.lockOrigin(manager, ctx.workspaceId, id);
       const transaction = await this.lock(manager, ctx.workspaceId, id);
       if (transaction.transferId) throw FinanceErrors.feeManagedByTransfer();
       const settlement = await manager.findOne(Settlement, {
@@ -332,6 +362,7 @@ export class TransactionsService {
       await this.undoSettlement(manager, ctx, transaction, settlement);
       transaction.status = 'pending';
       await manager.save(transaction);
+      await this.syncReceivables(manager, ctx, transaction);
       return this.get(ctx.workspaceId, id, manager);
     });
   }
@@ -339,12 +370,14 @@ export class TransactionsService {
   /** Q-13: cancelar estorna todos os pagamentos e mantém o lançamento no histórico. */
   async cancel(ctx: AuthContext, id: string): Promise<TransactionDetail> {
     return this.dataSource.transaction(async (manager) => {
+      await this.receivables.lockOrigin(manager, ctx.workspaceId, id);
       const transaction = await this.lock(manager, ctx.workspaceId, id);
       if (transaction.transferId) throw FinanceErrors.feeManagedByTransfer();
       if (transaction.status === 'canceled') {
         throw FinanceErrors.invalidState('Este lançamento já está cancelado.');
       }
       await this.cancelLocked(manager, ctx, transaction);
+      await this.syncReceivables(manager, ctx, transaction);
       return this.get(ctx.workspaceId, id, manager);
     });
   }
@@ -363,6 +396,7 @@ export class TransactionsService {
     await this.dataSource.transaction(async (manager) => {
       const transaction = await this.lock(manager, ctx.workspaceId, id);
       if (transaction.transferId) throw FinanceErrors.feeManagedByTransfer();
+      if (transaction.cardId) throw FinanceErrors.receivableManagedByCard();
       await this.removeLocked(manager, transaction);
       await this.historyLog.record(manager, ctx, 'transaction', id, 'deleted', {
         description: transaction.description,
@@ -387,6 +421,15 @@ export class TransactionsService {
       if (!exists) throw FinanceErrors.notFoundMasculine('Lançamento');
       return this.historyLog.list(manager, ctx.workspaceId, 'transaction', id);
     });
+  }
+
+  /** Um recebimento desfeito muda quanto crédito das compras cabe em cada receita (Q-32). */
+  private async syncReceivables(
+    manager: EntityManager,
+    ctx: Ctx,
+    { cardId }: Transaction,
+  ): Promise<void> {
+    if (cardId) await this.receivables.sync(manager, ctx, cardId);
   }
 
   /** Trava a linha (FOR UPDATE) antes de liquidar, estornar ou editar (regra 5). */
@@ -475,6 +518,19 @@ export class TransactionsService {
     );
   }
 
+  /** O que a pessoa gastou na fatura: a composição da receita a receber (Q-32). */
+  private async cardItems(
+    manager: EntityManager,
+    row: TransactionRow,
+  ): Promise<TransactionDetail['cardItems']> {
+    if (!row.invoice_id || !row.person) return [];
+    const [result]: { items: TransactionDetail['cardItems'] }[] = await manager.query(
+      `SELECT ${cardItemsJson('$1::uuid', '$2::uuid')} AS items`,
+      [row.invoice_id, row.person.id],
+    );
+    return result?.items ?? [];
+  }
+
   private select(
     manager: EntityManager,
     where: string,
@@ -482,15 +538,17 @@ export class TransactionsService {
   ): Promise<TransactionRow[]> {
     return manager.query(
       `SELECT t.id, t.type, t.description, t.amount_cents, t.status, t.date, t.due_date, t.notes,
-              t.transfer_id, t.version, t.created_at,
+              t.transfer_id, t.card_id, t.invoice_id, t.version, t.created_at,
               COALESCE((SELECT SUM(s.amount_cents) FROM settlements s
                          WHERE s.transaction_id = t.id AND s.reversed_at IS NULL), 0) AS settled,
               ${categoryRefJson('c', 'p')} AS category, ${accountRefJson('a')} AS account,
+              ${personRefJson('pe')} AS person,
               COUNT(*) OVER () AS total
          FROM transactions t
          JOIN categories c ON c.id = t.category_id
          LEFT JOIN categories p ON p.id = c.parent_id
          JOIN accounts a ON a.id = t.account_id
+         LEFT JOIN people pe ON pe.id = t.person_id
         WHERE ${where}`,
       values,
     );
@@ -513,7 +571,10 @@ export class TransactionsService {
       notes: row.notes,
       category: row.category,
       account: row.account,
+      person: row.person,
       transferId: row.transfer_id,
+      cardId: row.card_id,
+      invoiceId: row.invoice_id,
       version: row.version,
       createdAt: row.created_at.toISOString(),
     };

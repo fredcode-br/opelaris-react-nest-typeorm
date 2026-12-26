@@ -15,6 +15,7 @@ import { FinanceModule } from './modules/finance/finance.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { StorageModule } from './modules/storage/storage.module.js';
+import { WhatsAppModule } from './modules/whatsapp/whatsapp.module.js';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { StorageModule } from './modules/storage/storage.module.js';
     }),
     DatabaseModule,
     MailModule,
+    WhatsAppModule,
     StorageModule,
     AuditModule,
     HealthModule,

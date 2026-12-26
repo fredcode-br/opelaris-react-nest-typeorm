@@ -8,6 +8,7 @@ const ROUTES = [
   '/cartoes',
   '/cartoes/recorrentes',
   '/categorias',
+  '/pessoas',
   '/gastos',
   '/planejamento',
   '/configuracoes',

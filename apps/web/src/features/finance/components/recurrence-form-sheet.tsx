@@ -32,6 +32,7 @@ import { formatDate, todayIso } from '../lib/finance-format';
 import { ConfirmDialog } from './confirm-dialog';
 import type { FinanceSheet, PurchaseDraft } from './finance-forms-context';
 import { CardSelect, CategorySelect } from './finance-selects';
+import { PersonField } from './person-field';
 import { RepeatSwitch } from './repeat-switch';
 import { SideSheet } from './side-sheet';
 
@@ -45,6 +46,7 @@ const FIELDS = [
   'endDate',
   'maxOccurrences',
   'notes',
+  'personId',
 ] as const;
 
 type EndMode = 'never' | 'date' | 'count';
@@ -86,6 +88,7 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
           endDate: editing.endDate,
           maxOccurrences: editing.maxOccurrences,
           notes: editing.notes ?? '',
+          personId: editing.person?.id ?? null,
         }
       : {
           cardId: draft.cardId ?? '',
@@ -97,6 +100,7 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
           endDate: null,
           maxOccurrences: null,
           notes: draft.notes ?? '',
+          personId: draft.personId ?? null,
         },
   });
   const { errors, isSubmitting } = form.formState;
@@ -201,6 +205,7 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
                   totalCents: values.amountCents,
                   categoryId: values.categoryId,
                   notes: values.notes,
+                  personId: values.personId,
                   date: values.startDate > today ? today : values.startDate,
                 },
               });
@@ -344,6 +349,19 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
             )}
           </p>
         )}
+        <Controller
+          control={form.control}
+          name="personId"
+          render={({ field }) => (
+            <PersonField
+              value={field.value ?? null}
+              onChange={field.onChange}
+              error={errors.personId?.message}
+              onLeave={onClose}
+              card
+            />
+          )}
+        />
         <FormField label="Observações" error={errors.notes?.message} className="sm:col-span-2">
           {(control) => (
             <Textarea {...control} rows={3} maxLength={1000} {...form.register('notes')} />

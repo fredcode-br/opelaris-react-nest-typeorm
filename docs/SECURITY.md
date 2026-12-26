@@ -42,6 +42,14 @@ Estratégia completa aprovada: `ETAPA_1_PLANEJAMENTO.md` §11.
 | Consentimento explícito (termos e privacidade) com data e versão                                    | `registerSchema`, `users.terms_accepted_at`                     | integração                                     |
 | Cache de dados limpo ao sair; logout propagado entre abas                                           | `AuthProvider`, `auth-session.ts`                               | revisão                                        |
 
+## Implementado (Q-31, lembretes pelo WhatsApp)
+
+| Controle                                                  | Onde                                              | Verificado por            |
+| --------------------------------------------------------- | ------------------------------------------------- | ------------------------- |
+| Só contas liberadas enviam mensagens; demonstrações nunca | `WhatsAppService.isActiveFor`, `RemindersService` | unitário + integração     |
+| Telefone, nome e valores fora dos logs e da auditoria     | `WhatsAppService`, `PeopleService`                | unitário (erro) + revisão |
+| Excluir pessoa ou conta apaga telefone e lembretes        | migration `people`                                | integração                |
+
 ## Próximas etapas
 
 - Etapa 5 em diante: isolamento por workspace com teste de IDOR em todos os endpoints de dados financeiros (CT003).

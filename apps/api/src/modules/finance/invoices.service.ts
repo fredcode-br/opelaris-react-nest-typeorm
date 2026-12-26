@@ -9,6 +9,7 @@ import type {
   InvoicePayment as InvoicePaymentDto,
   InvoicePaymentCreateData,
   InvoiceSummary,
+  PersonRef,
 } from '@opelaris/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { AuthContext } from '../../common/auth/auth-context.js';
@@ -21,7 +22,7 @@ import { HistoryService } from './history.service.js';
 import { InvoiceBook } from './invoice-book.service.js';
 import { LedgerService } from './ledger.service.js';
 import { toCents } from './money.js';
-import { accountRefJson, cardRefJson, categoryRefJson } from './sql.js';
+import { accountRefJson, cardRefJson, categoryRefJson, personRefJson } from './sql.js';
 
 /** Faturas (LR008): consulta, pagamento, estorno de pagamento e encargos. */
 @Injectable()
@@ -67,6 +68,7 @@ export class InvoicesService {
       description: string;
       amount_cents: string;
       category: CategoryRef;
+      person: PersonRef | null;
       purchase_id: string | null;
       purchase_date: string | null;
       installment_number: number | null;
@@ -74,12 +76,13 @@ export class InvoicesService {
       anticipated: boolean;
     }[] = await manager.query(
       `SELECT it.id, it.kind, it.description, it.amount_cents, ${categoryRefJson('c', 'pc')} AS category,
-              it.purchase_id, p.purchase_date, it.installment_number, p.installments_count,
+              ${personRefJson('pe')} AS person, it.purchase_id, p.purchase_date, it.installment_number, p.installments_count,
               it.anticipated_at IS NOT NULL AS anticipated
          FROM invoice_items it
          JOIN categories c ON c.id = it.category_id
          LEFT JOIN categories pc ON pc.id = c.parent_id
          LEFT JOIN purchases p ON p.id = it.purchase_id
+         LEFT JOIN people pe ON pe.id = p.person_id
         WHERE it.invoice_id = $1
         ORDER BY CASE it.kind WHEN 'installment' THEN 0 WHEN 'charge' THEN 1 ELSE 2 END,
                  p.purchase_date, it.created_at`,
@@ -115,6 +118,7 @@ export class InvoicesService {
         description: item.description,
         amountCents: toCents(item.amount_cents),
         category: item.category,
+        person: item.person,
         purchaseId: item.purchase_id,
         purchaseDate: item.purchase_date,
         installmentNumber: item.installment_number,

@@ -6,6 +6,7 @@ const READY = [
   { name: 'Contas', url: '/contas' },
   { name: 'Categorias', url: '/categorias' },
   { name: 'Cartões', url: '/cartoes' },
+  { name: 'Pessoas', url: '/pessoas' },
   { name: 'Gastos por categoria', url: '/gastos' },
   { name: 'Planejamento', url: '/planejamento' },
 ];
@@ -85,6 +86,7 @@ test.describe('Navegação', () => {
       '/contas',
       '/categorias',
       '/cartoes',
+      '/pessoas',
       '/gastos',
       '/planejamento',
       '/configuracoes',

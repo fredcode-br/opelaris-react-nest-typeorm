@@ -132,6 +132,19 @@ export const FinanceErrors = {
     ),
   invalidState: (message: string) =>
     new AppException('INVALID_STATE', message, HttpStatus.CONFLICT),
+  receivableManagedByCard: () =>
+    new AppException(
+      'RECEIVABLE_MANAGED_BY_CARD',
+      'Esta receita soma as compras da pessoa na fatura: valor, descrição, datas e responsável mudam pelas compras. Se a pessoa não vai mais pagar, cancele a receita.',
+      HttpStatus.UNPROCESSABLE_ENTITY,
+    ),
+  receivableNeedsAccount: () =>
+    new AppException(
+      'ACCOUNT_REQUIRED',
+      'Cadastre uma conta antes: é nela que o valor da pessoa será recebido.',
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      [{ path: 'personId', message: 'Cadastre uma conta para receber.' }],
+    ),
   feeManagedByTransfer: () =>
     new AppException(
       'FEE_MANAGED_BY_TRANSFER',
@@ -187,7 +200,7 @@ export const FinanceErrors = {
   purchaseLocked: () =>
     new AppException(
       'PURCHASE_LOCKED',
-      'Esta compra já tem parcela em fatura fechada ou paga (ou crédito/antecipação): só descrição, categoria e observações podem mudar. Para corrigir valor, parcelas, data ou cartão, cancele e lance de novo.',
+      'Esta compra já tem parcela em fatura fechada ou paga (ou crédito/antecipação): só descrição, categoria, pessoa e observações podem mudar. Para corrigir valor, parcelas, data ou cartão, cancele e lance de novo.',
       HttpStatus.UNPROCESSABLE_ENTITY,
     ),
   refundExceeds: (max: number) =>
@@ -290,6 +303,14 @@ export const FinanceErrors = {
       'Este cofrinho já foi usado e não pode ser excluído. Você pode encerrá-lo.',
       HttpStatus.CONFLICT,
     ),
+  personNameInUse: () =>
+    new AppException('NAME_IN_USE', 'Já existe uma pessoa com este nome.', HttpStatus.CONFLICT, [
+      { path: 'name', message: 'Já existe uma pessoa com este nome.' },
+    ]),
+  personInvalid: () =>
+    new AppException('NOT_FOUND', 'Pessoa não encontrada.', HttpStatus.UNPROCESSABLE_ENTITY, [
+      { path: 'personId', message: 'Pessoa não encontrada.' },
+    ]),
   budgetExists: (kind: 'expense_limit' | 'income_goal') =>
     new AppException(
       'BUDGET_EXISTS',

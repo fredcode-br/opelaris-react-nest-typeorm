@@ -135,6 +135,16 @@ function Summary({ purchase }: { purchase: PurchaseDetail }) {
             <MoneyValue cents={purchase.creditedCents} />
           </Row>
         )}
+        {purchase.person && (
+          <Row label="Responsável">
+            {purchase.person.name}
+            {!canceled && (
+              <span className="block text-xs text-muted-foreground">
+                Entra na receita a receber dela, no fechamento de cada fatura
+              </span>
+            )}
+          </Row>
+        )}
         {purchase.notes && <Row label="Observações">{purchase.notes}</Row>}
       </dl>
     </div>
@@ -174,6 +184,7 @@ function Actions({
                 installments: purchase.installmentsCount,
                 categoryId: purchase.category.archived ? null : purchase.category.id,
                 notes: purchase.notes,
+                personId: purchase.person?.id,
               },
             })
           }

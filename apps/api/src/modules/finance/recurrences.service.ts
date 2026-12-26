@@ -5,6 +5,7 @@ import {
   type CategoryRef,
   type HistoryEvent,
   nextOccurrence,
+  type PersonRef,
   type Recurrence as RecurrenceDto,
   type RecurrenceCreateData,
   type RecurrenceDetail,
@@ -20,7 +21,9 @@ import { assertVersion, today } from './finance-dates.js';
 import { FinanceErrors } from './finance-errors.js';
 import { HistoryService } from './history.service.js';
 import { InvoiceBook } from './invoice-book.service.js';
-import { cardRefJson, categoryRefJson } from './sql.js';
+import { PeopleService } from './people.service.js';
+import { ReceivablesService } from './receivables.service.js';
+import { cardRefJson, categoryRefJson, personRefJson } from './sql.js';
 
 /** Início no passado: no máximo um ano (evita lançar anos de cobranças por engano). */
 const MAX_BACKFILL_DAYS = 366;
@@ -39,6 +42,8 @@ export class RecurrencesService {
     private readonly dataSource: DataSource,
     private readonly book: InvoiceBook,
     private readonly categories: CategoriesService,
+    private readonly people: PeopleService,
+    private readonly receivables: ReceivablesService,
     private readonly historyLog: HistoryService,
   ) {}
 
@@ -78,6 +83,8 @@ export class RecurrencesService {
       const card = await this.book.lockCard(manager, ctx.workspaceId, data.cardId);
       if (card.archivedAt) throw FinanceErrors.cardArchived(card.name);
       await this.categories.assertUsable(manager, ctx.workspaceId, data.categoryId, 'expense');
+      await this.people.assertUsable(manager, ctx.workspaceId, data.personId);
+      if (data.personId) await this.receivables.assertAccount(manager, ctx.workspaceId);
       const { confirmOverLimit, ...fields } = data;
       const recurrence = await manager.save(
         manager.create(Recurrence, {
@@ -120,6 +127,10 @@ export class RecurrencesService {
       if (card.archivedAt) throw FinanceErrors.cardArchived(card.name);
       if (data.categoryId !== recurrence.categoryId) {
         await this.categories.assertUsable(manager, ctx.workspaceId, data.categoryId, 'expense');
+      }
+      if (data.personId !== recurrence.personId) {
+        await this.people.assertUsable(manager, ctx.workspaceId, data.personId);
+        if (data.personId) await this.receivables.assertAccount(manager, ctx.workspaceId);
       }
       if (data.maxOccurrences !== null && data.maxOccurrences <= recurrence.launchedCount) {
         throw FinanceErrors.recurrenceCountTooLow(recurrence.launchedCount);
@@ -287,6 +298,7 @@ export class RecurrencesService {
             installments: 1,
             paidOutsideCount: paidOutside,
             notes: recurrence.notes,
+            personId: recurrence.personId,
             status: 'active',
             canceledAt: null,
             recurrenceId: recurrence.id,
@@ -309,6 +321,7 @@ export class RecurrencesService {
           'recurrence_launched',
         );
       }
+      await this.receivables.sync(manager, actor, card.id);
       recurrence.launchedCount += due.length;
       recurrence.nextIndex = (due.at(-1)?.index ?? recurrence.nextIndex) + 1;
     }
@@ -369,12 +382,19 @@ export class RecurrencesService {
     workspaceId: string,
     filters: RecurrenceListQuery & { id?: string },
   ): Promise<RecurrenceDto[]> {
-    const refs: { id: string; card: CardRef; category: CategoryRef }[] = await manager.query(
-      `SELECT r.id, ${cardRefJson('cc')} AS card, ${categoryRefJson('c', 'pc')} AS category
+    const refs: {
+      id: string;
+      card: CardRef;
+      category: CategoryRef;
+      person: PersonRef | null;
+    }[] = await manager.query(
+      `SELECT r.id, ${cardRefJson('cc')} AS card, ${categoryRefJson('c', 'pc')} AS category,
+              ${personRefJson('pe')} AS person
          FROM recurrences r
          JOIN credit_cards cc ON cc.id = r.card_id
          JOIN categories c ON c.id = r.category_id
          LEFT JOIN categories pc ON pc.id = c.parent_id
+         LEFT JOIN people pe ON pe.id = r.person_id
         WHERE r.workspace_id = $1 AND ($2::uuid IS NULL OR r.id = $2)
           AND ($3::uuid IS NULL OR r.card_id = $3) AND ($4::varchar IS NULL OR r.status = $4)
         ORDER BY r.next_date NULLS LAST, lower(r.description), r.id`,
@@ -386,7 +406,7 @@ export class RecurrencesService {
       .where('r.id IN (:...ids)', { ids: refs.map((ref) => ref.id) })
       .getMany();
     const byId = new Map(rows.map((row) => [row.id, row]));
-    return refs.flatMap(({ id, card, category }) => {
+    return refs.flatMap(({ id, card, category, person }) => {
       const row = byId.get(id);
       if (!row) return [];
       return [
@@ -394,6 +414,7 @@ export class RecurrencesService {
           id,
           card,
           category,
+          person,
           description: row.description,
           amountCents: row.amountCents,
           frequency: row.frequency,
