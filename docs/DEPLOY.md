@@ -4,13 +4,14 @@ Um serviço (`Dockerfile` na raiz) serve o app web e a API na mesma origem; um P
 
 ## Configuração do serviço
 
-| Item                | Valor                                                     |
-| ------------------- | --------------------------------------------------------- |
-| Origem              | este repositório, `Dockerfile` da raiz                    |
-| Antes de publicar   | `node dist/database/migrate.js up` (aplica as migrations) |
-| Verificação (saúde) | `/api/v1/health`                                          |
-| Volume              | `/data`                                                   |
-| Réplicas            | 1 (o volume e o limite de tentativas são por instância)   |
+| Item                | Valor                                                          |
+| ------------------- | -------------------------------------------------------------- |
+| Origem              | este repositório, `Dockerfile` da raiz                         |
+| Antes de publicar   | `node dist/database/migrate.js up` (aplica as migrations)      |
+| Região              | `us-east4`, igual à do banco (a mais próxima do Brasil em uso) |
+| Verificação (saúde) | `/api/v1/health`                                               |
+| Volume              | `/data`                                                        |
+| Réplicas            | 1 (o volume e o limite de tentativas são por instância)        |
 
 ## Variáveis
 
@@ -31,6 +32,10 @@ Um serviço (`Dockerfile` na raiz) serve o app web e a API na mesma origem; um P
 O Railway bloqueia SMTP nos planos Free, Trial e Hobby, por isso o envio usa a API HTTPS do Resend. Com `MAIL_TRANSPORT=none` o cadastro e o login funcionam, mas **recuperação de senha, confirmação e troca de e-mail não chegam ao usuário**, embora a tela diga que o e-mail foi enviado.
 
 Para ligar: criar conta no Resend, verificar um domínio próprio, e definir no serviço `RESEND_API_KEY`, `MAIL_FROM` (endereço do domínio verificado) e `MAIL_TRANSPORT=resend`.
+
+## Cuidados
+
+Mudar a região ou reiniciar o banco derruba a conexão por cerca de um minuto. Se uma publicação do serviço rodar nesse intervalo, a migration falha: esperar o banco voltar e publicar de novo.
 
 ## Reverter
 
