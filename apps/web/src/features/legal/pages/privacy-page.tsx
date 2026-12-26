@@ -19,6 +19,10 @@ export default function PrivacyPage() {
           categorias e metas).
         </li>
         <li>
+          Nome e telefone das pessoas que você cadastrar para lembrar de vencimentos. Cadastre só
+          quem concordou em receber as mensagens.
+        </li>
+        <li>
           Dados técnicos de acesso: tipo de navegador e sistema, datas de acesso, para listar seus
           dispositivos conectados e proteger a conta.
         </li>
@@ -35,13 +39,17 @@ export default function PrivacyPage() {
           Comunicação essencial por e-mail: confirmação de endereço, recuperação de senha e avisos
           de segurança.
         </li>
-        <li>O telefone é usado apenas para suporte.</li>
+        <li>O seu telefone é usado apenas para suporte.</li>
+        <li>
+          Lembretes de vencimento pelo WhatsApp às pessoas que você cadastrou, com o seu nome, o
+          valor, o vencimento e a descrição, quando o envio está ligado.
+        </li>
       </ul>
       <h2>Compartilhamento</h2>
       <p>
         Não vendemos nem compartilhamos seus dados para publicidade. Eles são processados apenas por
-        fornecedores necessários para operar o serviço (hospedagem e envio de e-mail), sob obrigação
-        de confidencialidade.
+        fornecedores necessários para operar o serviço (hospedagem, envio de e-mail e WhatsApp), sob
+        obrigação de confidencialidade.
       </p>
       <h2>Cookies</h2>
       <p>

@@ -55,6 +55,12 @@ const appRoutes: RouteObject[] = [
     }),
   },
   {
+    path: 'pessoas',
+    lazy: async () => ({
+      Component: (await import('@/features/finance/pages/people-page')).default,
+    }),
+  },
+  {
     path: 'gastos',
     lazy: async () => ({
       Component: (await import('@/features/planning/pages/spending-page')).default,

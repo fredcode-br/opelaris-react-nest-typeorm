@@ -1,5 +1,6 @@
 import type { FinanceSheet } from './finance-forms-context';
 import { InvoiceDetailSheet } from './invoice-panel';
+import { PersonDetailSheet } from './person-detail-sheet';
 import { PurchaseDetailSheet } from './purchase-detail-sheet';
 import { PurchaseFormSheet } from './purchase-form-sheet';
 import { RecurrenceDetailSheet } from './recurrence-detail-sheet';
@@ -91,6 +92,8 @@ export default function FinanceSheets({ sheet, onClose, onOpen }: FinanceSheetsP
       return (
         <RecurrenceDetailSheet key={sheet.id} id={sheet.id} onClose={onClose} onOpen={onOpen} />
       );
+    case 'person-detail':
+      return <PersonDetailSheet key={sheet.id} id={sheet.id} onClose={onClose} onOpen={onOpen} />;
     case 'invoice-detail':
       return <InvoiceDetailSheet key={sheet.id} id={sheet.id} onClose={onClose} onOpen={onOpen} />;
   }

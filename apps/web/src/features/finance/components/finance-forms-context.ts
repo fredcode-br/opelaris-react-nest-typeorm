@@ -15,6 +15,7 @@ export interface TransactionDraft {
   categoryId?: string | null;
   accountId?: string | null;
   notes?: string | null;
+  personId?: string | null;
 }
 
 export interface TransferDraft {
@@ -35,6 +36,7 @@ export interface PurchaseDraft {
   installments?: number;
   categoryId?: string | null;
   notes?: string | null;
+  personId?: string | null;
   date?: string;
 }
 
@@ -51,7 +53,8 @@ export type FinanceSheet =
   | { kind: 'invoice-detail'; id: string }
   | { kind: 'recurrence-form'; draft: PurchaseDraft }
   | { kind: 'recurrence-edit'; recurrence: RecurrenceDetail }
-  | { kind: 'recurrence-detail'; id: string };
+  | { kind: 'recurrence-detail'; id: string }
+  | { kind: 'person-detail'; id: string };
 
 export interface FinanceFormsValue {
   open: (sheet: FinanceSheet) => void;

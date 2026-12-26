@@ -391,3 +391,15 @@ Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU
 - **Encerrar** resgata o que restar e preserva o histórico; pode ser reaberto. Excluir só vale para cofrinho nunca usado.
 - **Conta arquivada:** permite resgatar e encerrar, não guardar nem criar.
 - **Fora do escopo:** prazo e estimativa mensal (RF119), pausa (RF116), rendimento automático e depósito programado. Rendimento é lançado como receita na conta e depois guardado.
+
+## ADR-067 — Pessoas e lembretes pelo WhatsApp (Q-31)
+
+- **"Quem vai pagar":** lançamento, compra ou assinatura no cartão pode ter uma pessoa. É só uma marcação: saldo, fatura, limite e gastos não mudam. Cada cobrança de uma assinatura herda a pessoa. Em compra já faturada (Q-17), a pessoa ainda pode mudar.
+- **O que é lembrado:** lançamento pendente, pelo valor que falta, no vencimento dele; no cartão, cada parcela no vencimento da fatura em que caiu, menos estornos na mesma fatura. Quitados, cancelados e faturas pagas não geram lembrete.
+- **Limite conhecido:** o sistema não registra se a pessoa já reembolsou uma compra no cartão. Pagar a fatura antes do lembrete encerra a cobrança.
+- **Quando:** `WHATSAPP_REMINDER_DAYS` dias antes (padrão 3), das 9h às 20h de Brasília. Uma mensagem por pessoa e vencimento, com a soma; algo lançado depois, já dentro do prazo, gera outra só com o que é novo. Atrasados não são cobrados.
+- **Agendador:** `setInterval` de 15 minutos no próprio serviço, como na ADR-060. Antes de enviar, lança as assinaturas vencidas do espaço, porque pode não ter havido acesso no dia (ADR-063).
+- **Sem cobrança em dobro:** o registro e a chave de cada cobrança são gravados antes do envio, com a pessoa travada. Sem resposta do WhatsApp, fica "sem confirmação" e não repete. Só recusas (HTTP 4xx) são tentadas de novo, até 3 por dia.
+- **API oficial da Meta (Cloud API):** automatizar o WhatsApp comum viola os termos e pode bloquear o número. Fora de uma conversa aberta, a API só aceita modelo aprovado, então o texto é fixo com cinco variáveis (`DEPLOY.md`). "Enviado" significa aceito pelo WhatsApp; a entrega exigiria webhook, fora do escopo.
+- **Quem pode enviar:** o cadastro é aberto, e as mensagens saem do número e da conta de quem opera. Só contas em `WHATSAPP_ALLOWED_EMAILS` enviam; demonstrações, nunca. Desligado por padrão, e a tela avisa.
+- **Dados de terceiros (LGPD):** excluir a pessoa apaga nome, telefone e lembretes. A auditoria não guarda esses valores, e os logs só trazem status e código do erro.

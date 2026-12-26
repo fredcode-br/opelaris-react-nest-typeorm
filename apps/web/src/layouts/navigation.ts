@@ -8,6 +8,7 @@ import {
   Settings,
   Tags,
   Target,
+  Users,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -25,6 +26,7 @@ export const PRIMARY_NAV: NavItem[] = [
   { to: '/contas', label: 'Contas', icon: Landmark, mobile: 'more' },
   { to: '/categorias', label: 'Categorias', icon: Tags, mobile: 'more' },
   { to: '/cartoes', label: 'Cartões', icon: CreditCard, mobile: 'more' },
+  { to: '/pessoas', label: 'Pessoas', icon: Users, mobile: 'more' },
   { to: '/gastos', label: 'Gastos por categoria', icon: ChartPie, mobile: 'more' },
   { to: '/planejamento', label: 'Planejamento', icon: Target, mobile: 'bar' },
 ];

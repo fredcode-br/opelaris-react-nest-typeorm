@@ -5,6 +5,7 @@ import type {
   PurchaseStatus,
   RecurrenceFrequency,
   RecurrenceStatus,
+  ReminderStatus,
   CategoryType,
   ColorName,
   IconName,
@@ -15,6 +16,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  PrimaryColumn,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
   VersionColumn,
@@ -71,6 +73,7 @@ export class Transaction {
   @Column({ name: 'due_date', type: 'date' }) dueDate!: string;
   @Column({ type: 'varchar', length: 10 }) status!: TransactionStatus;
   @Column({ type: 'varchar', length: 1000, nullable: true }) notes!: string | null;
+  @Column({ name: 'person_id', type: 'uuid', nullable: true }) personId!: string | null;
   @Column({ name: 'transfer_id', type: 'uuid', nullable: true }) transferId!: string | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
@@ -199,6 +202,7 @@ export class Purchase {
   @Column({ name: 'installments_count', type: 'smallint' }) installments!: number;
   @Column({ name: 'paid_outside_count', type: 'smallint' }) paidOutsideCount!: number;
   @Column({ type: 'varchar', length: 1000, nullable: true }) notes!: string | null;
+  @Column({ name: 'person_id', type: 'uuid', nullable: true }) personId!: string | null;
   @Column({ type: 'varchar', length: 10 }) status!: PurchaseStatus;
   @Column({ name: 'canceled_at', type: 'timestamptz', nullable: true }) canceledAt!: Date | null;
   @Column({ name: 'recurrence_id', type: 'uuid', nullable: true }) recurrenceId!: string | null;
@@ -231,6 +235,7 @@ export class Recurrence {
   maxOccurrences!: number | null;
   @Column({ name: 'launched_count', type: 'integer' }) launchedCount!: number;
   @Column({ type: 'varchar', length: 1000, nullable: true }) notes!: string | null;
+  @Column({ name: 'person_id', type: 'uuid', nullable: true }) personId!: string | null;
   @Column({ type: 'varchar', length: 10 }) status!: RecurrenceStatus;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
@@ -319,6 +324,40 @@ export class PiggyBankEntry {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
+/** Quem deve pagar movimentações do usuário (Q-31). */
+@Entity({ name: 'people' })
+export class Person {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'workspace_id', type: 'uuid' }) workspaceId!: string;
+  @Column({ type: 'varchar', length: 80 }) name!: string;
+  @Column({ type: 'varchar', length: 16 }) phone!: string;
+  @Column({ name: 'reminders_enabled', type: 'boolean' }) remindersEnabled!: boolean;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
+  @VersionColumn() version!: number;
+}
+
+/** Lembrete enviado (ou tentado) a uma pessoa sobre um vencimento. */
+@Entity({ name: 'whatsapp_reminders' })
+export class WhatsAppReminder {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'workspace_id', type: 'uuid' }) workspaceId!: string;
+  @Column({ name: 'person_id', type: 'uuid' }) personId!: string;
+  @Column({ name: 'due_date', type: 'date' }) dueDate!: string;
+  @Column({ name: 'amount_cents', type: 'bigint', transformer: centsTransformer })
+  amountCents!: number;
+  @Column({ type: 'varchar', length: 12 }) status!: ReminderStatus;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
+/** Cobrança já lembrada: a chave impede repetir o mesmo vencimento. */
+@Entity({ name: 'whatsapp_reminder_items' })
+export class WhatsAppReminderItem {
+  @PrimaryColumn({ name: 'person_id', type: 'uuid' }) personId!: string;
+  @PrimaryColumn({ name: 'item_key', type: 'varchar', length: 120 }) itemKey!: string;
+  @Column({ name: 'reminder_id', type: 'uuid' }) reminderId!: string;
+}
+
 export const FINANCE_ENTITIES = [
   Account,
   Category,
@@ -337,4 +376,7 @@ export const FINANCE_ENTITIES = [
   Recurrence,
   PiggyBank,
   PiggyBankEntry,
+  Person,
+  WhatsAppReminder,
+  WhatsAppReminderItem,
 ];

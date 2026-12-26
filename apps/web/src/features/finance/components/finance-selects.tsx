@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useAccounts, useCards, useCategories } from '../api/finance-api';
+import { useAccounts, useCards, useCategories, usePeople } from '../api/finance-api';
 import { categoryOptions } from '../lib/category-options';
 
 interface BaseSelectProps {
@@ -140,6 +140,37 @@ export function CardSelect({
             <CategoryIcon icon={card.icon} color={card.color} size="sm" />
             {card.name}
             {card.archived && ' (arquivado)'}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Quem deve pagar (Q-31), opcional. */
+export function PersonSelect({
+  value,
+  onChange,
+  ...props
+}: Omit<BaseSelectProps, 'onChange' | 'placeholder'> & {
+  onChange: (value: string | null) => void;
+}) {
+  const people = usePeople();
+  return (
+    <Select
+      // Sem a lista carregada, o valor atual ainda não tem nome para mostrar.
+      value={people.data ? (value ?? NONE) : ''}
+      onValueChange={(next) => onChange(next === NONE ? null : next)}
+      disabled={props.disabled}
+    >
+      <SelectTrigger {...props} className="w-full">
+        <SelectValue placeholder={people.isError ? 'Não foi possível carregar' : 'Carregando…'} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NONE}>Ninguém</SelectItem>
+        {people.data?.items.map((person) => (
+          <SelectItem key={person.id} value={person.id}>
+            {person.name}
           </SelectItem>
         ))}
       </SelectContent>

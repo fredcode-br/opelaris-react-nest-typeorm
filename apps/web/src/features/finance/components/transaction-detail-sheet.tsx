@@ -180,6 +180,7 @@ function Summary({ transaction }: { transaction: TransactionDetail }) {
             </Row>
           </>
         )}
+        {transaction.person && <Row label="Quem vai pagar">{transaction.person.name}</Row>}
         {transaction.notes && <Row label="Observações">{transaction.notes}</Row>}
       </dl>
     </div>
@@ -246,6 +247,7 @@ function Actions({
               categoryId: transaction.category.archived ? null : transaction.category.id,
               accountId: transaction.account.archived ? null : transaction.account.id,
               notes: transaction.notes,
+              personId: transaction.person?.id,
             },
           })
         }

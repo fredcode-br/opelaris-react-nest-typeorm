@@ -19,6 +19,8 @@ import { InvoiceBook } from './invoice-book.service.js';
 import { InvoicesController } from './invoices.controller.js';
 import { InvoicesService } from './invoices.service.js';
 import { LedgerService } from './ledger.service.js';
+import { PeopleController } from './people.controller.js';
+import { PeopleService } from './people.service.js';
 import { PiggyBanksController } from './piggy-banks.controller.js';
 import { PiggyBanksService } from './piggy-banks.service.js';
 import { PurchasesController } from './purchases.controller.js';
@@ -26,6 +28,7 @@ import { PurchasesService } from './purchases.service.js';
 import { RecurrenceSyncInterceptor } from './recurrence-sync.interceptor.js';
 import { RecurrencesController } from './recurrences.controller.js';
 import { RecurrencesService } from './recurrences.service.js';
+import { RemindersService } from './reminders.service.js';
 import { TransactionsController } from './transactions.controller.js';
 import { TransactionsService } from './transactions.service.js';
 import { TransfersController } from './transfers.controller.js';
@@ -35,7 +38,7 @@ import { TransfersService } from './transfers.service.js';
  * Núcleo financeiro: contas, categorias, receitas/despesas, transferências (Etapa 5),
  * crédito (Etapa 6), planejamento — gastos por categoria, limites e metas (Etapa 7) — e
  * dashboard com previsão e vencimentos (Etapa 8). Compras recorrentes no cartão (LR010, Q-27).
- * Cofrinhos dentro das contas (Q-30).
+ * Cofrinhos dentro das contas (Q-30). Pessoas e lembretes pelo WhatsApp (Q-31).
  */
 @Module({
   imports: [TypeOrmModule.forFeature(FINANCE_ENTITIES)],
@@ -52,6 +55,7 @@ import { TransfersService } from './transfers.service.js';
     DashboardController,
     RecurrencesController,
     PiggyBanksController,
+    PeopleController,
   ],
   providers: [
     LedgerService,
@@ -69,6 +73,8 @@ import { TransfersService } from './transfers.service.js';
     DashboardService,
     RecurrencesService,
     PiggyBanksService,
+    PeopleService,
+    RemindersService,
     { provide: APP_INTERCEPTOR, useClass: RecurrenceSyncInterceptor },
   ],
   exports: [
@@ -81,6 +87,7 @@ import { TransfersService } from './transfers.service.js';
     BudgetsService,
     InvoiceBook,
     PiggyBanksService,
+    PeopleService,
   ],
 })
 export class FinanceModule {}

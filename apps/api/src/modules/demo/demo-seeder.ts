@@ -7,6 +7,7 @@ import {
   dateWithClampedDay,
   DEFAULT_TIMEZONE,
   invoicePaymentCreateSchema,
+  personCreateSchema,
   piggyBankCreateSchema,
   purchaseCreateSchema,
   shiftYearMonth,
@@ -23,6 +24,7 @@ import { BudgetsService } from '../finance/budgets.service.js';
 import { CardsService } from '../finance/cards.service.js';
 import { InvoiceBook } from '../finance/invoice-book.service.js';
 import { InvoicesService } from '../finance/invoices.service.js';
+import { PeopleService } from '../finance/people.service.js';
 import { PiggyBanksService } from '../finance/piggy-banks.service.js';
 import { PurchasesService } from '../finance/purchases.service.js';
 import { TransactionsService } from '../finance/transactions.service.js';
@@ -50,6 +52,7 @@ export class DemoSeeder {
     private readonly book: InvoiceBook,
     private readonly budgets: BudgetsService,
     private readonly piggyBanks: PiggyBanksService,
+    private readonly people: PeopleService,
   ) {}
 
   async seed(ctx: AuthContext): Promise<void> {
@@ -200,8 +203,22 @@ export class DemoSeeder {
       const ym = shiftYearMonth(current, -months);
       return dateWithClampedDay(ym.year, ym.month, value);
     };
+    // Q-31: uma compra feita para outra pessoa. Demonstrações nunca enviam mensagens.
+    const { id: friend } = await this.people.create(
+      ctx,
+      personCreateSchema.parse({ name: 'Ana (exemplo)', phone: '11900000000' }),
+    );
     await this.purchase(ctx, card, 'Geladeira', 360_000, 10, category('Compras'), back(2, 18));
-    await this.purchase(ctx, card, 'Tênis de corrida', 45_000, 3, category('Lazer'), back(1, 9));
+    await this.purchase(
+      ctx,
+      card,
+      'Tênis de corrida',
+      45_000,
+      3,
+      category('Lazer'),
+      back(1, 9),
+      friend,
+    );
     await this.purchase(
       ctx,
       card,
@@ -276,6 +293,7 @@ export class DemoSeeder {
     installments: number,
     categoryId: string,
     date: string,
+    personId: string | null = null,
   ) {
     await this.purchases.create(
       ctx,
@@ -286,6 +304,7 @@ export class DemoSeeder {
         installments,
         categoryId,
         date,
+        personId,
         confirmOverLimit: true,
       }),
     );

@@ -29,6 +29,7 @@ import { formatDate, todayIso } from '../lib/finance-format';
 import { ConfirmDialog } from './confirm-dialog';
 import type { FinanceSheet, PurchaseDraft } from './finance-forms-context';
 import { CardSelect, CategorySelect } from './finance-selects';
+import { PersonField } from './person-field';
 import { RepeatSwitch } from './repeat-switch';
 import { SideSheet } from './side-sheet';
 
@@ -40,6 +41,7 @@ const FIELDS = [
   'installments',
   'categoryId',
   'notes',
+  'personId',
   'paidOutsideCount',
 ] as const;
 
@@ -72,6 +74,7 @@ export function PurchaseFormSheet({ draft, editing, onClose, onOpen }: Props) {
           installments: editing.installmentsCount,
           categoryId: editing.category.id,
           notes: editing.notes ?? '',
+          personId: editing.person?.id ?? null,
           paidOutsideCount: editing.paidOutsideCount,
         }
       : {
@@ -82,6 +85,7 @@ export function PurchaseFormSheet({ draft, editing, onClose, onOpen }: Props) {
           installments: draft.installments ?? 1,
           categoryId: draft.categoryId ?? '',
           notes: draft.notes ?? '',
+          personId: draft.personId ?? null,
           paidOutsideCount: 0,
         },
   });
@@ -152,7 +156,7 @@ export function PurchaseFormSheet({ draft, editing, onClose, onOpen }: Props) {
       title={editing ? 'Editar compra no cartão' : 'Nova compra no cartão'}
       description={
         locked
-          ? 'Esta compra já tem parcela em fatura fechada ou paga: só descrição, categoria e observações podem mudar. Para corrigir o resto, cancele e lance de novo.'
+          ? 'Esta compra já tem parcela em fatura fechada ou paga: só descrição, categoria, pessoa e observações podem mudar. Para corrigir o resto, cancele e lance de novo.'
           : 'A compra não sai do saldo da conta agora: entra na fatura do cartão.'
       }
       onClose={onClose}
@@ -189,6 +193,7 @@ export function PurchaseFormSheet({ draft, editing, onClose, onOpen }: Props) {
                   totalCents: values.totalCents,
                   categoryId: values.categoryId,
                   notes: values.notes,
+                  personId: values.personId,
                   date: values.date,
                 },
               });
@@ -335,6 +340,18 @@ export function PurchaseFormSheet({ draft, editing, onClose, onOpen }: Props) {
           </FormField>
         )}
 
+        <Controller
+          control={form.control}
+          name="personId"
+          render={({ field }) => (
+            <PersonField
+              value={field.value ?? null}
+              onChange={field.onChange}
+              error={errors.personId?.message}
+              onLeave={onClose}
+            />
+          )}
+        />
         <FormField label="Observações" error={errors.notes?.message} className="sm:col-span-2">
           {(control) => (
             <Textarea {...control} rows={3} maxLength={1000} {...form.register('notes')} />

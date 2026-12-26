@@ -187,7 +187,7 @@ export const FinanceErrors = {
   purchaseLocked: () =>
     new AppException(
       'PURCHASE_LOCKED',
-      'Esta compra já tem parcela em fatura fechada ou paga (ou crédito/antecipação): só descrição, categoria e observações podem mudar. Para corrigir valor, parcelas, data ou cartão, cancele e lance de novo.',
+      'Esta compra já tem parcela em fatura fechada ou paga (ou crédito/antecipação): só descrição, categoria, pessoa e observações podem mudar. Para corrigir valor, parcelas, data ou cartão, cancele e lance de novo.',
       HttpStatus.UNPROCESSABLE_ENTITY,
     ),
   refundExceeds: (max: number) =>
@@ -290,6 +290,14 @@ export const FinanceErrors = {
       'Este cofrinho já foi usado e não pode ser excluído. Você pode encerrá-lo.',
       HttpStatus.CONFLICT,
     ),
+  personNameInUse: () =>
+    new AppException('NAME_IN_USE', 'Já existe uma pessoa com este nome.', HttpStatus.CONFLICT, [
+      { path: 'name', message: 'Já existe uma pessoa com este nome.' },
+    ]),
+  personInvalid: () =>
+    new AppException('NOT_FOUND', 'Pessoa não encontrada.', HttpStatus.UNPROCESSABLE_ENTITY, [
+      { path: 'personId', message: 'Pessoa não encontrada.' },
+    ]),
   budgetExists: (kind: 'expense_limit' | 'income_goal') =>
     new AppException(
       'BUDGET_EXISTS',

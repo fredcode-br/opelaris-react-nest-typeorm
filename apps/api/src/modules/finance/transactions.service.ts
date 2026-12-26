@@ -21,7 +21,8 @@ import { FinanceErrors } from './finance-errors.js';
 import { HistoryService } from './history.service.js';
 import { LedgerService } from './ledger.service.js';
 import { toCents } from './money.js';
-import { accountRefJson, categoryRefJson, SqlParams } from './sql.js';
+import { PeopleService } from './people.service.js';
+import { accountRefJson, categoryRefJson, personRefJson, SqlParams } from './sql.js';
 
 type Ctx = Pick<AuthContext, 'workspaceId' | 'userId'>;
 
@@ -44,6 +45,7 @@ interface TransactionRow {
   notes: string | null;
   category: TransactionDto['category'];
   account: TransactionDto['account'];
+  person: TransactionDto['person'];
   transfer_id: string | null;
   version: number;
   created_at: Date;
@@ -66,6 +68,7 @@ export class TransactionsService {
     private readonly ledger: LedgerService,
     private readonly accounts: AccountsService,
     private readonly categories: CategoriesService,
+    private readonly people: PeopleService,
     private readonly historyLog: HistoryService,
   ) {}
 
@@ -157,6 +160,7 @@ export class TransactionsService {
         date: data.date,
         dueDate: data.dueDate,
         notes: data.notes,
+        personId: data.personId,
         transferId: null,
         settledOn: data.settledOn,
       });
@@ -179,6 +183,7 @@ export class TransactionsService {
     const account = await this.accounts.load(manager, ctx.workspaceId, data.accountId);
     assertActive(account, 'accountId');
     await this.categories.assertUsable(manager, ctx.workspaceId, data.categoryId, data.type);
+    await this.people.assertUsable(manager, ctx.workspaceId, data.personId);
     if (data.settledOn) assertEffectiveDate(data.settledOn, account, 'settledOn');
 
     const { settledOn, ...fields } = data;
@@ -229,7 +234,14 @@ export class TransactionsService {
     fields: Partial<
       Pick<
         Transaction,
-        'description' | 'amountCents' | 'categoryId' | 'accountId' | 'date' | 'dueDate' | 'notes'
+        | 'description'
+        | 'amountCents'
+        | 'categoryId'
+        | 'accountId'
+        | 'date'
+        | 'dueDate'
+        | 'notes'
+        | 'personId'
       >
     >,
   ): Promise<void> {
@@ -243,6 +255,9 @@ export class TransactionsService {
         fields.categoryId as string,
         transaction.type,
       );
+    }
+    if (changes.personId) {
+      await this.people.assertUsable(manager, ctx.workspaceId, fields.personId ?? null);
     }
     const active = await this.activeSettlements(manager, transaction.id);
     const settled = active.reduce((sum, item) => sum + item.amountCents, 0);
@@ -486,11 +501,13 @@ export class TransactionsService {
               COALESCE((SELECT SUM(s.amount_cents) FROM settlements s
                          WHERE s.transaction_id = t.id AND s.reversed_at IS NULL), 0) AS settled,
               ${categoryRefJson('c', 'p')} AS category, ${accountRefJson('a')} AS account,
+              ${personRefJson('pe')} AS person,
               COUNT(*) OVER () AS total
          FROM transactions t
          JOIN categories c ON c.id = t.category_id
          LEFT JOIN categories p ON p.id = c.parent_id
          JOIN accounts a ON a.id = t.account_id
+         LEFT JOIN people pe ON pe.id = t.person_id
         WHERE ${where}`,
       values,
     );
@@ -513,6 +530,7 @@ export class TransactionsService {
       notes: row.notes,
       category: row.category,
       account: row.account,
+      person: row.person,
       transferId: row.transfer_id,
       version: row.version,
       createdAt: row.created_at.toISOString(),

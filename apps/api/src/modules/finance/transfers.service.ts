@@ -361,6 +361,7 @@ export class TransfersService {
       date: transfer.date,
       dueDate: transfer.date,
       notes: null,
+      personId: null,
       transferId: transfer.id,
       settledOn: completed ? transfer.date : null,
     });

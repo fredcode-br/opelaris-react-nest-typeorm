@@ -10,6 +10,7 @@ import type {
   TransactionStatus,
   TransferStatus,
 } from '../schemas/finance.js';
+import type { PersonRef } from './people.js';
 
 export interface AccountRef {
   id: string;
@@ -126,6 +127,8 @@ export interface Transaction {
   notes: string | null;
   category: CategoryRef;
   account: AccountRef;
+  /** Quem deve pagar (Q-31). */
+  person: PersonRef | null;
   /** Tarifa de transferência: id da transferência vinculada (RF045). */
   transferId: string | null;
   version: number;
@@ -335,6 +338,8 @@ export interface Purchase {
   id: string;
   card: CardRef;
   category: CategoryRef;
+  /** Quem deve pagar (Q-31). */
+  person: PersonRef | null;
   description: string;
   totalCents: number;
   date: string;

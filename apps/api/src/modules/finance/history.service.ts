@@ -13,7 +13,8 @@ export type FinanceEntity =
   | 'invoice'
   | 'budget'
   | 'recurrence'
-  | 'piggy_bank';
+  | 'piggy_bank'
+  | 'person';
 
 /** Valor anterior e novo de um campo alterado. */
 export type FieldChange = { from: unknown; to: unknown };
@@ -49,6 +50,7 @@ const FIELD_LABELS: Record<string, string> = {
   endDate: 'data de término',
   maxOccurrences: 'quantidade de cobranças',
   targetCents: 'objetivo',
+  personId: 'pessoa',
 };
 
 const MONEY_FIELDS = new Set([
@@ -77,6 +79,7 @@ const FEMININE_FIELDS = new Set([
   'parentId',
   'frequency',
   'maxOccurrences',
+  'personId',
 ]);
 const changedWord = (field: string) =>
   field === 'notes' ? 'alteradas' : FEMININE_FIELDS.has(field) ? 'alterada' : 'alterado';

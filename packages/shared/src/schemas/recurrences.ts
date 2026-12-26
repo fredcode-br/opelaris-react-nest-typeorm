@@ -30,6 +30,8 @@ const recurrenceFields = {
     .max(1000, { message: 'Use até 1000 caracteres.' })
     .nullish()
     .transform((value) => value || null),
+  /** Q-31: vai para cada compra lançada. */
+  personId: uuidSchema.nullish().transform((value) => value ?? null),
   frequency: z.enum(RECURRENCE_FREQUENCIES, { message: 'Escolha a frequência.' }),
   /** RF097: término por data ou por quantidade, os dois opcionais (no máximo um). */
   endDate: isoDateSchema.nullish().transform((value) => value ?? null),

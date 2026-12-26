@@ -8,6 +8,10 @@ export const categoryRefJson = (alias: string, parentAlias: string) =>
 export const cardRefJson = (alias: string) =>
   `json_build_object('id', ${alias}.id, 'name', ${alias}.name, 'color', ${alias}.color, 'icon', ${alias}.icon, 'archived', ${alias}.archived_at IS NOT NULL)`;
 
+/** Nulo sem pessoa (LEFT JOIN). */
+export const personRefJson = (alias: string) =>
+  `CASE WHEN ${alias}.id IS NOT NULL THEN json_build_object('id', ${alias}.id, 'name', ${alias}.name) END`;
+
 /** Escapa curingas do LIKE para pesquisar o texto como digitado. */
 export const escapeLike = (value: string) => value.replace(/[\\%_]/g, (match) => `\\${match}`);
 

@@ -194,6 +194,8 @@ const transactionFields = {
   /** Vencimento: define o atraso (RF038). */
   dueDate: isoDateSchema,
   notes: optionalText(1000),
+  /** Quem deve pagar (Q-31); recebe lembrete antes do vencimento. */
+  personId: uuidSchema.nullish().transform((value) => value ?? null),
 };
 
 export const transactionCreateSchema = z.object({
@@ -369,6 +371,8 @@ const purchaseFields = {
   installments: installmentsSchema,
   categoryId: uuidSchema,
   notes: optionalText(1000),
+  /** Quem deve pagar (Q-31); recebe lembrete antes do vencimento. */
+  personId: uuidSchema.nullish().transform((value) => value ?? null),
   /** Q-18: parcelas já pagas antes de usar o Opelaris (as primeiras). */
   paidOutsideCount: z.number().int().min(0).default(0),
   /** UC004: compra acima do limite disponível só com confirmação. */

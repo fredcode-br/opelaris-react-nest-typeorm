@@ -6,6 +6,7 @@ import {
   type HistoryEvent,
   type InstallmentStatus,
   type InvoiceSummary,
+  type PersonRef,
   type Purchase as PurchaseDto,
   type PurchaseAnticipateData,
   type PurchaseCreateData,
@@ -24,13 +25,15 @@ import { FinanceErrors } from './finance-errors.js';
 import { HistoryService } from './history.service.js';
 import { InvoiceBook } from './invoice-book.service.js';
 import { toCents } from './money.js';
-import { cardRefJson, categoryRefJson, escapeLike, SqlParams } from './sql.js';
+import { PeopleService } from './people.service.js';
+import { cardRefJson, categoryRefJson, escapeLike, personRefJson, SqlParams } from './sql.js';
 
 interface PurchaseRow {
   id: string;
   card_id: string;
   card: CardRef;
   category: CategoryRef;
+  person: PersonRef | null;
   description: string;
   total_cents: string;
   purchase_date: string;
@@ -70,6 +73,7 @@ export class PurchasesService {
     private readonly dataSource: DataSource,
     private readonly book: InvoiceBook,
     private readonly categories: CategoriesService,
+    private readonly people: PeopleService,
     private readonly historyLog: HistoryService,
   ) {}
 
@@ -129,6 +133,7 @@ export class PurchasesService {
       await this.assertPurchase(manager, ctx.workspaceId, card, data);
       const amounts = splitInstallments(data.totalCents, data.installments);
       await this.assertLimit(manager, card, amounts, data.paidOutsideCount, data.confirmOverLimit);
+      await this.people.assertUsable(manager, ctx.workspaceId, data.personId);
 
       const purchase = await manager.save(
         manager.create(Purchase, {
@@ -141,6 +146,7 @@ export class PurchasesService {
           installments: data.installments,
           paidOutsideCount: data.paidOutsideCount,
           notes: data.notes,
+          personId: data.personId,
           status: 'active',
           canceledAt: null,
         }),
@@ -161,7 +167,7 @@ export class PurchasesService {
 
   /**
    * Q-17 / RF090: com parcela em fatura fechada ou paga (ou crédito/antecipação), só
-   * descrição, categoria e observações mudam. Sem isso, a compra é refeita por inteiro.
+   * descrição, categoria, pessoa e observações mudam. Sem isso, a compra é refeita por inteiro.
    */
   async update(ctx: AuthContext, id: string, data: PurchaseUpdateData): Promise<PurchaseDetail> {
     return this.dataSource.transaction(async (manager) => {
@@ -177,6 +183,9 @@ export class PurchasesService {
       const structural = STRUCTURAL_FIELDS.some((field) => field in changes);
       if (Object.keys(changes).length === 0) return this.get(ctx.workspaceId, id, manager);
 
+      if ('personId' in changes) {
+        await this.people.assertUsable(manager, ctx.workspaceId, data.personId);
+      }
       if (structural) {
         const detail = await this.get(ctx.workspaceId, id, manager);
         if (detail.locked) throw FinanceErrors.purchaseLocked();
@@ -438,12 +447,14 @@ export class PurchasesService {
   private select(manager: EntityManager, tail: string, values: unknown[]): Promise<PurchaseRow[]> {
     return manager.query(
       `SELECT p.id, p.card_id, ${cardRefJson('cc')} AS card, ${categoryRefJson('c', 'pc')} AS category,
+              ${personRefJson('pe')} AS person,
               p.description, p.total_cents, p.purchase_date, p.installments_count,
               p.paid_outside_count, p.notes, p.status, p.recurrence_id, p.version, COUNT(*) OVER () AS total
          FROM purchases p
          JOIN credit_cards cc ON cc.id = p.card_id
          JOIN categories c ON c.id = p.category_id
          LEFT JOIN categories pc ON pc.id = c.parent_id
+         LEFT JOIN people pe ON pe.id = p.person_id
         ${tail}`,
       values,
     );
@@ -524,6 +535,7 @@ export class PurchasesService {
         id: row.id,
         card: row.card,
         category: row.category,
+        person: row.person,
         description: row.description,
         totalCents: toCents(row.total_cents),
         date: row.purchase_date,

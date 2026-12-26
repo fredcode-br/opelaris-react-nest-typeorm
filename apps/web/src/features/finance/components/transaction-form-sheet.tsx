@@ -22,6 +22,7 @@ import { useCreateTransaction, useUpdateTransaction } from '../api/finance-api';
 import { todayIso } from '../lib/finance-format';
 import type { TransactionDraft } from './finance-forms-context';
 import { AccountSelect, CategorySelect } from './finance-selects';
+import { PersonField } from './person-field';
 import { SideSheet } from './side-sheet';
 
 const FIELDS = [
@@ -33,6 +34,7 @@ const FIELDS = [
   'date',
   'dueDate',
   'notes',
+  'personId',
   'settledOn',
 ] as const;
 
@@ -60,6 +62,7 @@ export function TransactionFormSheet({ draft, editing, onClose }: Props) {
           date: editing.date,
           dueDate: editing.dueDate,
           notes: editing.notes ?? '',
+          personId: editing.person?.id ?? null,
           settledOn: null,
         }
       : {
@@ -71,6 +74,7 @@ export function TransactionFormSheet({ draft, editing, onClose }: Props) {
           date: today,
           dueDate: today,
           notes: draft.notes ?? '',
+          personId: draft.personId ?? null,
           settledOn: null,
         },
   });
@@ -251,6 +255,18 @@ export function TransactionFormSheet({ draft, editing, onClose }: Props) {
           </div>
         )}
 
+        <Controller
+          control={form.control}
+          name="personId"
+          render={({ field }) => (
+            <PersonField
+              value={field.value ?? null}
+              onChange={field.onChange}
+              error={errors.personId?.message}
+              onLeave={onClose}
+            />
+          )}
+        />
         <FormField label="Observações" error={errors.notes?.message} className="sm:col-span-2">
           {(control) => (
             <Textarea {...control} rows={3} maxLength={1000} {...form.register('notes')} />
