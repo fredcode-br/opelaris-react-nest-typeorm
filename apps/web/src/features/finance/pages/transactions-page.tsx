@@ -20,6 +20,7 @@ import {
 import { useState } from 'react';
 import { CategoryIcon } from '@/components/data/category-icon';
 import { type DataColumn, DataTable, Pagination } from '@/components/data/data-table';
+import { FilterPanel } from '@/components/data/filter-panel';
 import { PeriodPicker } from '@/components/data/period-picker';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
@@ -133,11 +134,11 @@ export default function TransactionsPage() {
       />
       <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <TabsList>
+          <TabsList className="w-full sm:w-fit">
             <TabsTrigger value="transactions">Receitas e despesas</TabsTrigger>
             <TabsTrigger value="transfers">Transferências</TabsTrigger>
           </TabsList>
-          <PeriodPicker value={period} onChange={setPeriod} />
+          <PeriodPicker value={period} onChange={setPeriod} className="w-full sm:w-auto" />
         </div>
         <TabsContent value="transactions" className="mt-4">
           <TransactionsTab period={period} />
@@ -183,6 +184,7 @@ function TransactionsTab({ period }: { period: YearMonth }) {
     setPage(1);
   };
   const hasFilters = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
+  const hasPanelFilters = JSON.stringify({ ...filters, q: '' }) !== JSON.stringify(EMPTY_FILTERS);
 
   const columns: DataColumn<Transaction>[] = [
     { id: 'date', header: 'Data', className: 'w-28', cell: (row) => formatDate(row.date) },
@@ -203,21 +205,26 @@ function TransactionsTab({ period }: { period: YearMonth }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative sm:col-span-2">
-          <Search
-            aria-hidden
-            className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            type="search"
-            placeholder="Pesquisar na descrição e observações"
-            aria-label="Pesquisar lançamentos"
-            className="pl-9"
-            value={filters.q}
-            onChange={(event) => set('q', event.target.value)}
-          />
-        </div>
+      <FilterPanel
+        label="Filtros de lançamentos"
+        active={hasPanelFilters}
+        search={
+          <div className="relative">
+            <Search
+              aria-hidden
+              className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              type="search"
+              placeholder="Pesquisar na descrição e observações"
+              aria-label="Pesquisar lançamentos"
+              className="pl-9"
+              value={filters.q}
+              onChange={(event) => set('q', event.target.value)}
+            />
+          </div>
+        }
+      >
         <Select
           value={filters.type ?? ALL}
           onValueChange={(value) => set('type', value === ALL ? null : (value as CategoryType))}
@@ -295,7 +302,7 @@ function TransactionsTab({ period }: { period: YearMonth }) {
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </FilterPanel>
       {(hasFilters || invalidRange) && (
         <div className="flex flex-wrap items-center gap-3">
           {invalidRange && (
@@ -392,7 +399,7 @@ function Description({ transaction }: { transaction: Transaction }) {
         >
           {transaction.description}
         </span>
-        <span className="block truncate text-xs text-muted-foreground">
+        <span className="block text-xs text-muted-foreground">
           {[transaction.category.parentName, transaction.category.name].filter(Boolean).join(' › ')}
           {transaction.transferId && ' · Tarifa de transferência'}
         </span>
@@ -462,7 +469,7 @@ function TransfersTab({ period }: { period: YearMonth }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="w-56">
+        <div className="w-full sm:w-56">
           <AccountSelect
             aria-label="Conta"
             placeholder="Todas as contas"
@@ -480,7 +487,7 @@ function TransfersTab({ period }: { period: YearMonth }) {
             setPage(1);
           }}
         >
-          <SelectTrigger aria-label="Situação" className="w-48">
+          <SelectTrigger aria-label="Situação" className="w-full sm:w-48">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

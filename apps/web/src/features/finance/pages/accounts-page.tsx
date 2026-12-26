@@ -64,22 +64,27 @@ export default function AccountsPage() {
   const renderCard = (account: Account) => (
     <li key={account.id} className="flex items-center gap-3 rounded-xl border bg-card p-4">
       <CategoryIcon icon={account.icon} color={account.color} size="lg" />
-      <Link
-        to={`/contas/${account.id}`}
-        className="min-w-0 flex-1 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/70"
-      >
-        <span className="block truncate font-medium">{account.name}</span>
-        <span className="block truncate text-sm text-muted-foreground">
-          {ACCOUNT_TYPE_LABELS[account.type]}
-          {account.institution && ` · ${account.institution}`}
-        </span>
-      </Link>
-      <div className="text-right">
-        <span className="sr-only">Saldo:</span>
-        <MoneyValue
-          cents={account.balanceCents}
-          className={account.balanceCents < 0 ? 'font-semibold text-destructive' : 'font-semibold'}
-        />
+      {/* Sem largura para os dois, o saldo desce para baixo do nome. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
+        <Link
+          to={`/contas/${account.id}`}
+          className="min-w-0 flex-1 basis-32 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/70"
+        >
+          <span className="block truncate font-medium">{account.name}</span>
+          <span className="block text-sm text-muted-foreground">
+            {ACCOUNT_TYPE_LABELS[account.type]}
+            {account.institution && ` · ${account.institution}`}
+          </span>
+        </Link>
+        <div className="text-right">
+          <span className="sr-only">Saldo:</span>
+          <MoneyValue
+            cents={account.balanceCents}
+            className={
+              account.balanceCents < 0 ? 'font-semibold text-destructive' : 'font-semibold'
+            }
+          />
+        </div>
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -188,7 +193,9 @@ export default function AccountsPage() {
             {active.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nenhuma conta ativa.</p>
             ) : (
-              <ul className="grid gap-3 lg:grid-cols-2">{active.map(renderCard)}</ul>
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 xl:grid-cols-2">
+                {active.map(renderCard)}
+              </ul>
             )}
           </section>
           {archived.length > 0 && (
@@ -196,7 +203,9 @@ export default function AccountsPage() {
               <h2 id="archived-accounts" className="text-lg font-semibold text-muted-foreground">
                 Arquivadas
               </h2>
-              <ul className="grid gap-3 opacity-80 lg:grid-cols-2">{archived.map(renderCard)}</ul>
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 opacity-80 xl:grid-cols-2">
+                {archived.map(renderCard)}
+              </ul>
             </section>
           )}
         </>

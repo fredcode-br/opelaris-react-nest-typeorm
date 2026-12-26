@@ -38,7 +38,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
   return (
     <aside
       className={cn(
-        'fixed inset-y-0 left-0 z-30 hidden flex-col border-r bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-(--ease-standard) md:flex',
+        'fixed inset-y-0 left-[env(safe-area-inset-left)] z-30 hidden flex-col border-r bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-(--ease-standard) md:flex',
         collapsed ? 'w-18' : 'w-64',
       )}
     >

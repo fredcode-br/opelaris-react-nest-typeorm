@@ -127,6 +127,16 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 - **Corrigido de passagem:** um link válido de confirmação de e-mail ou de nova senha às vezes aparecia como "inválido ou expirado" (defeito da Etapa 4: o código era apagado do endereço durante a renderização); agora com teste.
 - **Corrigido de passagem:** excluir categoria reclassificando gravava o histórico dos lançamentos sem identificação e contava errado.
 
+### Responsividade revisada em 26/12/2026 ✅
+
+- Todas as telas conferidas com os dados da demonstração, de 320 a 1440 px, e os diálogos também no celular deitado.
+- **Rolagem lateral corrigida** em Contas, Gastos por categoria, Início, Cartão e Recorrentes. Os testes antigos não pegavam porque usavam contas vazias; `e2e/responsive.spec.ts` usa a demonstração.
+- **Planejamento:** o nome da categoria sumia no celular; agora aparece inteiro.
+- **Valores cortados** nos indicadores de Cartões e Planejamento no tablet; corrigidos.
+- **Diálogos** maiores que a tela no celular deitado; agora rolam por dentro.
+- **Filtros** de Movimentações e de compras do cartão recolhidos no celular, como na tela inicial.
+- **Tablet:** o menu lateral começa recolhido, até a pessoa escolher.
+
 ## Em andamento
 
 Etapa 9: publicação no Railway (`DEPLOY.md`, ADR-065). As revisões de segurança, desempenho e usabilidade da etapa ainda não foram feitas.

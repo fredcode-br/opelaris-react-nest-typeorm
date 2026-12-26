@@ -81,8 +81,8 @@ export function BudgetProgress(props: BudgetProgressProps) {
 
   return (
     <div className={cn('space-y-2', className)}>
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="truncate font-medium">{label}</span>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="max-w-full truncate font-medium">{label}</span>
         <span className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">
           {formatBRL(actualCents)} de {formatBRL(plannedCents)}
         </span>

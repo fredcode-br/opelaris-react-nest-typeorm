@@ -76,7 +76,7 @@ export default function CardsPage() {
           className="min-w-0 flex-1 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/70"
         >
           <span className="block truncate font-medium">{card.name}</span>
-          <span className="block truncate text-sm text-muted-foreground">
+          <span className="block text-sm text-muted-foreground">
             {[card.institution, CARD_BRAND_LABELS[card.brand]].filter(Boolean).join(' · ')}
           </span>
         </Link>
@@ -205,7 +205,7 @@ export default function CardsPage() {
         />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-3 md:max-lg:grid-cols-1">
             <KpiCard
               label="Limite total"
               icon={CreditCard}

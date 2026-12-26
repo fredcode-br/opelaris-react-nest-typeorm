@@ -86,7 +86,7 @@ export default function RecurrencesPage() {
         <Skeleton className="h-64 w-full" />
       ) : (
         <Tabs value={tab} onValueChange={(value) => setTab(value as RecurrenceStatus)}>
-          <TabsList>
+          <TabsList className="w-full sm:w-fit">
             {TABS.map(({ status, label }) => (
               <TabsTrigger key={status} value={status}>
                 {label} ({items.filter((item) => item.status === status).length})

@@ -12,7 +12,7 @@ Estratégia aprovada: `ETAPA_1_PLANEJAMENTO.md` §17.
 
 Integração: usa `DATABASE_URL_TEST` (nome obrigatoriamente terminado em `_test`); o setup global aplica, reverte todas e reaplica as migrations antes da suíte.
 
-## Resultados da última execução (23/12/2026)
+## Resultados da última execução (26/12/2026)
 
 | Suíte                       | Resultado                                                                                        |
 | --------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -20,7 +20,7 @@ Integração: usa `DATABASE_URL_TEST` (nome obrigatoriamente terminado em `_test
 | api (unitários)             | ✅ 21/21                                                                                         |
 | web (unitários/componentes) | ✅ 64/64                                                                                         |
 | Integração API + PostgreSQL | ✅ 118/118                                                                                       |
-| E2E (desktop + mobile)      | ✅ 118/118 + 4 ignorados por dispositivo (testes só de desktop ou só de celular), com a API real |
+| E2E (desktop + mobile)      | ✅ 126/126 + 4 ignorados por dispositivo (testes só de desktop ou só de celular), com a API real |
 
 No mesmo dia, execuções anteriores dos E2E com 3 a 6 navegadores tiveram falhas: por tempo esgotado (disputa de CPU, notebook na bateria e uma suspensão do Windows) e por um defeito real no link de e-mail, já corrigido. Causas e medidas: ADR-064 e P-12.
 
@@ -37,6 +37,7 @@ O `setup.ts` da web simula `matchMedia` (tema e breakpoints) e `ResizeObserver` 
 | RN014 / RNF004 — sem ponto flutuante                                                                                 | `money.test.ts` (parseBRL 0,10 + 0,20)                                                                                      | ✅ (utilitário)                     |
 | RN022 / RN026 — dia inexistente → último dia                                                                         | `dates.test.ts`                                                                                                             | ✅ (utilitário)                     |
 | RNF001 — sem rolagem horizontal em 360 px                                                                            | `e2e/navigation.spec.ts` (Início, Movimentações, Contas, Categorias, Cartões, Gastos, Planejamento, Configurações, galeria) | ✅                                  |
+| RNF001 — telas com dados de 360 a 1024 px, diálogos no celular deitado                                               | `e2e/responsive.spec.ts`                                                                                                    | ✅                                  |
 | RNF001 — WCAG A/AA (axe), temas claro e escuro                                                                       | `e2e/accessibility.spec.ts` (9 rotas do app × 2 temas × 2 dispositivos)                                                     | ✅                                  |
 | RNF001 — teclado (pular para o conteúdo)                                                                             | `e2e/navigation.spec.ts`, `app-layout.test.tsx`                                                                             | ✅                                  |
 | RNF004 — valor digitado sem ponto flutuante                                                                          | `money-input.test.tsx`                                                                                                      | ✅                                  |

@@ -24,7 +24,7 @@ export function SideSheet({ title, description, onClose, children, footer }: Sid
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side={isMobile ? 'bottom' : 'right'}
-        className="flex max-h-[92dvh] flex-col gap-0 rounded-t-2xl sm:max-w-lg md:max-h-none md:rounded-none"
+        className="flex max-h-[92dvh] flex-col gap-0 rounded-t-2xl md:max-h-none md:max-w-lg md:rounded-none"
       >
         <SheetHeader className="border-b">
           <SheetTitle>{title}</SheetTitle>

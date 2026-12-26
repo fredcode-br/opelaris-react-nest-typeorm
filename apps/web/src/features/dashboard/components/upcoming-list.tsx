@@ -97,7 +97,7 @@ export function UpcomingList({ accountId }: { accountId?: string }) {
                     <span className="block truncate font-medium">{item.description}</span>
                     <span
                       className={cn(
-                        'block truncate text-sm',
+                        'block text-sm',
                         item.overdue ? 'font-medium text-destructive' : 'text-muted-foreground',
                       )}
                     >

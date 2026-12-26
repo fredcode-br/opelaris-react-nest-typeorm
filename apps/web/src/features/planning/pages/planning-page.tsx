@@ -274,7 +274,7 @@ export default function PlanningPage() {
               }
             />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {data.expenseLimits.length > 0 && (
                 <>
                   <KpiCard label="Limites do mês" valueCents={data.totals.expense.plannedCents} />

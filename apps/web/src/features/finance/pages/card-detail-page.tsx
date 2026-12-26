@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { CategoryIcon } from '@/components/data/category-icon';
 import { type DataColumn, DataTable, Pagination } from '@/components/data/data-table';
+import { FilterPanel } from '@/components/data/filter-panel';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { StatusBadge } from '@/components/feedback/status-badge';
@@ -154,7 +155,7 @@ function Invoices({ cardId, currentClosing }: { cardId: string; currentClosing: 
           Faturas
         </h2>
         {invoice && (
-          <div className="flex items-center gap-1">
+          <div className="flex w-full items-center gap-1 sm:w-auto">
             <Button
               variant="outline"
               size="icon"
@@ -165,7 +166,7 @@ function Invoices({ cardId, currentClosing }: { cardId: string; currentClosing: 
               <ChevronLeft aria-hidden />
             </Button>
             <Select value={invoice.closingDate} onValueChange={(value) => setSelected(value)}>
-              <SelectTrigger aria-label="Escolher fatura" className="w-52">
+              <SelectTrigger aria-label="Escolher fatura" className="min-w-0 flex-1 sm:w-52">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -259,6 +260,7 @@ function Purchases({ cardId }: { cardId: string }) {
     setPage(1);
   };
   const hasFilters = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
+  const hasPanelFilters = JSON.stringify({ ...filters, q: '' }) !== JSON.stringify(EMPTY_FILTERS);
 
   const columns: DataColumn<Purchase>[] = [
     { id: 'date', header: 'Data', className: 'w-28', cell: (row) => formatDate(row.date) },
@@ -277,21 +279,26 @@ function Purchases({ cardId }: { cardId: string }) {
       <h2 id="purchases-title" className="text-lg font-semibold">
         Compras
       </h2>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative sm:col-span-2">
-          <Search
-            aria-hidden
-            className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            type="search"
-            placeholder="Pesquisar na descrição e observações"
-            aria-label="Pesquisar compras"
-            className="pl-9"
-            value={filters.q}
-            onChange={(event) => set('q', event.target.value)}
-          />
-        </div>
+      <FilterPanel
+        label="Filtros de compras"
+        active={hasPanelFilters}
+        search={
+          <div className="relative">
+            <Search
+              aria-hidden
+              className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              type="search"
+              placeholder="Pesquisar na descrição e observações"
+              aria-label="Pesquisar compras"
+              className="pl-9"
+              value={filters.q}
+              onChange={(event) => set('q', event.target.value)}
+            />
+          </div>
+        }
+      >
         <Select
           value={filters.status ?? ALL}
           onValueChange={(value) =>
@@ -344,7 +351,7 @@ function Purchases({ cardId }: { cardId: string }) {
             onValueChange={(value) => set('maxCents', value)}
           />
         </div>
-      </div>
+      </FilterPanel>
       {(hasFilters || invalidRange || invalidPeriod) && (
         <div className="flex flex-wrap items-center gap-3">
           {invalidRange && (
@@ -440,7 +447,7 @@ function Description({ purchase }: { purchase: Purchase }) {
         >
           {purchase.description}
         </span>
-        <span className="block truncate text-xs text-muted-foreground">
+        <span className="block text-xs text-muted-foreground">
           {[purchase.category.parentName, purchase.category.name].filter(Boolean).join(' › ')}
         </span>
       </div>

@@ -48,9 +48,11 @@ Inter Variable local (sem CDN, ADR-013). Títulos `text-2xl/3xl font-semibold`; 
 
 ## Layout (`src/layouts/`)
 
-- **Desktop (≥ 768 px):** barra lateral fixa (expandida 256 px ou recolhida 72 px com tooltips; escolha persistida em `opelaris-sidebar-collapsed`), cabeçalho com "Novo lançamento", tema e menu da conta. Conteúdo até 1152 px.
+- **Desktop (≥ 768 px):** barra lateral fixa (expandida 256 px ou recolhida 72 px com tooltips; escolha persistida em `opelaris-sidebar-collapsed`; sem escolha salva, começa recolhida abaixo de 1024 px), cabeçalho com "Novo lançamento", tema e menu da conta. Conteúdo até 1152 px.
 - **Celular (< 768 px):** cabeçalho com marca, **navegação inferior** (Início, Movimentações, **+** central, Planejamento, Mais) com área segura do iPhone; "Mais" abre painel com Contas, Cartões, Gastos e Configurações.
 - **Lançamento rápido (RF061):** painel com Despesa, Receita, Transferência e Compra no cartão, aberto pelo cabeçalho ou pelo "+". As opções ficam desabilitadas com "Em breve" até os formulários das Etapas 5 e 6.
+- **Telas pequenas:** nada rola na horizontal a partir de 320 px. Grades de uma coluna usam `grid-cols-[minmax(0,1fr)]` (sem isso, o conteúdo alarga a página). Valores em dinheiro nunca são cortados com reticências: diminuem ou descem de linha. Linhas de apoio quebram em vez de cortar.
+- **Diálogos e painéis:** no máximo a altura da tela, com rolagem interna (celular deitado). No toque, botões, abas e itens de menu crescem (`pointer-coarse`).
 - Link "Pular para o conteúdo", `<main id="conteudo">`, títulos de aba por página (`useDocumentTitle`).
 - Rotas ainda não implementadas mostram "Em construção" com a etapa de entrega (sem dados fictícios).
 
@@ -67,7 +69,8 @@ Inter Variable local (sem CDN, ADR-013). Títulos `text-2xl/3xl font-semibold`; 
 | `KpiCard`                   | `components/data/kpi-card.tsx`         | Indicador com carregamento e link opcional para o detalhamento (RF060)                  |
 | `CategoryIcon`              | `components/data/category-icon.tsx`    | 35 ícones e 10 cores seguras (`category-palette.ts`), nomes salvos no banco             |
 | `PeriodPicker`              | `components/data/period-picker.tsx`    | ‹ mês › + grade de meses; atravessa anos (`shiftYearMonth` em `@opelaris/shared`)       |
-| `DataTable` + `Pagination`  | `components/data/data-table.tsx`       | Tabela no desktop, cartões no celular; linha clicável por teclado                       |
+| `DataTable` + `Pagination`  | `components/data/data-table.tsx`       | Tabela com 640 px ou mais no próprio espaço, cartões abaixo disso; clicável por teclado |
+| `FilterPanel`               | `components/data/filter-panel.tsx`     | Pesquisa sempre visível; no celular os filtros abrem pelo botão "Filtrar"               |
 | `PageHeader`                | `components/layout/page-header.tsx`    | Título + descrição + ações                                                              |
 | `FormField`                 | `components/form/form-field.tsx`       | Rótulo, ajuda e erro ligados por `aria-describedby`; `aria-invalid`/`aria-required`     |
 | Gráficos                    | `components/charts/*`                  | `CategoryDonut`, `IncomeExpenseChart`, `BalanceChart`, `ChartCard`, `ChartLegend`       |

@@ -66,6 +66,9 @@ test('compra: duplicar deixa apagar e trocar o valor; categorias rolam e o filtr
     .first()
     .click();
   const purchases = page.getByRole('region', { name: 'Compras' });
+  // No celular, os filtros ficam recolhidos num botão.
+  if ((page.viewportSize()?.width ?? 0) < 640)
+    await purchases.getByRole('button', { name: 'Filtrar' }).click();
   await choose(page, purchases, 'Categoria', 'Lazer');
   await expect(purchases.getByText('Nada encontrado')).toBeVisible();
   await choose(page, purchases, 'Categoria', 'Todas as categorias');

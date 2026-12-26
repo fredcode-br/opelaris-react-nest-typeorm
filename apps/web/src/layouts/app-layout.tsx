@@ -4,6 +4,7 @@ import { PageLoader } from '@/components/page-loader';
 import { VerifyEmailBanner } from '@/features/account/components/verify-email-banner';
 import { DemoBanner } from '@/features/demo/components/demo-banner';
 import { FinanceFormsProvider } from '@/features/finance/components/finance-forms-provider';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { cn } from '@/lib/cn';
 import { AppHeader } from './components/app-header';
@@ -15,7 +16,10 @@ export const SIDEBAR_STORAGE_KEY = 'opelaris-sidebar-collapsed';
 
 /** Estrutura das telas autenticadas: barra lateral, cabeçalho, conteúdo e navegação mobile. */
 export function AppLayout() {
-  const [collapsed, setCollapsed] = usePersistentState(SIDEBAR_STORAGE_KEY, false);
+  // Sem preferência salva, o tablet começa com o menu recolhido para sobrar largura ao conteúdo.
+  const isNarrow = useMediaQuery('(max-width: 1023.98px)');
+  const [preference, setPreference] = usePersistentState<boolean | null>(SIDEBAR_STORAGE_KEY, null);
+  const collapsed = preference ?? isNarrow;
 
   return (
     <FinanceFormsProvider>
@@ -35,7 +39,7 @@ export function AppLayout() {
         >
           <AppHeader
             sidebarCollapsed={collapsed}
-            onToggleSidebar={() => setCollapsed(!collapsed)}
+            onToggleSidebar={() => setPreference(!collapsed)}
           />
           <DemoBanner />
           <VerifyEmailBanner />
