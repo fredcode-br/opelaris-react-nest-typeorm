@@ -38,15 +38,25 @@ Para ligar: criar conta no Resend, verificar um domínio próprio, e definir no 
 
 Usa a API oficial do WhatsApp (Cloud API da Meta), que cobra por mensagem entregue. Para ligar:
 
-1. No Meta for Developers, criar um app do tipo Empresa com o produto WhatsApp e cadastrar um número só para isso.
+1. No Meta for Developers, criar um app com o caso de uso de conversar com clientes pelo WhatsApp, ligado a um portfólio empresarial. Cadastrar um número que receba SMS ou ligação e não esteja em uso no WhatsApp, e uma forma de pagamento.
 2. Criar e aprovar o modelo `lembrete_vencimento`, categoria Utilidade, idioma Português (BR), variáveis numéricas, com este corpo:
 
    > Olá, {{1}}! Lembrete de {{2}}: o valor de {{3}} vence em {{4}}. Referente a: {{5}}. Esta é uma mensagem automática.
 
    As variáveis são: pessoa, seu nome, valor, vencimento e descrição.
 
-3. Gerar um token permanente (usuário do sistema) com permissão `whatsapp_business_messaging`.
-4. Definir no serviço:
+3. Nas configurações do portfólio, criar um usuário do sistema, dar a ele acesso ao app e à conta do WhatsApp e gerar um token com as permissões `whatsapp_business_messaging` e `whatsapp_business_management`. Se o token tiver validade (a Meta sugere 60 dias), os envios param quando ele vencer: anotar a data e trocar antes.
+4. Registrar o número na API, o que o painel da Meta não faz. No PowerShell, sem gravar o token em arquivo:
+
+   ```powershell
+   $id = Read-Host 'Identificador do número'
+   $token = Read-Host 'Token'
+   $pin = Read-Host 'PIN de 6 dígitos (crie e guarde)'
+   $body = @{ messaging_product = 'whatsapp'; pin = $pin } | ConvertTo-Json
+   Invoke-RestMethod -Method Post -Uri "https://graph.facebook.com/v23.0/$id/register" -Headers @{ Authorization = "Bearer $token" } -ContentType 'application/json' -Body $body
+   ```
+
+5. Definir no serviço:
 
 | Variável                                         | Valor                                                                  |
 | ------------------------------------------------ | ---------------------------------------------------------------------- |
@@ -57,7 +67,7 @@ Usa a API oficial do WhatsApp (Cloud API da Meta), que cobra por mensagem entreg
 | `WHATSAPP_REMINDER_DAYS`                         | opcional; dias de antecedência (padrão 3)                              |
 | `WHATSAPP_TEMPLATE_NAME`, `WHATSAPP_API_VERSION` | opcionais; padrão `lembrete_vencimento` e `v23.0`                      |
 
-A Meta exige que cada pessoa tenha concordado em receber as mensagens.
+Um portfólio novo começa limitado a 250 pessoas diferentes a cada 24 horas. A Meta exige que cada pessoa tenha concordado em receber as mensagens.
 
 ## Cuidados
 
