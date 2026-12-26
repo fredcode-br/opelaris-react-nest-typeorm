@@ -79,6 +79,10 @@ infra/        Scripts de infraestrutura (PostgreSQL)
 .github/      CI
 ```
 
+## Publicação
+
+`Dockerfile` único (web + API) no Railway: [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## Desenvolvimento
 
 Leia [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) e [CLAUDE.md](CLAUDE.md). Requisitos e rastreabilidade: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md). Planejamento aprovado: [docs/ETAPA_1_PLANEJAMENTO.md](docs/ETAPA_1_PLANEJAMENTO.md).

@@ -59,7 +59,7 @@ describe('loadConfig', () => {
     ).toBe(true);
   });
 
-  it('em produção exige e-mail por SMTP e segredo próprio', () => {
+  it('em produção exige transporte de e-mail explícito e segredo próprio', () => {
     expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(/MAIL_TRANSPORT/);
     expect(() =>
       loadConfig({
@@ -70,6 +70,15 @@ describe('loadConfig', () => {
         JWT_ACCESS_SECRET: 'troque-este-segredo-de-desenvolvimento-por-um-aleatorio',
       }),
     ).toThrow(/JWT_ACCESS_SECRET/);
+  });
+
+  it('em produção aceita Resend ou envio desligado de forma explícita', () => {
+    const production = { ...base, NODE_ENV: 'production' };
+    expect(loadConfig({ ...production, MAIL_TRANSPORT: 'none' }).mail.transport).toBe('none');
+    expect(
+      loadConfig({ ...production, MAIL_TRANSPORT: 'resend', RESEND_API_KEY: 'k' }).mail.transport,
+    ).toBe('resend');
+    expect(() => loadConfig({ ...production, MAIL_TRANSPORT: 'resend' })).toThrow(/RESEND_API_KEY/);
   });
 
   it('exige SMTP_URL quando o transporte é smtp', () => {

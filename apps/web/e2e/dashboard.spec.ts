@@ -40,10 +40,14 @@ publicTest(
     const viewport = page.viewportSize();
     await page.setViewportSize({ width: 360, height: 740 });
     await expect(page.getByRole('heading', { name: 'Evolução do saldo' })).toBeVisible();
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
+    // Os gráficos se ajustam à nova largura logo após o redimensionamento: espera assentar.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      )
+      .toBeLessThanOrEqual(0);
     if (viewport) await page.setViewportSize(viewport);
 
     // Detalhamento de um indicador (RF060).
