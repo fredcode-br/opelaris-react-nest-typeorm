@@ -243,6 +243,8 @@ export class Recurrence {
   @Column({ name: 'max_occurrences', type: 'smallint', nullable: true })
   maxOccurrences!: number | null;
   @Column({ name: 'launched_count', type: 'integer' }) launchedCount!: number;
+  /** Conta: quantos meses de lançamentos ficam criados à frente (Q-34). */
+  @Column({ name: 'months_ahead', type: 'smallint' }) monthsAhead!: number;
   @Column({ type: 'varchar', length: 1000, nullable: true }) notes!: string | null;
   @Column({ name: 'person_id', type: 'uuid', nullable: true }) personId!: string | null;
   @Column({ type: 'varchar', length: 10 }) status!: RecurrenceStatus;

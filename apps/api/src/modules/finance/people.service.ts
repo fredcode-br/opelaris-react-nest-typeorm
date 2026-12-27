@@ -15,6 +15,7 @@ import { User } from '../users/user.entity.js';
 import { WhatsAppService } from '../whatsapp/whatsapp.service.js';
 import { Person, WhatsAppReminder } from './entities.js';
 import { assertVersion } from './finance-dates.js';
+import { today } from './finance-dates.js';
 import { FinanceErrors } from './finance-errors.js';
 import { HistoryService } from './history.service.js';
 import { toCents } from './money.js';
@@ -161,8 +162,13 @@ export class PeopleService {
                  WHERE s.transaction_id = t.id AND s.reversed_at IS NULL), 0) AS remaining
          FROM transactions t LEFT JOIN credit_cards cc ON cc.id = t.card_id
         WHERE t.workspace_id = $1 AND t.status = 'pending' AND t.person_id IS NOT NULL
-          AND ($2::uuid IS NULL OR t.person_id = $2)`,
-      [workspaceId, personId],
+          AND ($2::uuid IS NULL OR t.person_id = $2)
+          -- Recorrência: o ano à frente já está lançado, mas só a próxima vez é dívida de agora.
+          AND NOT EXISTS (SELECT 1 FROM transactions sooner
+                           WHERE sooner.recurrence_id = t.recurrence_id AND sooner.status = 'pending'
+                             AND sooner.occurrence_date > $3::date
+                             AND sooner.occurrence_date < t.occurrence_date)`,
+      [workspaceId, personId, today()],
     );
     return transactions
       .map((row): OwnedOpenItem => ({

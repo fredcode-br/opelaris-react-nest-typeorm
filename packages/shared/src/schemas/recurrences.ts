@@ -16,6 +16,10 @@ export const RECURRENCE_STATUS_LABELS: Record<RecurrenceStatus, string> = {
 
 export const MAX_OCCURRENCES = 999;
 
+/** Meses lançados à frente nas contas (Q-34). */
+export const DEFAULT_MONTHS_AHEAD = 12;
+export const MAX_MONTHS_AHEAD = 60;
+
 const optionalUuid = uuidSchema.nullish().transform((value) => value ?? null);
 
 const recurrenceFields = {
@@ -47,6 +51,12 @@ const recurrenceFields = {
     .max(MAX_OCCURRENCES, { message: `Use até ${MAX_OCCURRENCES} cobranças.` })
     .nullish()
     .transform((value) => value ?? null),
+  monthsAhead: z
+    .number({ message: 'Informe quantos meses.' })
+    .int({ message: 'Informe quantos meses.' })
+    .min(1, { message: 'Use pelo menos 1 mês.' })
+    .max(MAX_MONTHS_AHEAD, { message: `Use até ${MAX_MONTHS_AHEAD} meses.` })
+    .default(DEFAULT_MONTHS_AHEAD),
   /** UC004: cobranças lançadas agora acima do limite só com confirmação. */
   confirmOverLimit: z.boolean().default(false),
 };
@@ -54,6 +64,15 @@ const recurrenceFields = {
 type TargetShape = { cardId: string | null; accountId: string | null };
 const oneTarget = (value: TargetShape) => (value.cardId === null) !== (value.accountId === null);
 const oneTargetIssue = { message: 'Escolha a conta ou o cartão.', path: ['accountId'] };
+
+// Diária por anos seriam milhares de lançamentos de uma vez.
+type AheadShape = { frequency: string; monthsAhead: number };
+const aheadFits = (value: AheadShape) =>
+  value.frequency !== 'daily' || value.monthsAhead <= DEFAULT_MONTHS_AHEAD;
+const aheadIssue = {
+  message: `Na frequência diária, use até ${DEFAULT_MONTHS_AHEAD} meses.`,
+  path: ['monthsAhead'],
+};
 
 type EndShape = { endDate: string | null; maxOccurrences: number | null };
 const oneEnd = (value: EndShape) => value.endDate === null || value.maxOccurrences === null;
@@ -76,6 +95,7 @@ export const recurrenceCreateSchema = z
     message: 'No cartão, só despesas.',
     path: ['type'],
   })
+  .refine(aheadFits, aheadIssue)
   .refine(oneEnd, oneEndIssue)
   .refine((value) => value.endDate === null || value.endDate >= value.startDate, endIssue);
 
@@ -87,6 +107,7 @@ export const recurrenceUpdateSchema = z
     version: z.number().int().min(1),
   })
   .refine(oneTarget, oneTargetIssue)
+  .refine(aheadFits, aheadIssue)
   .refine(oneEnd, oneEndIssue)
   .refine((value) => value.endDate === null || value.endDate >= value.nextDate, endIssue);
 

@@ -10,6 +10,7 @@ import { PiggyBanks1798243200000 } from './1798243200000-piggy-banks.js';
 import { People1798329600000 } from './1798329600000-people.js';
 import { CardReceivables1798416000000 } from './1798416000000-card-receivables.js';
 import { AccountRecurrences1798502400000 } from './1798502400000-account-recurrences.js';
+import { RecurrenceHorizon1798506000000 } from './1798506000000-recurrence-horizon.js';
 
 /** Lista explícita e ordenada de migrations (compatível com ESM, sem globs). */
 export const migrations = [
@@ -24,4 +25,5 @@ export const migrations = [
   People1798329600000,
   CardReceivables1798416000000,
   AccountRecurrences1798502400000,
+  RecurrenceHorizon1798506000000,
 ];
