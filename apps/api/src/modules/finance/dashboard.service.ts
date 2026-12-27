@@ -30,7 +30,13 @@ import { AnalyticsService } from './analytics.service.js';
 import { InvoiceBook } from './invoice-book.service.js';
 import { toCents } from './money.js';
 import { RecurrencesService } from './recurrences.service.js';
-import { accountRefJson, categoryRefJson, EFFECTIVE_ENTRY, SqlParams } from './sql.js';
+import {
+  accountRefJson,
+  categoryRefJson,
+  EFFECTIVE_ENTRY,
+  SqlParams,
+  transactionLabel,
+} from './sql.js';
 
 interface FactFilters {
   accountId?: string;
@@ -341,8 +347,9 @@ export class DashboardService {
       amount_cents: string;
       account_name: string;
     }[] = await manager.query(
-      `SELECT f.transaction_id, f.type, f.description, f.fact_date, f.amount_cents, a.name AS account_name
+      `SELECT f.transaction_id, f.type, ${transactionLabel('t')} AS description, f.fact_date, f.amount_cents, a.name AS account_name
          FROM finance_facts f
+         JOIN transactions t ON t.id = f.transaction_id
          JOIN accounts a ON a.id = f.account_id
         WHERE f.workspace_id = $1 AND f.source = 'pending' AND f.fact_date <= $2
           AND ($3::uuid IS NULL OR a.id = $3)`,
@@ -505,7 +512,7 @@ export class DashboardService {
       card_name: string | null;
     }[] = await manager.query(
       `SELECT e.id, e.entry_date, e.kind, e.amount_cents, ${accountRefJson('a')} AS account,
-              t.id AS transaction_id, t.type AS transaction_type, t.description AS transaction_description,
+              t.id AS transaction_id, t.type AS transaction_type, ${transactionLabel('t')} AS transaction_description,
               CASE WHEN c.id IS NULL THEN NULL ELSE ${categoryRefJson('c', 'p')} END AS category,
               tr.id AS transfer_id, tr.description AS transfer_description,
               ad.reason, inv.id AS invoice_id, cc.name AS card_name

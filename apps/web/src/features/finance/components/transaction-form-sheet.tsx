@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  MAX_TRANSACTION_INSTALLMENTS,
   type TransactionCreateData,
   type TransactionCreateInput,
   transactionCreateSchema,
@@ -13,15 +14,17 @@ import { MoneyInput } from '@/components/money/money-input';
 import { MoneyValue } from '@/components/money/money-value';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { FormAlert } from '@/features/auth/components/auth-card';
 import { applyApiErrors } from '@/lib/form-errors';
 import { useCreateTransaction, useUpdateTransaction } from '../api/finance-api';
-import { todayIso } from '../lib/finance-format';
+import { formatDate, todayIso } from '../lib/finance-format';
 import type { FinanceSheet, TransactionDraft } from './finance-forms-context';
 import { AccountSelect, CategorySelect } from './finance-selects';
+import { InstallmentPreview } from './installment-preview';
 import { PersonField } from './person-field';
 import { RecurrenceNotice } from './recurrence-notice';
 import { RepeatSwitch } from './repeat-switch';
@@ -38,6 +41,8 @@ const FIELDS = [
   'notes',
   'personId',
   'settledOn',
+  'installment.current',
+  'installment.count',
 ] as const;
 
 type Props = { onClose: () => void; onOpen: (sheet: FinanceSheet) => void } & (
@@ -68,6 +73,7 @@ export function TransactionFormSheet({ draft, editing, onClose, onOpen }: Props)
           notes: editing.notes ?? '',
           personId: editing.person?.id ?? null,
           settledOn: null,
+          installment: null,
         }
       : {
           type: draft.type,
@@ -80,18 +86,35 @@ export function TransactionFormSheet({ draft, editing, onClose, onOpen }: Props)
           notes: draft.notes ?? '',
           personId: draft.personId ?? null,
           settledOn: draft.settled ? today : null,
+          installment: null,
         },
   });
   const { errors, isSubmitting } = form.formState;
-  const type = useWatch({ control: form.control, name: 'type' });
+  const [type, plan, amountCents, dueDate] = useWatch({
+    control: form.control,
+    name: ['type', 'installment', 'amountCents', 'dueDate'],
+  });
   const noun = type === 'income' ? 'receita' : 'despesa';
   const paidWord = type === 'income' ? 'recebida' : 'paga';
+
+  /** Parcelado, cada parcela tem uma data só: a do vencimento. */
+  const togglePlan = (checked: boolean) => {
+    form.setValue(
+      'installment',
+      checked
+        ? { current: 1, count: undefined as unknown as number, amountIs: 'installment' }
+        : null,
+    );
+    if (checked) form.setValue('date', form.getValues('dueDate'));
+    form.clearErrors(['installment', 'date', 'amountCents']);
+  };
+  const currentNumber = plan && plan.current >= 1 ? plan.current : null;
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
     try {
       if (editing) {
-        const { type: _type, settledOn: _settled, ...fields } = values;
+        const { type: _type, settledOn: _settled, installment: _plan, ...fields } = values;
         await update.mutateAsync({
           ...fields,
           transactionId: editing.id,
@@ -100,7 +123,12 @@ export function TransactionFormSheet({ draft, editing, onClose, onOpen }: Props)
         toast.success('Lançamento atualizado.');
       } else {
         await create.mutateAsync({ ...values, settledOn: settleNow ? values.settledOn : null });
-        toast.success(type === 'income' ? 'Receita registrada.' : 'Despesa registrada.');
+        const name = type === 'income' ? 'Receita' : 'Despesa';
+        toast.success(
+          values.installment
+            ? `${name} parcelada registrada: da parcela ${values.installment.current} à ${values.installment.count}, a partir de ${formatDate(values.dueDate)}.`
+            : `${name} registrada.`,
+        );
       }
       onClose();
     } catch (error) {
@@ -195,7 +223,94 @@ export function TransactionFormSheet({ draft, editing, onClose, onOpen }: Props)
             }}
           />
         )}
-        <FormField label="Valor" error={errors.amountCents?.message} required>
+        {!editing && (
+          <div className="grid gap-3 rounded-lg border px-3 py-2 sm:col-span-2">
+            <div className="flex items-center gap-3">
+              <Switch
+                id="installment-switch"
+                checked={Boolean(plan)}
+                onCheckedChange={togglePlan}
+                aria-describedby="installment-switch-hint"
+              />
+              <div>
+                <Label htmlFor="installment-switch">
+                  {type === 'income' ? 'Receita parcelada' : 'Despesa parcelada'}
+                </Label>
+                <p id="installment-switch-hint" className="text-xs text-muted-foreground">
+                  Uma parcela por mês. Dá para começar no meio, como na 3 de 6.
+                </p>
+              </div>
+            </div>
+            {plan && (
+              <div className="grid items-start gap-4 pb-1 sm:grid-cols-2">
+                <FormField
+                  label="Parcela atual"
+                  error={errors.installment?.current?.message}
+                  required
+                >
+                  {(control) => (
+                    <Input
+                      {...control}
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={MAX_TRANSACTION_INSTALLMENTS}
+                      {...form.register('installment.current', { valueAsNumber: true })}
+                    />
+                  )}
+                </FormField>
+                <FormField
+                  label="Total de parcelas"
+                  error={errors.installment?.count?.message}
+                  required
+                >
+                  {(control) => (
+                    <Input
+                      {...control}
+                      type="number"
+                      inputMode="numeric"
+                      min={2}
+                      max={MAX_TRANSACTION_INSTALLMENTS}
+                      {...form.register('installment.count', { valueAsNumber: true })}
+                    />
+                  )}
+                </FormField>
+                <Controller
+                  control={form.control}
+                  name="installment.amountIs"
+                  render={({ field }) => (
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      className="w-full sm:col-span-2"
+                      aria-label="O valor informado é"
+                      value={field.value}
+                      onValueChange={(value) => value && field.onChange(value)}
+                    >
+                      <ToggleGroupItem value="installment" className="flex-1">
+                        Valor da parcela
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="total" className="flex-1">
+                        Valor total
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                  )}
+                />
+              </div>
+            )}
+          </div>
+        )}
+        {editing?.installment && (
+          <p className="rounded-lg border p-3 text-sm sm:col-span-2">
+            Parcela {editing.installment.number} de {editing.installment.count}. As mudanças valem
+            só para ela.
+          </p>
+        )}
+        <FormField
+          label={plan ? (plan.amountIs === 'total' ? 'Valor total' : 'Valor da parcela') : 'Valor'}
+          error={errors.amountCents?.message}
+          required
+        >
           {(control) => (
             <Controller
               control={form.control}
@@ -249,16 +364,35 @@ export function TransactionFormSheet({ draft, editing, onClose, onOpen }: Props)
             />
           )}
         </FormField>
-        <FormField label="Data" error={errors.date?.message} required>
+        {!plan && (
+          <FormField label="Data" error={errors.date?.message} required>
+            {(control) => (
+              <Input {...control} readOnly={fromCard} type="date" {...form.register('date')} />
+            )}
+          </FormField>
+        )}
+        <FormField
+          label={currentNumber ? `Vencimento da parcela ${currentNumber}` : 'Vencimento'}
+          error={errors.dueDate?.message}
+          className={plan ? 'sm:col-span-2' : undefined}
+          required
+        >
           {(control) => (
-            <Input {...control} readOnly={fromCard} type="date" {...form.register('date')} />
+            <Input
+              {...control}
+              readOnly={fromCard}
+              type="date"
+              {...form.register('dueDate', {
+                onChange: (event: { target: { value: string } }) => {
+                  if (form.getValues('installment')) form.setValue('date', event.target.value);
+                },
+              })}
+            />
           )}
         </FormField>
-        <FormField label="Vencimento" error={errors.dueDate?.message} required>
-          {(control) => (
-            <Input {...control} readOnly={fromCard} type="date" {...form.register('dueDate')} />
-          )}
-        </FormField>
+        {plan && (
+          <InstallmentPreview type={type} plan={plan} amountCents={amountCents} dueDate={dueDate} />
+        )}
 
         {editing ? (
           editing.settledCents > 0 && (
@@ -277,7 +411,9 @@ export function TransactionFormSheet({ draft, editing, onClose, onOpen }: Props)
                   form.setValue('settledOn', checked ? today : null);
                 }}
               />
-              Já foi {paidWord}
+              {currentNumber
+                ? `A parcela ${currentNumber} já foi ${paidWord}`
+                : `Já foi ${paidWord}`}
             </label>
             {settleNow && (
               <FormField

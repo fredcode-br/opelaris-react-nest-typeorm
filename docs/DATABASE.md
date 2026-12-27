@@ -76,6 +76,7 @@ Migration `recurrences` (com `down` testado):
 - `purchases` ganhou `recurrence_id` e `occurrence_date`, únicos em conjunto: a mesma cobrança nunca é lançada duas vezes (RN012, RN026) — ADR-063.
 - Migration `account-recurrences` (Q-33): `recurrences` ganhou `type` e `account_id`; `card_id` ficou opcional e uma restrição exige exatamente um dos dois (cartão só com despesa). `transactions` ganhou `recurrence_id` e `occurrence_date`, com a mesma chave única. O `down` apaga as recorrências de conta e preserva os lançamentos — ADR-069.
 - Migration `recurrence-horizon` (Q-34): `months_ahead` (1 a 60, padrão 12); recorrência de conta pode seguir ativa sem próxima data quando tudo já foi lançado — ADR-070.
+- Migration `transaction-installments` (Q-35): `transactions` ganhou `installment_group_id`, `installment_number` e `installments_count` (todos ou nenhum; de 2 a 120), com número único no grupo. O `down` preserva os lançamentos — ADR-071.
 
 ## Cofrinhos (Q-30)
 

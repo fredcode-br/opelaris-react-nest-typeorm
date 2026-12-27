@@ -307,8 +307,12 @@ export const useCancelTransaction = () =>
   );
 
 export const useDeleteTransaction = () =>
-  useFinanceMutation((transactionId: string) =>
-    apiRequest<undefined>(`/transactions/${id(transactionId)}`, json('DELETE')),
+  useFinanceMutation(
+    ({ transactionId, following }: { transactionId: string; following: boolean }) =>
+      apiRequest<undefined>(
+        `/transactions/${id(transactionId)}${following ? '?scope=following' : ''}`,
+        json('DELETE'),
+      ),
   );
 
 // ---------- Transferências ----------

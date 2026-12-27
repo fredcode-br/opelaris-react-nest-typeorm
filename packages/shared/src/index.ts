@@ -2,6 +2,7 @@ export * from './money.js';
 export * from './dates.js';
 export * from './card-cycle.js';
 export * from './recurrence.js';
+export * from './installments.js';
 export * from './phone.js';
 export * from './schemas/common.js';
 export * from './schemas/auth.js';

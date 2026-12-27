@@ -136,8 +136,21 @@ export interface Transaction {
   invoiceId: string | null;
   /** Recorrência que gerou o lançamento (RF101, Q-33). */
   recurrenceId: string | null;
+  /** Posição no parcelamento (Q-35); nulo quando não é parcelado. */
+  installment: { number: number; count: number } | null;
   version: number;
   createdAt: string;
+}
+
+/** Outra parcela do mesmo parcelamento (Q-35). */
+export interface TransactionInstallment {
+  id: string;
+  number: number;
+  amountCents: number;
+  dueDate: string;
+  status: TransactionStatus;
+  overdue: boolean;
+  settledCents: number;
 }
 
 /** Parcela que compõe uma receita a receber de compras no cartão (Q-32). */
@@ -151,6 +164,8 @@ export interface CardReceivableItem {
 export interface TransactionDetail extends Transaction {
   /** Vazio fora das receitas geradas pelo cartão. */
   cardItems: CardReceivableItem[];
+  /** Todas as parcelas lançadas, em ordem; vazio quando não é parcelado. */
+  installments: TransactionInstallment[];
   settlements: Settlement[];
 }
 

@@ -183,14 +183,16 @@ export class AnalyticsService {
     const rows: FactRow[] = await this.dataSource.query(
       `SELECT f.id, f.fact_date, f.description, f.amount_cents, f.status, f.source,
               ${categoryRefJson('c', 'p')} AS category,
-              f.transaction_id, f.purchase_id, f.invoice_id, f.installment_number,
-              pu.installments_count, COALESCE(a.name, cc.name) AS source_name
+              f.transaction_id, f.purchase_id, f.invoice_id,
+              COALESCE(f.installment_number, t.installment_number) AS installment_number,
+              COALESCE(pu.installments_count, t.installments_count) AS installments_count, COALESCE(a.name, cc.name) AS source_name
          FROM finance_facts f
          JOIN categories c ON c.id = f.category_id
          LEFT JOIN categories p ON p.id = c.parent_id
          LEFT JOIN accounts a ON a.id = f.account_id
          LEFT JOIN credit_cards cc ON cc.id = f.card_id
          LEFT JOIN purchases pu ON pu.id = f.purchase_id
+         LEFT JOIN transactions t ON t.id = f.transaction_id
         WHERE f.workspace_id = $1 AND f.fact_date BETWEEN $2 AND $3
           AND ($4::uuid IS NULL OR c.id = $4 OR c.parent_id = $4)
           AND ($5::text IS NULL OR f.type = $5)

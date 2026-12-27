@@ -12,17 +12,19 @@ Estratégia aprovada: `ETAPA_1_PLANEJAMENTO.md` §17.
 
 Integração: usa `DATABASE_URL_TEST` (nome obrigatoriamente terminado em `_test`); o setup global aplica, reverte todas e reaplica as migrations antes da suíte.
 
-## Resultados da última execução (26/12/2026)
+## Resultados da última execução (27/12/2026)
 
 | Suíte                       | Resultado                                                                                        |
 | --------------------------- | ------------------------------------------------------------------------------------------------ |
-| shared (unitários)          | ✅ 77/77                                                                                         |
-| api (unitários)             | ✅ 21/21                                                                                         |
+| shared (unitários)          | ✅ 81/81                                                                                         |
+| api (unitários)             | ✅ 29/29                                                                                         |
 | web (unitários/componentes) | ✅ 64/64                                                                                         |
-| Integração API + PostgreSQL | ✅ 118/118                                                                                       |
-| E2E (desktop + mobile)      | ✅ 126/126 + 4 ignorados por dispositivo (testes só de desktop ou só de celular), com a API real |
+| Integração API + PostgreSQL | ✅ 171/171                                                                                       |
+| E2E (desktop + mobile)      | ✅ 142/142 + 4 ignorados por dispositivo (testes só de desktop ou só de celular), com a API real |
 
-No mesmo dia, execuções anteriores dos E2E com 3 a 6 navegadores tiveram falhas: por tempo esgotado (disputa de CPU, notebook na bateria e uma suspensão do Windows) e por um defeito real no link de e-mail, já corrigido. Causas e medidas: ADR-064 e P-12.
+Na execução completa, 1 dos E2E (`credit.spec`, no celular) falhou por medir o contraste de um aviso em animação, falha que já existia; o teste passou a ignorar avisos, como os demais, e foi repetido com sucesso (3 vezes por dispositivo).
+
+Em 26/12/2026, execuções anteriores dos E2E com 3 a 6 navegadores tiveram falhas: por tempo esgotado (disputa de CPU, notebook na bateria e uma suspensão do Windows) e por um defeito real no link de e-mail, já corrigido. Causas e medidas: ADR-064 e P-12.
 
 E2E: o Playwright sobe a API compilada na porta 3100 (banco `DATABASE_URL_TEST`, migrations aplicadas, e-mails gravados numa pasta temporária que os testes leem para seguir os links) e a web compilada (`vite preview`) na 5180 apontando para ela. Cada teste das telas do app começa com uma conta nova e conectada (`e2e/support/fixtures.ts`).
 
@@ -108,6 +110,7 @@ O `setup.ts` da web simula `matchMedia` (tema e breakpoints) e `ResizeObserver` 
 | RF094–RF103 (cartão) — frequência, término, edição, pausa, encerramento, previsão                                    | `recurrence.test`; `recurrences.integration`; `e2e/feedback-cards.spec.ts`                                                  | ✅                                  |
 | CT003 — recorrência de outro usuário → 404                                                                           | `recurrences.integration` › CT003                                                                                           | ✅                                  |
 | RF094–RF103 e RN012 (contas, Q-33) — pendente à frente, sem duplicar, edição, pausa, encerramento, previsão, CT003   | `account-recurrences.integration`; `e2e/recurrences.spec.ts`                                                                | ✅                                  |
+| Q-35 — parcelas da atual à última, valor da parcela ou total exato, exclusão das próximas, CT003                     | `installments.test`; `installments.integration`; `e2e/installments.spec.ts`                                                 | ✅                                  |
 | Q-30 / RF118 — guardar e resgatar não mudam saldo, extrato, receitas nem despesas                                    | `piggy-banks.integration`; `e2e/piggy-banks.spec.ts`                                                                        | ✅                                  |
 | Q-30 — só guarda o disponível, mesmo com depósitos simultâneos; encerrar devolve e preserva                          | `piggy-banks.integration`; `e2e/piggy-banks.spec.ts`                                                                        | ✅                                  |
 | CT003 — cofrinho de outro usuário → 404                                                                              | `piggy-banks.integration` › CT003                                                                                           | ✅                                  |

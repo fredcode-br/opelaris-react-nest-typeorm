@@ -56,6 +56,25 @@ describe('esquemas financeiros', () => {
     expect(transactionCreateSchema.parse({ ...base, amountCents: 1050 }).settledOn).toBeNull();
   });
 
+  it('parcelamento: parcela atual até o total, e total de pelo menos um centavo por parcela', () => {
+    const parse = (amountCents: number, current: number, count: number, amountIs: string) =>
+      transactionCreateSchema.safeParse({
+        type: 'expense',
+        description: 'Sofá',
+        categoryId: ACCOUNT,
+        accountId: ACCOUNT,
+        date: '2027-01-10',
+        dueDate: '2027-01-10',
+        amountCents,
+        installment: { current, count, amountIs },
+      });
+    expect(parse(10_000, 3, 6, 'installment').success).toBe(true);
+    expect(parse(1, 1, 6, 'installment').success).toBe(true);
+    expect(parse(5, 1, 6, 'total').error?.issues[0]?.path).toEqual(['amountCents']);
+    expect(parse(10_000, 7, 6, 'total').error?.issues[0]?.path).toEqual(['installment', 'current']);
+    expect(parse(10_000, 1, 1, 'total').success).toBe(false);
+  });
+
   it('transferência exige contas distintas', () => {
     const base = { fromAccountId: ACCOUNT, amountCents: 100, date: '2026-01-01' };
     const same = transferCreateSchema.safeParse({ ...base, toAccountId: ACCOUNT });

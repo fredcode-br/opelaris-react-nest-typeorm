@@ -82,6 +82,13 @@ export class Transaction {
   /** Data da série que gerou o lançamento: única por recorrência, mesmo se as datas mudarem. */
   @Column({ name: 'occurrence_date', type: 'date', nullable: true })
   occurrenceDate!: string | null;
+  /** Parcelas da mesma compra ou venda compartilham o grupo (Q-35). */
+  @Column({ name: 'installment_group_id', type: 'uuid', nullable: true })
+  installmentGroupId!: string | null;
+  @Column({ name: 'installment_number', type: 'smallint', nullable: true })
+  installmentNumber!: number | null;
+  @Column({ name: 'installments_count', type: 'smallint', nullable: true })
+  installmentsCount!: number | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
   @VersionColumn() version!: number;

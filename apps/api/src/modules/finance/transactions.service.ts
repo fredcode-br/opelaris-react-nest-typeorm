@@ -1,15 +1,20 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import type {
-  CategoryType,
-  HistoryEvent,
-  SettlementCreateInput,
-  Transaction as TransactionDto,
-  TransactionCreateData,
-  TransactionDetail,
-  TransactionList,
-  TransactionListQuery,
-  TransactionUpdateData,
-  Settlement as SettlementDto,
+import {
+  type CategoryType,
+  type HistoryEvent,
+  installmentDate,
+  type InstallmentPlan,
+  planInstallments,
+  type SettlementCreateInput,
+  type Transaction as TransactionDto,
+  type TransactionCreateData,
+  type TransactionDeleteQuery,
+  type TransactionDetail,
+  type TransactionList,
+  type TransactionListQuery,
+  type TransactionUpdateData,
+  type Settlement as SettlementDto,
 } from '@opelaris/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { AuthContext } from '../../common/auth/auth-context.js';
@@ -51,6 +56,9 @@ interface TransactionRow {
   card_id: string | null;
   invoice_id: string | null;
   recurrence_id: string | null;
+  installment_group_id: string | null;
+  installment_number: number | null;
+  installments_count: number | null;
   version: number;
   created_at: Date;
   total: string;
@@ -147,6 +155,7 @@ export class TransactionsService {
     return {
       ...this.toDto(row),
       cardItems: await this.cardItems(manager, row),
+      installments: await this.installments(manager, workspaceId, row),
       settlements: settlements.map((item) => ({
         id: item.id,
         amountCents: toCents(item.amount_cents),
@@ -159,22 +168,42 @@ export class TransactionsService {
   }
 
   async create(ctx: AuthContext, data: TransactionCreateData): Promise<TransactionDetail> {
+    const { installment, ...fields } = data;
     return this.dataSource.transaction(async (manager) => {
-      const transaction = await this.insert(manager, ctx, {
-        type: data.type,
-        description: data.description,
-        amountCents: data.amountCents,
-        categoryId: data.categoryId,
-        accountId: data.accountId,
-        date: data.date,
-        dueDate: data.dueDate,
-        notes: data.notes,
-        personId: data.personId,
-        transferId: null,
-        settledOn: data.settledOn,
-      });
-      return this.get(ctx.workspaceId, transaction.id, manager);
+      const first = installment
+        ? await this.insertInstallments(manager, ctx, fields, installment)
+        : await this.insert(manager, ctx, { ...fields, transferId: null });
+      return this.get(ctx.workspaceId, first.id, manager);
     });
+  }
+
+  /** Q-35: da parcela atual à última, uma por mês. As anteriores não são lançadas. */
+  private async insertInstallments(
+    manager: EntityManager,
+    ctx: Ctx,
+    fields: Omit<TransactionCreateData, 'installment'>,
+    plan: InstallmentPlan,
+  ): Promise<Transaction> {
+    const installmentGroupId = randomUUID();
+    const created: Transaction[] = [];
+    for (const { number, amountCents, offset } of planInstallments(fields.amountCents, plan)) {
+      created.push(
+        await this.insert(manager, ctx, {
+          ...fields,
+          amountCents,
+          date: installmentDate(fields.date, offset),
+          dueDate: installmentDate(fields.dueDate, offset),
+          settledOn: offset === 0 ? fields.settledOn : null,
+          transferId: null,
+          installmentGroupId,
+          installmentNumber: number,
+          installmentsCount: plan.count,
+        }),
+      );
+    }
+    const [first] = created;
+    if (!first) throw new Error('Parcelamento sem parcelas.');
+    return first;
   }
 
   /**
@@ -184,10 +213,9 @@ export class TransactionsService {
   async insert(
     manager: EntityManager,
     ctx: Ctx,
-    data: Omit<TransactionCreateData, 'settledOn'> & {
-      transferId: string | null;
-      settledOn: string | null;
-    },
+    data: Omit<TransactionCreateData, 'installment'> &
+      Pick<Transaction, 'transferId'> &
+      Partial<Pick<Transaction, 'installmentGroupId' | 'installmentNumber' | 'installmentsCount'>>,
   ): Promise<Transaction> {
     const account = await this.accounts.load(manager, ctx.workspaceId, data.accountId);
     assertActive(account, 'accountId');
@@ -393,17 +421,47 @@ export class TransactionsService {
   }
 
   /** RF034: só pendentes que nunca tiveram pagamento podem ser excluídos. */
-  async remove(ctx: AuthContext, id: string): Promise<void> {
+  async remove(
+    ctx: AuthContext,
+    id: string,
+    scope: TransactionDeleteQuery['scope'] = 'one',
+  ): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const transaction = await this.lock(manager, ctx.workspaceId, id);
       if (transaction.transferId) throw FinanceErrors.feeManagedByTransfer();
       if (transaction.cardId) throw FinanceErrors.receivableManagedByCard();
-      await this.removeLocked(manager, transaction);
-      await this.historyLog.record(manager, ctx, 'transaction', id, 'deleted', {
-        description: transaction.description,
-        amountCents: transaction.amountCents,
-      });
+      const following = scope === 'following' ? await this.lockFollowing(manager, transaction) : [];
+      for (const item of [transaction, ...following]) {
+        await this.removeLocked(manager, item);
+        await this.historyLog.record(manager, ctx, 'transaction', item.id, 'deleted', {
+          description: item.description,
+          amountCents: item.amountCents,
+        });
+      }
     });
+  }
+
+  /** Próximas parcelas que ainda podem ser excluídas; as que já tiveram pagamento ficam (Q-35). */
+  private async lockFollowing(
+    manager: EntityManager,
+    { workspaceId, installmentGroupId, installmentNumber }: Transaction,
+  ): Promise<Transaction[]> {
+    if (!installmentGroupId) return [];
+    const items = await manager
+      .createQueryBuilder(Transaction, 't')
+      .where('t.workspace_id = :workspaceId', { workspaceId })
+      .andWhere('t.installment_group_id = :installmentGroupId', { installmentGroupId })
+      .andWhere('t.installment_number > :installmentNumber', { installmentNumber })
+      .andWhere("t.status = 'pending'")
+      .orderBy('t.installment_number')
+      .setLock('pessimistic_write')
+      .getMany();
+    const result: Transaction[] = [];
+    // Conferido depois da trava: um pagamento simultâneo já aparece aqui.
+    for (const item of items) {
+      if (!(await manager.existsBy(Settlement, { transactionId: item.id }))) result.push(item);
+    }
+    return result;
   }
 
   async removeLocked(manager: EntityManager, transaction: Transaction): Promise<void> {
@@ -532,6 +590,25 @@ export class TransactionsService {
     return result?.items ?? [];
   }
 
+  /** As parcelas lançadas do mesmo parcelamento (Q-35). */
+  private async installments(
+    manager: EntityManager,
+    workspaceId: string,
+    row: TransactionRow,
+  ): Promise<TransactionDetail['installments']> {
+    if (!row.installment_group_id) return [];
+    const rows = await this.select(
+      manager,
+      't.workspace_id = $1 AND t.installment_group_id = $2 ORDER BY t.installment_number',
+      [workspaceId, row.installment_group_id],
+    );
+    return rows.map((item) => {
+      const { id, amountCents, dueDate, status, overdue, settledCents } = this.toDto(item);
+      const number = item.installment_number ?? 0;
+      return { id, number, amountCents, dueDate, status, overdue, settledCents };
+    });
+  }
+
   private select(
     manager: EntityManager,
     where: string,
@@ -540,6 +617,7 @@ export class TransactionsService {
     return manager.query(
       `SELECT t.id, t.type, t.description, t.amount_cents, t.status, t.date, t.due_date, t.notes,
               t.transfer_id, t.card_id, t.invoice_id, t.recurrence_id, t.version, t.created_at,
+              t.installment_group_id, t.installment_number, t.installments_count,
               COALESCE((SELECT SUM(s.amount_cents) FROM settlements s
                          WHERE s.transaction_id = t.id AND s.reversed_at IS NULL), 0) AS settled,
               ${categoryRefJson('c', 'p')} AS category, ${accountRefJson('a')} AS account,
@@ -577,6 +655,10 @@ export class TransactionsService {
       cardId: row.card_id,
       invoiceId: row.invoice_id,
       recurrenceId: row.recurrence_id,
+      installment:
+        row.installment_number !== null && row.installments_count !== null
+          ? { number: row.installment_number, count: row.installments_count }
+          : null,
       version: row.version,
       createdAt: row.created_at.toISOString(),
     };

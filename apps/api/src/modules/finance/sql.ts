@@ -12,6 +12,11 @@ export const cardRefJson = (alias: string) =>
 export const personRefJson = (alias: string) =>
   `CASE WHEN ${alias}.id IS NOT NULL THEN json_build_object('id', ${alias}.id, 'name', ${alias}.name) END`;
 
+/** Descrição do lançamento com o número da parcela: "Sofá (3/6)" (Q-35). */
+export const transactionLabel = (alias: string) =>
+  `${alias}.description || CASE WHEN ${alias}.installment_number IS NOT NULL
+     THEN ' (' || ${alias}.installment_number || '/' || ${alias}.installments_count || ')' ELSE '' END`;
+
 /** Escapa curingas do LIKE para pesquisar o texto como digitado. */
 export const escapeLike = (value: string) => value.replace(/[\\%_]/g, (match) => `\\${match}`);
 

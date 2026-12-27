@@ -16,11 +16,13 @@ import {
   type SettlementCreateInput,
   settlementCreateSchema,
   type TransactionCreateData,
+  type TransactionDeleteQuery,
   type TransactionDetail,
   type TransactionList,
   type TransactionListQuery,
   type TransactionUpdateData,
   transactionCreateSchema,
+  transactionDeleteQuerySchema,
   transactionListQuerySchema,
   transactionUpdateSchema,
 } from '@opelaris/shared';
@@ -46,6 +48,7 @@ export class TransactionsController {
   }
 
   @Post()
+  @ApiOperation({ summary: 'Cria um lançamento ou, com `installment`, as parcelas (Q-35).' })
   create(
     @CurrentAuth() auth: AuthContext,
     @Body(new ZodValidationPipe(transactionCreateSchema)) body: TransactionCreateData,
@@ -105,8 +108,12 @@ export class TransactionsController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Exclui lançamento pendente sem pagamentos.' })
-  remove(@CurrentAuth() auth: AuthContext, @Param('id', uuidParam()) id: string): Promise<void> {
-    return this.transactions.remove(auth, id);
+  remove(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', uuidParam()) id: string,
+    @Query(new ZodValidationPipe(transactionDeleteQuerySchema)) query: TransactionDeleteQuery,
+  ): Promise<void> {
+    return this.transactions.remove(auth, id, query.scope);
   }
 
   @Get(':id/history')
