@@ -33,7 +33,10 @@ import { SettlementDialog } from './settlement-dialog';
 import { SideSheet } from './side-sheet';
 
 type Confirm =
-  { kind: 'cancel' } | { kind: 'delete' } | { kind: 'reverse'; settlementId: string } | null;
+  | { kind: 'cancel' }
+  | { kind: 'delete'; following: boolean }
+  | { kind: 'reverse'; settlementId: string }
+  | null;
 
 const errorMessage = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Não foi possível concluir. Tente novamente.';
@@ -55,6 +58,7 @@ export function TransactionDetailSheet({
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [settling, setSettling] = useState(false);
   const transaction = query.data;
+  const deleteFollowing = confirm?.kind === 'delete' && confirm.following;
 
   return (
     <SideSheet title={transaction?.description ?? 'Lançamento'} onClose={onClose}>
@@ -74,6 +78,7 @@ export function TransactionDetailSheet({
             onConfirm={setConfirm}
             onOpen={onOpen}
           />
+          <Installments transaction={transaction} onOpen={onOpen} />
           <CardItems transaction={transaction} onOpen={onOpen} />
           <Settlements
             transaction={transaction}
@@ -111,19 +116,26 @@ export function TransactionDetailSheet({
       <ConfirmDialog
         open={confirm?.kind === 'delete'}
         onOpenChange={(open) => !open && setConfirm(null)}
-        title="Excluir lançamento?"
-        description="O lançamento pendente será excluído definitivamente."
+        title={deleteFollowing ? 'Excluir esta e as próximas parcelas?' : 'Excluir lançamento?'}
+        description={
+          deleteFollowing
+            ? 'As parcelas pendentes, desta em diante, serão excluídas definitivamente. As que já tiveram pagamento ficam.'
+            : 'O lançamento pendente será excluído definitivamente.'
+        }
         confirmLabel="Excluir"
         destructive
         pending={remove.isPending}
         onConfirm={() =>
-          remove.mutate(id, {
-            onSuccess: () => {
-              toast.success('Lançamento excluído.');
-              onClose();
+          remove.mutate(
+            { transactionId: id, following: deleteFollowing },
+            {
+              onSuccess: () => {
+                toast.success(deleteFollowing ? 'Parcelas excluídas.' : 'Lançamento excluído.');
+                onClose();
+              },
+              onError: (error) => toast.error(errorMessage(error)),
             },
-            onError: (error) => toast.error(errorMessage(error)),
-          })
+          )
         }
       />
       <ConfirmDialog
@@ -179,6 +191,11 @@ function Summary({ transaction }: { transaction: TransactionDetail }) {
       </div>
       <dl className="divide-y rounded-xl border px-4">
         <Row label="Tipo">{isIncome ? 'Receita' : 'Despesa'}</Row>
+        {transaction.installment && (
+          <Row label="Parcela">
+            {transaction.installment.number} de {transaction.installment.count}
+          </Row>
+        )}
         <Row label="Categoria">
           {[transaction.category.parentName, transaction.category.name].filter(Boolean).join(' › ')}
         </Row>
@@ -218,6 +235,12 @@ function Actions({
   const { cardId, invoiceId, recurrenceId } = transaction;
   const deletable =
     transaction.status === 'pending' && transaction.settlements.length === 0 && !isFee && !cardId;
+  const hasFollowing = transaction.installments.some(
+    (item) =>
+      item.number > (transaction.installment?.number ?? 0) &&
+      item.status === 'pending' &&
+      item.settledCents === 0,
+  );
 
   if (isFee) {
     return (
@@ -296,10 +319,20 @@ function Actions({
         <Button
           variant="ghost"
           className="text-destructive"
-          onClick={() => onConfirm({ kind: 'delete' })}
+          onClick={() => onConfirm({ kind: 'delete', following: false })}
         >
           <Trash2 aria-hidden />
           Excluir
+        </Button>
+      )}
+      {deletable && hasFollowing && (
+        <Button
+          variant="ghost"
+          className="text-destructive"
+          onClick={() => onConfirm({ kind: 'delete', following: true })}
+        >
+          <Trash2 aria-hidden />
+          Excluir esta e as próximas
         </Button>
       )}
     </div>
@@ -312,6 +345,53 @@ function Actions({
       </p>
       {buttons}
     </div>
+  );
+}
+
+/** As parcelas lançadas do mesmo parcelamento (Q-35). */
+function Installments({
+  transaction,
+  onOpen,
+}: {
+  transaction: TransactionDetail;
+  onOpen: (sheet: FinanceSheet) => void;
+}) {
+  const { installment, installments } = transaction;
+  if (!installment) return null;
+  return (
+    <section aria-labelledby="installments-title" className="space-y-2">
+      <h3 id="installments-title" className="text-sm font-semibold">
+        Parcelas lançadas
+      </h3>
+      <ul className="divide-y rounded-xl border">
+        {installments.map((item) => (
+          <li key={item.id} className="flex items-center gap-3 px-4 py-2 text-sm">
+            <span className="w-14 shrink-0 font-medium">
+              {item.number}/{installment.count}
+            </span>
+            <div className="min-w-0 flex-1">
+              <MoneyValue cents={item.amountCents} />
+              <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                {formatDate(item.dueDate)}
+                <StatusBadge status={transactionStatus(item)} />
+              </p>
+            </div>
+            {item.id === transaction.id ? (
+              <span className="text-xs text-muted-foreground">Esta</span>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`Ver parcela ${item.number}`}
+                onClick={() => onOpen({ kind: 'transaction-detail', id: item.id })}
+              >
+                Ver
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

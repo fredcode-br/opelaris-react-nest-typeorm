@@ -20,7 +20,7 @@ import { FinanceErrors } from './finance-errors.js';
 import { HistoryService } from './history.service.js';
 import { toCents } from './money.js';
 import { ReceivablesService } from './receivables.service.js';
-import { cardItemsJson, isUniqueViolation } from './sql.js';
+import { cardItemsJson, isUniqueViolation, transactionLabel } from './sql.js';
 
 const MAX_REMINDERS = 20;
 
@@ -156,7 +156,7 @@ export class PeopleService {
       card_name: string | null;
       card_items: PersonOpenItem['cardItems'];
     }[] = await manager.query(
-      `SELECT t.id, t.person_id, t.description, t.due_date, t.amount_cents,
+      `SELECT t.id, t.person_id, ${transactionLabel('t')} AS description, t.due_date, t.amount_cents,
               cc.name AS card_name, ${cardItemsJson('t.invoice_id', 't.person_id')} AS card_items,
               t.amount_cents - COALESCE((SELECT SUM(s.amount_cents) FROM settlements s
                  WHERE s.transaction_id = t.id AND s.reversed_at IS NULL), 0) AS remaining

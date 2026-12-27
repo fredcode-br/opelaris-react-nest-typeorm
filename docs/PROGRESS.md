@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 26/12/2026 — preparação para publicar no Railway (Etapa 9, parcial).
+Última atualização: 27/12/2026 — receitas e despesas parceladas (Q-35).
 
 ## Concluído
 
@@ -159,6 +159,12 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 - **Pedido do PO (26/12/2026):** a opção de recorrência no cadastro de despesa e receita; no cartão ela já existia (Q-27).
 - **No formulário:** "Despesa recorrente" ou "Receita recorrente", levando o que já foi digitado. A tela Recorrentes reúne contas e cartões.
 - **Regras (ADR-069 e ADR-070):** os próximos 12 meses já ficam pendentes, e a quantidade pode mudar (Q-34); o usuário confirma cada pagamento. Migration `account-recurrences` com `down` testado.
+
+### Receitas e despesas parceladas (Q-35)
+
+- **Pedido do PO (27/12/2026):** parcelar uma movimentação de conta, escolhendo a parcela atual ("03 de 06").
+- **No formulário:** "Despesa parcelada" ou "Receita parcelada", com parcela atual, total de parcelas, valor da parcela ou total, e uma prévia do que será lançado.
+- **Regras (ADR-071):** uma parcela por mês, pendente; as anteriores à atual não são lançadas. Migration `transaction-installments` com `down` testado.
 
 ## Em andamento
 

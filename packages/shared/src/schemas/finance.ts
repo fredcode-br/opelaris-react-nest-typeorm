@@ -200,11 +200,52 @@ const transactionFields = {
   personId: uuidSchema.nullish().transform((value) => value ?? null),
 };
 
-export const transactionCreateSchema = z.object({
-  type: categoryTypeSchema,
-  ...transactionFields,
-  /** Preenchido quando já foi pago/recebido por inteiro: data do pagamento. */
-  settledOn: isoDateSchema.nullish().transform((value) => value ?? null),
+/** Máximo de parcelas numa conta: financiamentos passam do limite do cartão (ADR-071). */
+export const MAX_TRANSACTION_INSTALLMENTS = 120;
+
+const installmentPlanSchema = z
+  .object({
+    current: z
+      .number({ message: 'Informe a parcela atual.' })
+      .int({ message: 'Informe a parcela atual.' })
+      .min(1, { message: 'Use pelo menos 1.' }),
+    count: z
+      .number({ message: 'Informe o total de parcelas.' })
+      .int({ message: 'Informe o total de parcelas.' })
+      .min(2, { message: 'Use pelo menos 2 parcelas.' })
+      .max(MAX_TRANSACTION_INSTALLMENTS, {
+        message: `Use até ${MAX_TRANSACTION_INSTALLMENTS} parcelas.`,
+      }),
+    amountIs: z.enum(['installment', 'total'], {
+      message: 'Escolha se o valor é da parcela ou o total.',
+    }),
+  })
+  .refine((plan) => plan.current <= plan.count, {
+    message: 'Não pode ser maior que o total de parcelas.',
+    path: ['current'],
+  });
+
+export const transactionCreateSchema = z
+  .object({
+    type: categoryTypeSchema,
+    ...transactionFields,
+    /**
+     * Preenchido quando já foi pago/recebido por inteiro: data do pagamento. Num parcelamento,
+     * vale só para a parcela atual.
+     */
+    settledOn: isoDateSchema.nullish().transform((value) => value ?? null),
+    /** Q-35: lança da parcela atual à última, uma por mês; as datas são as da atual. */
+    installment: installmentPlanSchema.nullish().transform((value) => value ?? null),
+  })
+  .refine(
+    ({ installment, amountCents }) =>
+      installment?.amountIs !== 'total' || amountCents >= installment.count,
+    { message: 'O total precisa ter pelo menos R$ 0,01 por parcela.', path: ['amountCents'] },
+  );
+
+/** Num parcelamento, `following` exclui também as próximas parcelas ainda sem pagamento. */
+export const transactionDeleteQuerySchema = z.object({
+  scope: z.enum(['one', 'following']).default('one'),
 });
 
 export const transactionUpdateSchema = z.object({ ...transactionFields, version: versionSchema });
@@ -501,6 +542,7 @@ export type CategoryUpdateData = z.output<typeof categoryUpdateSchema>;
 export type CategoryDeleteData = z.output<typeof categoryDeleteSchema>;
 export type TransactionCreateInput = z.input<typeof transactionCreateSchema>;
 export type TransactionCreateData = z.output<typeof transactionCreateSchema>;
+export type TransactionDeleteQuery = z.output<typeof transactionDeleteQuerySchema>;
 export type TransactionUpdateInput = z.input<typeof transactionUpdateSchema>;
 export type TransactionUpdateData = z.output<typeof transactionUpdateSchema>;
 export type SettlementCreateInput = z.input<typeof settlementCreateSchema>;

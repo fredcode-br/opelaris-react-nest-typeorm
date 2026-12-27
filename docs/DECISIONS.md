@@ -436,3 +436,15 @@ Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU
 - **Pessoas (Q-31):** o total em aberto e o lembrete contam só a próxima vez de cada recorrência, não o ano inteiro.
 - **Cartão não muda (Q-28):** a compra só é lançada na data, porque ocuparia o limite antes da hora.
 - **Na edição do lançamento** há um atalho para editar as próximas.
+
+## ADR-071 — Receitas e despesas parceladas em contas (Q-35)
+
+- **Cada parcela é um lançamento** pendente, uma por mês, com data e vencimento iguais: aparece no mês certo em movimentações, previsão, vencimentos, limites e metas. O saldo só muda quando cada uma é paga ou recebida.
+- **Começa na parcela atual:** em "3 de 6", são lançadas da 3 à 6. As anteriores já foram pagas antes e não são criadas, para não mexer no saldo.
+- **Valor da parcela (padrão) ou total:** o total é o da compra inteira, contando as parcelas já pagas, dividido como no cartão (RN007, RN025).
+- **"Já foi paga"** vale só para a parcela atual.
+- **Vínculo sem tabela nova:** as parcelas compartilham `installment_group_id`, com número e quantidade. Não há compra-mãe nem total armazenado; o detalhe lista as parcelas lançadas.
+- **Editar, pagar e cancelar** valem para uma parcela. **Excluir** pode levar também as próximas, para desfazer um engano; as que já tiveram pagamento ficam.
+- **De 2 a 120 parcelas:** acima das 48 do cartão, por causa de financiamentos.
+- **Pessoas (Q-31):** todas as parcelas em aberto contam no total da pessoa, porque são uma dívida já assumida, ao contrário da recorrência (ADR-070). O lembrete segue o vencimento de cada uma.
+- **Cartão não muda:** a compra parcelada no cartão já existia, com as parcelas pagas fora do Opelaris (Q-18).

@@ -24,6 +24,7 @@ import {
   EFFECTIVE_ENTRY,
   isUniqueViolation,
   SqlParams,
+  transactionLabel,
 } from './sql.js';
 
 const HAS_MOVEMENTS = (alias: string) => `(
@@ -252,7 +253,7 @@ export class AccountsService {
           WHERE e.workspace_id = ${ws} AND e.account_id = ${acc} AND ${EFFECTIVE_ENTRY}
        )
        SELECT r.id, r.entry_date, r.kind, r.amount_cents, r.balance_after,
-              t.id AS transaction_id, t.type AS transaction_type, t.description AS transaction_description,
+              t.id AS transaction_id, t.type AS transaction_type, ${transactionLabel('t')} AS transaction_description,
               CASE WHEN c.id IS NULL THEN NULL ELSE ${categoryRefJson('c', 'p')} END AS category,
               tr.id AS transfer_id, tr.description AS transfer_description,
               CASE WHEN oa.id IS NULL THEN NULL ELSE ${accountRefJson('oa')} END AS counterpart,

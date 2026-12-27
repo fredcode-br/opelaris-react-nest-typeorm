@@ -406,6 +406,8 @@ function Description({ transaction }: { transaction: Transaction }) {
           }
         >
           {transaction.description}
+          {transaction.installment &&
+            ` (${transaction.installment.number}/${transaction.installment.count})`}
         </span>
         <span className="block text-xs text-muted-foreground">
           {[transaction.category.parentName, transaction.category.name].filter(Boolean).join(' › ')}
