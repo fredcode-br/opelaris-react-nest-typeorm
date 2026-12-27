@@ -1,5 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  DEFAULT_MONTHS_AHEAD,
+  MAX_MONTHS_AHEAD,
   MAX_OCCURRENCES,
   occurrenceDate,
   RECURRENCE_FREQUENCIES,
@@ -48,6 +50,7 @@ const FIELDS = [
   'startDate',
   'endDate',
   'maxOccurrences',
+  'monthsAhead',
   'notes',
   'personId',
 ] as const;
@@ -72,29 +75,29 @@ const TEXTS = {
   },
   expense: {
     noun: 'despesa recorrente',
-    created: 'Despesa recorrente cadastrada. A próxima já está nas movimentações.',
+    created: 'Despesa recorrente cadastrada. Os próximos meses já estão nas movimentações.',
     amount: 'Valor de cada vez',
     first: 'Primeiro vencimento',
     next: 'Próximo vencimento',
     count: 'Depois de N vezes',
     total: 'Total de vezes',
     about:
-      'A próxima despesa fica sempre pendente nas movimentações. O saldo só muda quando você marca como paga.',
+      'Os próximos meses já ficam pendentes nas movimentações. O saldo só muda quando você marca cada uma como paga.',
     editing:
-      'As mudanças valem do próximo vencimento em diante. Para mudar um só, edite o lançamento dele.',
+      'As mudanças valem do próximo vencimento em diante, menos para os que você já pagou ou mudou. Para mudar um só, edite o lançamento dele.',
   },
   income: {
     noun: 'receita recorrente',
-    created: 'Receita recorrente cadastrada. A próxima já está nas movimentações.',
+    created: 'Receita recorrente cadastrada. Os próximos meses já estão nas movimentações.',
     amount: 'Valor de cada vez',
     first: 'Primeiro recebimento',
     next: 'Próximo recebimento',
     count: 'Depois de N vezes',
     total: 'Total de vezes',
     about:
-      'A próxima receita fica sempre pendente nas movimentações. O saldo só muda quando você marca como recebida.',
+      'Os próximos meses já ficam pendentes nas movimentações. O saldo só muda quando você marca cada uma como recebida.',
     editing:
-      'As mudanças valem do próximo recebimento em diante. Para mudar um só, edite o lançamento dele.',
+      'As mudanças valem do próximo recebimento em diante, menos para os que você já recebeu ou mudou. Para mudar um só, edite o lançamento dele.',
   },
 } satisfies Record<RepeatKind, Record<string, string>>;
 
@@ -132,6 +135,7 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
           startDate: editing.nextDate ?? today,
           endDate: editing.endDate,
           maxOccurrences: editing.maxOccurrences,
+          monthsAhead: editing.monthsAhead,
           notes: editing.notes ?? '',
           personId: editing.person?.id ?? null,
         }
@@ -146,6 +150,7 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
           startDate: draft.date ?? today,
           endDate: null,
           maxOccurrences: null,
+          monthsAhead: DEFAULT_MONTHS_AHEAD,
           notes: draft.notes ?? '',
           personId: draft.personId ?? null,
           pastSettled: draft.pastSettled ?? false,
@@ -452,6 +457,25 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
                 min={1}
                 max={MAX_OCCURRENCES}
                 {...form.register('maxOccurrences', { valueAsNumber: true })}
+              />
+            )}
+          </FormField>
+        )}
+        {!onCard && (
+          <FormField
+            label="Meses à frente"
+            error={errors.monthsAhead?.message}
+            required
+            description="Quantos meses já ficam lançados. Se acabar antes, vale o término."
+          >
+            {(control) => (
+              <Input
+                {...control}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={MAX_MONTHS_AHEAD}
+                {...form.register('monthsAhead', { valueAsNumber: true })}
               />
             )}
           </FormField>

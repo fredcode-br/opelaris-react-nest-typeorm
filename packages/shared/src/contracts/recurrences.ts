@@ -26,6 +26,8 @@ export interface Recurrence {
   endDate: string | null;
   maxOccurrences: number | null;
   launchedCount: number;
+  /** Conta: quantos meses de lançamentos ficam criados à frente (Q-34). */
+  monthsAhead: number;
   notes: string | null;
   status: RecurrenceStatus;
   version: number;

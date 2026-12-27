@@ -419,10 +419,20 @@ Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU
 
 - **Mesma recorrência, outro destino:** a tabela `recurrences` passa a ter um cartão ou uma conta, nunca os dois. Série, término, pausa, edição e lançamento sem agendador seguem a ADR-063. Uma recorrência não troca de conta para cartão.
 - **Pendente até confirmar (RF098):** cada data vira um lançamento pendente, com data e vencimento iguais. O saldo só muda quando o usuário marca como pago ou recebido.
-- **O próximo é criado logo:** além do que já venceu, existe sempre um lançamento à frente. Assim ele aparece nos vencimentos, pode ser pago antes e gera o lembrete por WhatsApp (ADR-067). No cartão isso não acontece, porque ocuparia o limite antes da hora (Q-28).
-- **Editar, pausar ou encerrar** alcança esse lançamento à frente enquanto ele estiver intocado: a edição o atualiza no lugar; pausa e encerramento o removem. Se o usuário já mudou ou pagou parte dele, ele fica como está. O que já venceu nunca muda.
-- **Excluir o lançamento à frente** pula só aquela vez: o seguinte é criado no próximo acesso do dia.
+- **Lançamentos à frente:** ver ADR-070, que substituiu a regra inicial de criar só o próximo.
 - **Início no passado:** até 366 dias; o usuário diz se o que venceu até hoje já foi pago. Se sim, cada um é liquidado no próprio dia, respeitando a data do saldo inicial (Q-14).
-- **Previsão (RF102):** soma as datas ainda não lançadas às pendentes, sem repetir. Limites e metas só contam o que já foi lançado.
+- **Previsão (RF102):** usa os lançamentos pendentes, que já cobrem todo o horizonte dela. Limites e metas também passam a contá-los no mês de cada um.
 - **Conta arquivada** pausa as recorrências dela, sem retomada automática. Conta com recorrência não pode ser excluída.
 - **Onde fica:** botão "Despesa/Receita recorrente" no próprio formulário e a tela `/recorrentes`, com contas e cartões juntos (`/cartoes/recorrentes` redireciona).
+
+## ADR-070 — Meses lançados à frente nas recorrências de conta (Q-34)
+
+- **12 meses por padrão, de 1 a 60**, escolhidos no cadastro e na edição (`months_ahead`). Na frequência diária o máximo é 12, para não criar milhares de lançamentos. O término (data ou quantidade) vale se vier antes, e existe sempre pelo menos uma data à frente.
+- **Janela móvel:** o primeiro acesso do dia completa o que falta, inclusive nas recorrências cadastradas antes desta regra.
+- **Editar as próximas** atualiza os mesmos lançamentos à frente (o id e o histórico ficam). Mudar o dia desloca todos; diminuir os meses ou antecipar o término remove os do fim.
+- **O que o usuário mudou, pagou ou excluiu** à frente fica como está, e aquela vez não é lançada de novo. Exceção: trocar a frequência ou pausar e retomar refaz a série, e uma vez excluída pode voltar.
+- **Pausar e encerrar** removem os próximos ainda intocados; retomar os recria.
+- **Fim da série:** com todas as datas já lançadas, ela segue ativa até a última passar, para ainda poder ser editada ou encerrada.
+- **Pessoas (Q-31):** o total em aberto e o lembrete contam só a próxima vez de cada recorrência, não o ano inteiro.
+- **Cartão não muda (Q-28):** a compra só é lançada na data, porque ocuparia o limite antes da hora.
+- **Na edição do lançamento** há um atalho para editar as próximas.

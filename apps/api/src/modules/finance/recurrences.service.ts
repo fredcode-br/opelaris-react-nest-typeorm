@@ -4,9 +4,11 @@ import {
   addDays,
   type CardRef,
   type CategoryRef,
-  type CategoryType,
   type HistoryEvent,
+  dateWithClampedDay,
   nextOccurrence,
+  occurrenceDate,
+  shiftYearMonth,
   type PersonRef,
   type Recurrence as RecurrenceDto,
   type RecurrenceCreateData,
@@ -23,6 +25,7 @@ import { assertActive, assertEffectiveDate, assertVersion, today } from './finan
 import { FinanceErrors } from './finance-errors.js';
 import { HistoryService } from './history.service.js';
 import { InvoiceBook } from './invoice-book.service.js';
+import { toCents } from './money.js';
 import { PeopleService } from './people.service.js';
 import { ReceivablesService } from './receivables.service.js';
 import { accountRefJson, cardRefJson, categoryRefJson, personRefJson } from './sql.js';
@@ -30,6 +33,13 @@ import { TransactionsService } from './transactions.service.js';
 
 /** Início no passado: no máximo um ano (evita lançar anos de cobranças por engano). */
 const MAX_BACKFILL_DAYS = 366;
+
+/** Conta: até onde os próximos lançamentos já ficam criados (Q-34). */
+function accountHorizon(monthsAhead: number): string {
+  const [year = 0, month = 1, day = 1] = today().split('-').map(Number);
+  const target = shiftYearMonth({ year, month }, monthsAhead);
+  return dateWithClampedDay(target.year, target.month, day);
+}
 
 type Actor = Pick<AuthContext, 'workspaceId' | 'userId'>;
 
@@ -41,8 +51,20 @@ interface LaunchOptions {
   confirmOverLimit?: boolean;
   /** No cadastro, o que já venceu conta como pago (Q-18 no cartão; opção do usuário na conta). */
   settlePast?: boolean;
-  /** Lançamento à frente que a edição reaproveita em vez de criar outro. */
-  ahead?: Transaction | null;
+  /** Lançamentos à frente que a edição reaproveita, em ordem, em vez de criar outros. */
+  ahead?: Ahead | null;
+}
+
+/** Lançamentos à frente ainda intocados e o trecho da série que eles ocupam. */
+interface Ahead {
+  transactions: Transaction[];
+  /**
+   * Posições do trecho, a partir da primeira, que não são deles: o usuário mudou, pagou ou
+   * excluiu aquela vez, e ela não deve ser lançada de novo.
+   */
+  handled: Set<number>;
+  /** Quantas das posições acima foram excluídas pelo usuário. */
+  deleted: number;
 }
 
 /** Campos que o lançamento herda da recorrência. */
@@ -69,7 +91,7 @@ const UNTOUCHED_AHEAD = (todayParam: string) => `t.occurrence_date > ${todayPara
 /**
  * Recorrências (LR010). No cartão (Q-27), cada cobrança vira uma compra à vista na data dela;
  * antes disso só aparece na previsão e não ocupa o limite. Na conta (Q-33), cada data vira um
- * lançamento pendente, e o próximo é criado logo, para poder ser pago antes e lembrado.
+ * lançamento pendente, e os dos próximos meses (12, se o usuário não mudar) são criados logo (Q-34).
  *
  * Ordem de travas igual à das demais escritas: cartão ou conta, recorrência, lançamento.
  */
@@ -101,11 +123,20 @@ export class RecurrencesService {
       order: { occurrenceDate: 'DESC' },
       take: 24,
     });
-    const transactions = await manager.find(Transaction, {
-      where: { recurrenceId: id, workspaceId },
-      order: { occurrenceDate: 'DESC' },
-      take: 24,
-    });
+    // As datas mais próximas de hoje: com um ano à frente, as mais novas esconderiam as vencidas.
+    const transactions: {
+      id: string;
+      due_date: string;
+      amount_cents: string;
+      status: Transaction['status'];
+    }[] = await manager.query(
+      `SELECT * FROM (
+         SELECT id, due_date, amount_cents, status, occurrence_date FROM transactions
+          WHERE recurrence_id = $1 AND workspace_id = $2
+          ORDER BY abs(occurrence_date - $3::date), occurrence_date LIMIT 24) nearest
+        ORDER BY occurrence_date DESC`,
+      [id, workspaceId, today()],
+    );
     return {
       ...recurrence,
       purchases: purchases.map(({ id: purchaseId, date, totalCents, status }) => ({
@@ -114,16 +145,16 @@ export class RecurrencesService {
         totalCents,
         status,
       })),
-      transactions: transactions.map(({ id: transactionId, dueDate, amountCents, status }) => ({
-        id: transactionId,
-        dueDate,
-        amountCents,
-        status,
+      transactions: transactions.map((row) => ({
+        id: row.id,
+        dueDate: row.due_date,
+        amountCents: toCents(row.amount_cents),
+        status: row.status,
       })),
     };
   }
 
-  /** RF095: cadastra e já lança as datas até hoje; na conta, também a próxima. */
+  /** RF095: cadastra e já lança as datas até hoje; na conta, também os próximos meses. */
   async create(ctx: AuthContext, data: RecurrenceCreateData): Promise<RecurrenceDetail> {
     if (data.startDate < addDays(today(), -MAX_BACKFILL_DAYS)) {
       throw FinanceErrors.recurrenceStartTooOld();
@@ -201,7 +232,7 @@ export class RecurrencesService {
       const expected = this.nextFor(recurrence)?.date ?? null;
       const rescheduled = nextDate !== expected;
       if (rescheduled) {
-        const last = await this.lastOccurrence(manager, id, ahead);
+        const last = await this.lastOccurrence(manager, id);
         if (nextDate < today() || (last !== null && nextDate <= last)) {
           throw FinanceErrors.recurrenceNextDateInvalid();
         }
@@ -256,7 +287,7 @@ export class RecurrencesService {
     });
   }
 
-  /** RF100: encerra de vez, preservando o que já foi lançado. */
+  /** RF100: encerra de vez, preservando o que já venceu ou foi mudado pelo usuário. */
   end(ctx: AuthContext, id: string): Promise<RecurrenceDetail> {
     return this.change(ctx, id, async (manager, _target, recurrence) => {
       if (recurrence.status === 'ended') return;
@@ -276,7 +307,7 @@ export class RecurrencesService {
   }
 
   /**
-   * RF098: lança o que venceu e repõe o próximo de cada conta. Chamado no primeiro acesso do dia
+   * RF098: lança o que venceu e completa os meses à frente nas contas. Chamado no primeiro acesso do dia
    * (`RecurrenceSyncInterceptor`); repetir não duplica (trava + chave única, RN012).
    */
   async launchWorkspace(actor: Actor): Promise<void> {
@@ -284,9 +315,10 @@ export class RecurrencesService {
       await this.dataSource.query(
         `SELECT r.id, r.card_id, r.account_id FROM recurrences r
         WHERE r.workspace_id = $1 AND r.status = 'active'
-          AND (r.next_date <= $2 OR (r.account_id IS NOT NULL AND NOT EXISTS (
+          AND (r.next_date <= CASE WHEN r.account_id IS NULL THEN $2::date ELSE ($2::date + make_interval(months => r.months_ahead))::date END
+               OR (r.account_id IS NOT NULL AND NOT EXISTS (
                 SELECT 1 FROM transactions t
-                 WHERE t.recurrence_id = r.id AND t.occurrence_date > $2)))
+                 WHERE t.recurrence_id = r.id AND t.occurrence_date > $2::date)))
         ORDER BY r.next_date, r.id`,
         [actor.workspaceId, today()],
       );
@@ -302,7 +334,7 @@ export class RecurrencesService {
     }
   }
 
-  /** RF102: cobranças futuras (depois de hoje) nos cartões, para a previsão. */
+  /** RF102: cobranças futuras (depois de hoje) nos cartões, para a previsão. As das contas já estão lançadas. */
   async forecastCards(
     manager: EntityManager,
     cardIds: string[],
@@ -310,35 +342,12 @@ export class RecurrencesService {
   ): Promise<{ cardId: string; date: string; amountCents: number }[]> {
     const active = await manager.findBy(Recurrence, { status: 'active', cardId: In(cardIds) });
     return active.flatMap((recurrence) =>
-      this.expected(recurrence, until).map((item) => ({
-        ...item,
+      upcomingOccurrences(recurrence, until, addDays(today(), 1)).map(({ date }) => ({
         cardId: recurrence.cardId as string,
+        date,
+        amountCents: recurrence.amountCents,
       })),
     );
-  }
-
-  /** RF102: o que ainda será lançado nas contas ativas; o já lançado está nos pendentes. */
-  async forecastAccounts(
-    manager: EntityManager,
-    workspaceId: string,
-    accountId: string | undefined,
-    until: string,
-  ): Promise<{ type: CategoryType; date: string; amountCents: number }[]> {
-    const query = manager
-      .createQueryBuilder(Recurrence, 'r')
-      .innerJoin(Account, 'a', 'a.id = r.accountId AND a.archivedAt IS NULL')
-      .where("r.status = 'active' AND r.workspaceId = :workspaceId", { workspaceId });
-    if (accountId) query.andWhere('r.accountId = :accountId', { accountId });
-    return (await query.getMany()).flatMap((recurrence) =>
-      this.expected(recurrence, until).map((item) => ({ ...item, type: recurrence.type })),
-    );
-  }
-
-  private expected(recurrence: Recurrence, until: string): { date: string; amountCents: number }[] {
-    return upcomingOccurrences(recurrence, until, addDays(today(), 1)).map(({ date }) => ({
-      date,
-      amountCents: recurrence.amountCents,
-    }));
   }
 
   /** Lança o que falta e avança a série. Exige o destino e a recorrência travados. */
@@ -349,16 +358,21 @@ export class RecurrencesService {
     recurrence: Recurrence,
     options: LaunchOptions,
   ): Promise<void> {
-    const launched = target.card
-      ? await this.launchPurchases(manager, actor, target.card, recurrence, options)
-      : await this.launchTransactions(manager, actor, target.account, recurrence, options);
-    recurrence.launchedCount += launched.length;
-    recurrence.nextIndex = (launched.at(-1)?.index ?? recurrence.nextIndex - 1) + 1;
+    // Na conta, a série só termina depois da última data: até lá, dá para editar e encerrar.
+    let pending = false;
+    if (target.card) {
+      const launched = await this.launchPurchases(manager, actor, target.card, recurrence, options);
+      recurrence.launchedCount += launched.length;
+      recurrence.nextIndex = (launched.at(-1)?.index ?? recurrence.nextIndex - 1) + 1;
+    } else {
+      pending = await this.launchTransactions(manager, actor, target.account, recurrence, options);
+    }
     const next = nextOccurrence(recurrence);
     recurrence.nextDate = next?.date ?? null;
-    if (!next) recurrence.status = 'ended';
+    const ended = !next && !pending;
+    if (ended) recurrence.status = 'ended';
     await manager.save(recurrence);
-    if (!next) {
+    if (ended) {
       await this.historyLog.record(manager, actor, 'recurrence', recurrence.id, 'completed');
     }
   }
@@ -419,98 +433,132 @@ export class RecurrencesService {
     return due;
   }
 
-  /** Conta: lançamentos pendentes das datas até hoje e, se ainda não houver, do próximo. */
+  /**
+   * Conta: lançamentos pendentes das datas até hoje e dos próximos `monthsAhead` meses, e sempre de pelo
+   * menos uma data à frente. Avança a série e diz se sobrou algum lançamento depois de hoje.
+   */
   private async launchTransactions(
     manager: EntityManager,
     actor: Actor,
     account: Account,
     recurrence: Recurrence,
     { settlePast = false, ahead = null }: LaunchOptions,
-  ): Promise<{ index: number }[]> {
+  ): Promise<boolean> {
     const now = today();
-    const launches = upcomingOccurrences(recurrence, now);
-    const last = await this.lastOccurrence(manager, recurrence.id, ahead);
-    if (last === null || last <= now) {
-      const next = nextOccurrence({
-        ...recurrence,
-        nextIndex: (launches.at(-1)?.index ?? recurrence.nextIndex - 1) + 1,
-        launchedCount: recurrence.launchedCount + launches.length,
-      });
-      if (next) launches.push(next);
+    const horizon = accountHorizon(recurrence.monthsAhead);
+    const reusable = [...(ahead?.transactions ?? [])];
+    if (reusable.length > 0) {
+      // Solta as datas antigas: ao mudar o dia, uma nova pode coincidir com a de outro lançamento.
+      await manager.update(
+        Transaction,
+        { id: In(reusable.map((item) => item.id)) },
+        { recurrenceId: null, occurrenceDate: null },
+      );
     }
+    const taken = await this.occurrences(manager, recurrence.id);
+    let pending = [...taken].some((date) => date > now);
     const inherited = Object.fromEntries(
       Object.keys(INHERITED).map((field) => [field, recurrence[field as keyof typeof INHERITED]]),
     ) as Pick<Transaction, keyof typeof INHERITED>;
-    let reusable = ahead;
-    for (const { date } of launches) {
+    const start = recurrence.nextIndex;
+    for (; ; recurrence.nextIndex += 1) {
+      const { anchorDate, frequency, nextIndex, endDate, maxOccurrences } = recurrence;
+      const date = occurrenceDate(anchorDate, frequency, nextIndex);
+      if (endDate !== null && date > endDate) break;
+      if (date > horizon && pending) break;
+      if (ahead?.handled.has(nextIndex - start) || taken.has(date)) continue;
+      if (maxOccurrences !== null && recurrence.launchedCount >= maxOccurrences) break;
+
       const fields = { ...inherited, date, dueDate: date };
-      if (reusable) {
-        reusable.occurrenceDate = date;
-        await this.transactions.applyChanges(manager, actor, reusable, fields);
-        reusable = null;
-        continue;
-      }
-      const transaction = await manager.save(
-        manager.create(Transaction, {
-          ...fields,
-          workspaceId: recurrence.workspaceId,
-          type: recurrence.type,
-          status: 'pending',
-          transferId: null,
-          recurrenceId: recurrence.id,
-          occurrenceDate: date,
-        }),
-      );
-      await this.historyLog.record(
-        manager,
-        actor,
-        'transaction',
-        transaction.id,
-        'recurrence_launched',
-      );
-      if (settlePast && date <= now) {
-        await this.transactions.addSettlement(
+      const link = { recurrenceId: recurrence.id, occurrenceDate: date };
+      const reused = reusable.shift();
+      if (reused) {
+        await manager.update(Transaction, reused.id, link);
+        Object.assign(reused, link);
+        await this.transactions.applyChanges(manager, actor, reused, fields);
+      } else {
+        const transaction = await manager.save(
+          manager.create(Transaction, {
+            ...fields,
+            ...link,
+            workspaceId: recurrence.workspaceId,
+            type: recurrence.type,
+            status: 'pending',
+            transferId: null,
+          }),
+        );
+        await this.historyLog.record(
           manager,
           actor,
-          transaction,
-          account,
-          transaction.amountCents,
-          date,
+          'transaction',
+          transaction.id,
+          'recurrence_launched',
         );
+        if (settlePast && date <= now) {
+          await this.transactions.addSettlement(
+            manager,
+            actor,
+            transaction,
+            account,
+            transaction.amountCents,
+            date,
+          );
+        }
       }
+      recurrence.launchedCount += 1;
+      if (date > now) pending = true;
     }
-    return launches;
+    // Sobras de um término antecipado ou de uma frequência menor.
+    await this.discard(manager, actor, reusable);
+    return pending;
   }
 
   /**
-   * Devolve a série ao ponto anterior ao lançamento criado à frente, se ele seguir intocado, para
-   * que editar, pausar ou encerrar também valha para ele. Não grava nada.
+   * Devolve a série ao ponto anterior aos lançamentos à frente ainda intocados, para que editar,
+   * pausar ou encerrar também valha para eles. Não grava nada.
    */
-  private async rewind(
-    manager: EntityManager,
-    recurrence: Recurrence,
-  ): Promise<Transaction | null> {
+  private async rewind(manager: EntityManager, recurrence: Recurrence): Promise<Ahead | null> {
     if (!recurrence.accountId) return null;
     const now = today();
     // Trava antes de conferir: um pagamento simultâneo termina primeiro e é visto abaixo.
     await manager.query(
-      'SELECT id FROM transactions WHERE recurrence_id = $1 AND occurrence_date > $2 FOR UPDATE',
+      `SELECT id FROM transactions WHERE recurrence_id = $1 AND occurrence_date > $2
+        ORDER BY occurrence_date FOR UPDATE`,
       [recurrence.id, now],
     );
-    const [row]: { id: string }[] = await manager.query(
+    const rows: { id: string }[] = await manager.query(
       `SELECT t.id FROM transactions t JOIN recurrences r ON r.id = t.recurrence_id
         WHERE r.id = $1 AND ${UNTOUCHED_AHEAD('$2')}`,
       [recurrence.id, now],
     );
-    if (!row) return null;
-    const ahead = await this.transactions.lock(manager, recurrence.workspaceId, row.id);
-    recurrence.launchedCount -= 1;
-    recurrence.nextIndex -= 1;
-    recurrence.nextDate = ahead.occurrenceDate;
-    return ahead;
+    const transactions = await manager.find(Transaction, {
+      where: { id: In(rows.map((row) => row.id)), workspaceId: recurrence.workspaceId },
+      order: { occurrenceDate: 'ASC' },
+    });
+    const first = transactions[0]?.occurrenceDate;
+    if (!first) return null;
+
+    const dateAt = (index: number) =>
+      occurrenceDate(recurrence.anchorDate, recurrence.frequency, index);
+    let start = 0;
+    while (dateAt(start) < first) start += 1;
+    const untouched = new Set(transactions.map((item) => item.occurrenceDate));
+    const launched = await this.occurrences(manager, recurrence.id);
+    const handled = new Set<number>();
+    let deleted = 0;
+    for (let index = start; index < recurrence.nextIndex; index += 1) {
+      const date = dateAt(index);
+      if (untouched.has(date)) continue;
+      handled.add(index - start);
+      if (!launched.has(date)) deleted += 1;
+    }
+    recurrence.launchedCount -= transactions.length;
+    recurrence.nextIndex = start;
+    recurrence.nextDate = first;
+    return { transactions, handled, deleted };
   }
 
-  /** Pausa e encerramento: o próximo lançamento, se intocado, deixa de existir. */
+  /** Pausa e encerramento: os próximos lançamentos intocados deixam de existir. */
   private async withdraw(
     manager: EntityManager,
     actor: Actor,
@@ -518,11 +566,23 @@ export class RecurrencesService {
   ): Promise<void> {
     const ahead = await this.rewind(manager, recurrence);
     if (!ahead) return;
-    await this.transactions.removeLocked(manager, ahead);
-    await this.historyLog.record(manager, actor, 'transaction', ahead.id, 'deleted', {
-      description: ahead.description,
-      amountCents: ahead.amountCents,
-    });
+    // Ao retomar, a série recomeça deste ponto: as vezes excluídas voltam a contar.
+    recurrence.launchedCount -= ahead.deleted;
+    await this.discard(manager, actor, ahead.transactions);
+  }
+
+  private async discard(
+    manager: EntityManager,
+    actor: Actor,
+    transactions: Transaction[],
+  ): Promise<void> {
+    for (const transaction of transactions) {
+      await this.transactions.removeLocked(manager, transaction);
+      await this.historyLog.record(manager, actor, 'transaction', transaction.id, 'deleted', {
+        description: transaction.description,
+        amountCents: transaction.amountCents,
+      });
+    }
   }
 
   private targetId({ cardId, accountId }: TargetIds): string {
@@ -598,21 +658,26 @@ export class RecurrencesService {
     return recurrence;
   }
 
-  /** Última data já lançada, sem contar o lançamento à frente que será refeito. */
-  private async lastOccurrence(
-    manager: EntityManager,
-    id: string,
-    ahead: Transaction | null,
-  ): Promise<string | null> {
+  /** Última data já lançada, até hoje: a próxima não pode voltar para trás dela. */
+  private async lastOccurrence(manager: EntityManager, id: string): Promise<string | null> {
     const [row]: { last: string | null }[] = await manager.query(
       `SELECT MAX(occurrence_date) AS last FROM (
          SELECT occurrence_date FROM purchases WHERE recurrence_id = $1
          UNION ALL
          SELECT occurrence_date FROM transactions
-          WHERE recurrence_id = $1 AND ($2::uuid IS NULL OR id <> $2)) launched`,
-      [id, ahead?.id ?? null],
+          WHERE recurrence_id = $1 AND occurrence_date <= $2) launched`,
+      [id, today()],
     );
     return row?.last ?? null;
+  }
+
+  /** Datas da série que já têm lançamento na conta. */
+  private async occurrences(manager: EntityManager, id: string): Promise<Set<string>> {
+    const rows: { date: string }[] = await manager.query(
+      'SELECT occurrence_date AS date FROM transactions WHERE recurrence_id = $1',
+      [id],
+    );
+    return new Set(rows.map((row) => row.date));
   }
 
   private async select(
@@ -630,7 +695,7 @@ export class RecurrencesService {
     }[] = await manager.query(
       `SELECT r.id, CASE WHEN cc.id IS NULL THEN NULL ELSE ${cardRefJson('cc')} END AS card,
               CASE WHEN a.id IS NULL THEN NULL ELSE ${accountRefJson('a')} END AS account,
-              (SELECT t.occurrence_date FROM transactions t
+              (SELECT MIN(t.occurrence_date) FROM transactions t
                 WHERE t.recurrence_id = r.id AND ${UNTOUCHED_AHEAD('$6')}) AS ahead_date,
               ${categoryRefJson('c', 'pc')} AS category,
               ${personRefJson('pe')} AS person
@@ -678,6 +743,7 @@ export class RecurrencesService {
           endDate: row.endDate,
           maxOccurrences: row.maxOccurrences,
           launchedCount: row.launchedCount,
+          monthsAhead: row.monthsAhead,
           notes: row.notes,
           status: row.status,
           version: row.version,

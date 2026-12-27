@@ -158,7 +158,7 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 
 - **Pedido do PO (26/12/2026):** a opção de recorrência no cadastro de despesa e receita; no cartão ela já existia (Q-27).
 - **No formulário:** "Despesa recorrente" ou "Receita recorrente", levando o que já foi digitado. A tela Recorrentes reúne contas e cartões.
-- **Regras (ADR-069):** o próximo lançamento já fica pendente; o usuário confirma o pagamento. Migration `account-recurrences` com `down` testado.
+- **Regras (ADR-069 e ADR-070):** os próximos 12 meses já ficam pendentes, e a quantidade pode mudar (Q-34); o usuário confirma cada pagamento. Migration `account-recurrences` com `down` testado.
 
 ## Em andamento
 

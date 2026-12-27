@@ -75,26 +75,35 @@ test('despesa e receita recorrentes: cadastra pelo lançamento, edita as próxim
   ).toBeVisible();
   await main.getByRole('button', { name: /Condomínio/ }).click();
   const detail = page.getByRole('dialog', { name: 'Condomínio' });
-  const launched = detail.getByRole('region', { name: 'Lançamentos (2)' });
+  const launched = detail.getByRole('region', { name: 'Lançamentos (13)' });
   await expect(launched.getByText('· paga')).toBeVisible();
-  await expect(launched.getByText('· pendente')).toBeVisible();
+  await expect(launched.getByText('· pendente')).toHaveCount(12);
   await expectAccessible(page);
 
   await detail.getByRole('button', { name: 'Editar próximas' }).click();
   const edit = page.getByRole('dialog', { name: 'Editar despesa recorrente' });
   await edit.getByLabel('Valor de cada vez').fill('160000');
+  await expect(edit.getByLabel('Meses à frente')).toHaveValue('12');
+  await edit.getByLabel('Meses à frente').fill('6');
   await edit.getByRole('button', { name: 'Salvar' }).click();
   await expect(edit).toBeHidden();
   await main.getByRole('button', { name: /Condomínio.*1\.600,00/ }).click();
-  await expect(launched.getByText(/1\.500,00/)).toBeVisible();
-  await expect(launched.getByText(/1\.600,00/)).toBeVisible();
+  const fewer = detail.getByRole('region', { name: 'Lançamentos (7)' });
+  await expect(fewer.getByText(/1\.500,00/)).toHaveCount(1);
+  await expect(fewer.getByText(/1\.600,00/)).toHaveCount(6);
 
-  // O lançamento leva de volta à recorrência; encerrar tira só o próximo, ainda em aberto.
-  await launched
+  // Encerrar tira só os próximos, ainda em aberto.
+  await fewer
     .getByRole('button', { name: /^Ver lançamento de/ })
-    .last()
+    .first()
     .click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Ver recorrência' }).click();
+  // Da edição do lançamento também se chega às próximas.
+  await page.getByRole('dialog').getByRole('button', { name: 'Editar', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Editar as próximas' }).click();
+  await expect(edit.getByLabel('Meses à frente')).toHaveValue('6');
+  await edit.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(edit).toBeHidden();
+  await main.getByRole('button', { name: /Condomínio/ }).click();
   await detail.getByRole('button', { name: 'Encerrar' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Encerrar' }).click();
   await expect(detail.getByText('Encerrada', { exact: true })).toBeVisible();

@@ -23,6 +23,7 @@ import { todayIso } from '../lib/finance-format';
 import type { FinanceSheet, TransactionDraft } from './finance-forms-context';
 import { AccountSelect, CategorySelect } from './finance-selects';
 import { PersonField } from './person-field';
+import { RecurrenceNotice } from './recurrence-notice';
 import { RepeatSwitch } from './repeat-switch';
 import { SideSheet } from './side-sheet';
 
@@ -166,6 +167,9 @@ export function TransactionFormSheet({ draft, editing, onClose, onOpen }: Props)
               )}
             />
           </div>
+        )}
+        {editing?.recurrenceId && (
+          <RecurrenceNotice recurrenceId={editing.recurrenceId} onOpen={onOpen} />
         )}
         {!editing && (
           <RepeatSwitch

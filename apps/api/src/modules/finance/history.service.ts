@@ -49,6 +49,7 @@ const FIELD_LABELS: Record<string, string> = {
   nextDate: 'próxima data',
   endDate: 'data de término',
   maxOccurrences: 'quantidade de vezes',
+  monthsAhead: 'meses à frente',
   targetCents: 'objetivo',
   personId: 'pessoa',
 };
@@ -60,7 +61,13 @@ const MONEY_FIELDS = new Set([
   'totalCents',
   'targetCents',
 ]);
-const NUMBER_FIELDS = new Set(['closingDay', 'dueDay', 'installments', 'paidOutsideCount']);
+const NUMBER_FIELDS = new Set([
+  'closingDay',
+  'dueDay',
+  'installments',
+  'paidOutsideCount',
+  'monthsAhead',
+]);
 
 const DATE_FIELDS = new Set(['date', 'dueDate', 'nextDate', 'endDate']);
 

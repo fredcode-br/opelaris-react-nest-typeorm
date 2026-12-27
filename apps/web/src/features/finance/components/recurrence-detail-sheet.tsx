@@ -75,13 +75,15 @@ export function RecurrenceDetailSheet({
           {recurrence.status !== 'ended' && (
             <div className="space-y-2">
               <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => onOpen({ kind: 'recurrence-edit', recurrence })}
-                >
-                  <Pencil aria-hidden />
-                  Editar próximas
-                </Button>
+                {recurrence.nextDate !== null && (
+                  <Button
+                    variant="outline"
+                    onClick={() => onOpen({ kind: 'recurrence-edit', recurrence })}
+                  >
+                    <Pencil aria-hidden />
+                    Editar próximas
+                  </Button>
+                )}
                 {recurrence.status === 'active' ? (
                   <Button
                     variant="outline"
@@ -108,7 +110,7 @@ export function RecurrenceDetailSheet({
               </div>
               {recurrence.status === 'paused' && (
                 <p className="text-xs text-muted-foreground">
-                  Ao retomar, o que cairia durante a pausa não é lançado.
+                  Ao retomar, os próximos voltam a ser lançados; o que cairia durante a pausa, não.
                 </p>
               )}
             </div>
@@ -123,7 +125,7 @@ export function RecurrenceDetailSheet({
         title="Encerrar recorrência?"
         description={
           recurrence?.account
-            ? 'Nada novo será lançado, e não dá para reativar. O próximo lançamento, se ainda estiver em aberto e sem mudanças, sai das movimentações; os que já venceram ficam.'
+            ? 'Nada novo será lançado, e não dá para reativar. Os próximos lançamentos em aberto saem das movimentações. Ficam os que já venceram e os que você pagou ou mudou.'
             : 'Nenhuma cobrança nova será lançada, e não dá para reativar. As compras já lançadas continuam nas faturas.'
         }
         confirmLabel="Encerrar"
@@ -173,6 +175,7 @@ function Summary({ recurrence }: { recurrence: RecurrenceDetail }) {
         </Row>
         {recurrence.card && <Row label="Cartão">{recurrence.card.name}</Row>}
         {recurrence.account && <Row label="Conta">{recurrence.account.name}</Row>}
+        {recurrence.account && <Row label="Meses à frente">{recurrence.monthsAhead}</Row>}
         <Row label="Categoria">
           {[recurrence.category.parentName, recurrence.category.name].filter(Boolean).join(' › ')}
         </Row>
@@ -239,7 +242,9 @@ function Launched({
       )}
       {items.length >= MAX_LISTED && recurrence.launchedCount > items.length && (
         <p className="text-xs text-muted-foreground">
-          Mostrando só {items.length}, a partir da data mais recente.
+          {onAccount
+            ? `Mostrando os ${items.length} mais próximos de hoje.`
+            : `Mostrando as ${items.length} mais recentes.`}
         </p>
       )}
     </section>

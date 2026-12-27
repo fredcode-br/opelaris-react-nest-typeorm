@@ -85,7 +85,7 @@ describe('Receitas e despesas recorrentes em contas (Q-33, integração com Post
       (await api.post(`/api/v1/recurrences/${id}/${name}`).expect(status)).body as RecurrenceDetail;
     const transactions = async () =>
       (
-        (await api.get('/api/v1/transactions?sort=dueDate&order=asc').expect(200))
+        (await api.get('/api/v1/transactions?sort=dueDate&order=asc&pageSize=100').expect(200))
           .body as TransactionList
       ).items;
     const balance = async () =>
@@ -124,56 +124,81 @@ describe('Receitas e despesas recorrentes em contas (Q-33, integração com Post
     };
   }
 
-  it('despesa e receita: lança a de hoje e deixa a próxima pendente, sem mexer no saldo', async () => {
+  /** Datas mensais a partir de hoje, de `from` a `to` meses à frente. */
+  const months = (from: number, to: number, anchor = today()) =>
+    Array.from({ length: to - from + 1 }, (_, index) =>
+      occurrenceDate(anchor, 'monthly', from + index),
+    );
+
+  it('Q-34: lança a de hoje e os próximos 12 meses pendentes, sem mexer no saldo', async () => {
     const { api, create, category, transactions, balance } = await setup();
     const rent = await create();
-    const next = occurrenceDate(today(), 'monthly', 1);
     expect(rent).toMatchObject({
       type: 'expense',
       card: null,
       account: { name: 'Conta' },
       status: 'active',
-      launchedCount: 2,
-      nextDate: next,
+      monthsAhead: 12,
+      launchedCount: 13,
+      nextDate: occurrenceDate(today(), 'monthly', 1),
       purchases: [],
     });
-    expect(rent.transactions.map((item) => [item.dueDate, item.status])).toEqual([
-      [next, 'pending'],
-      [today(), 'pending'],
-    ]);
+    expect(rent.transactions.map((item) => item.dueDate).reverse()).toEqual(months(0, 12));
+    expect(new Set(rent.transactions.map((item) => item.status))).toEqual(new Set(['pending']));
+    // Anual que só começa depois do prazo: ainda assim a primeira aparece.
     const salary = await create({
       type: 'income',
-      description: 'Salário',
+      description: 'Bônus',
+      frequency: 'annual',
       categoryId: category('income').id,
-      startDate: addDays(today(), 5),
+      startDate: addDays(today(), 500),
     });
     expect(salary).toMatchObject({ type: 'income', launchedCount: 1 });
-    expect(salary.nextDate).toBe(addDays(today(), 5));
     const items = await transactions();
-    expect(items.map((item) => [item.description, item.type, item.recurrenceId])).toEqual([
-      ['Aluguel', 'expense', rent.id],
-      ['Salário', 'income', salary.id],
-      ['Aluguel', 'expense', rent.id],
-    ]);
+    expect(items).toHaveLength(14);
+    expect(items.at(-1)).toMatchObject({ description: 'Bônus', recurrenceId: salary.id });
     expect(await balance()).toBe(500_000);
     const upcoming = (await api.get('/api/v1/dashboard/upcoming?days=7').expect(200))
       .body as Upcoming;
-    expect(upcoming.items.map((item) => item.description)).toEqual(['Aluguel', 'Salário']);
+    expect(upcoming.items.map((item) => item.description)).toEqual(['Aluguel']);
     const history = (
       await api.get(`/api/v1/transactions/${items[0]?.id ?? ''}/history`).expect(200)
     ).body as HistoryEvent[];
     expect(history[0]?.summary).toBe('Criado automaticamente pela recorrência.');
   });
 
-  it('já pagas até hoje: cada uma no próprio dia; a próxima segue pendente', async () => {
+  it('Q-34: a quantidade de meses à frente muda no cadastro e na edição', async () => {
+    const { api, body, create, edit, transactions } = await setup();
+    const created = await create({ monthsAhead: 3 });
+    expect((await transactions()).map((item) => item.dueDate)).toEqual(months(0, 3));
+    const kept = (await transactions()).map((item) => item.id);
+    const more = (await edit(created, { monthsAhead: 5 }).expect(200)).body as RecurrenceDetail;
+    expect(more).toMatchObject({ monthsAhead: 5, launchedCount: 6 });
+    expect((await transactions()).map((item) => item.dueDate)).toEqual(months(0, 5));
+    expect((await transactions()).slice(0, 4).map((item) => item.id)).toEqual(kept);
+    const less = (await edit(more, { monthsAhead: 1 }).expect(200)).body as RecurrenceDetail;
+    expect(less).toMatchObject({ status: 'active', launchedCount: 2 });
+    expect((await transactions()).map((item) => item.dueDate)).toEqual(months(0, 1));
+    await api
+      .post('/api/v1/recurrences')
+      .send(body({ monthsAhead: 61 }))
+      .expect(400);
+    await api
+      .post('/api/v1/recurrences')
+      .send(body({ frequency: 'daily', monthsAhead: 13 }))
+      .expect(400);
+  });
+
+  it('já pagas até hoje: cada uma no próprio dia; as próximas seguem pendentes', async () => {
     const { api, body, create, balance, createAccount } = await setup();
     const created = await create({
       startDate: addDays(today(), -14),
       frequency: 'weekly',
       amountCents: 1_000,
+      monthsAhead: 1,
       pastSettled: true,
     });
-    expect(created.transactions.map((item) => item.status)).toEqual([
+    expect(created.transactions.slice(-4).map((item) => item.status)).toEqual([
       'pending',
       'paid',
       'paid',
@@ -190,113 +215,157 @@ describe('Receitas e despesas recorrentes em contas (Q-33, integração com Post
     );
   });
 
-  it('RN012: gerar várias vezes ao mesmo tempo não duplica e repõe só a próxima', async () => {
+  it('RN012: gerar várias vezes ao mesmo tempo não duplica e completa o prazo', async () => {
     const { create, get, goBack, actor, transactions } = await setup();
-    const created = await create({ frequency: 'weekly' });
-    await goBack(created.id, 14); // Lançadas: há 14 e há 7 dias. Faltam hoje e a próxima.
+    const created = await create({ frequency: 'weekly', monthsAhead: 1 });
+    const before = await transactions();
+    await goBack(created.id, 14);
     const service = app.get(RecurrencesService);
     await Promise.all([1, 2, 3].map(() => service.launchWorkspace(actor)));
     await service.launchWorkspace(actor);
     expect((await transactions()).map((item) => item.dueDate)).toEqual(
-      [-14, -7, 0, 7].map((days) => addDays(today(), days)),
+      Array.from({ length: before.length + 2 }, (_, index) => addDays(today(), 7 * (index - 2))),
     );
     expect(await get(created.id)).toMatchObject({
-      launchedCount: 4,
+      launchedCount: before.length + 2,
       nextDate: addDays(today(), 7),
     });
   });
 
-  it('RF097: termina na quantidade', async () => {
-    const { create } = await setup();
-    const created = await create({ frequency: 'weekly', maxOccurrences: 2 });
-    expect(created).toMatchObject({ status: 'ended', launchedCount: 2, nextDate: null });
+  it('RF097: com fim, lança até a última e só encerra depois que ela passa', async () => {
+    const { create, get, edit, goBack, actor, transactions } = await setup();
+    const created = await create({ maxOccurrences: 6 });
+    expect(created).toMatchObject({ status: 'active', launchedCount: 6 });
+    expect((await transactions()).map((item) => item.dueDate)).toEqual(months(0, 5));
+    const shorter = (
+      await edit(created, { endDate: occurrenceDate(today(), 'monthly', 2) }).expect(200)
+    ).body as RecurrenceDetail;
+    expect(shorter).toMatchObject({ status: 'active', launchedCount: 3, maxOccurrences: null });
+    expect((await transactions()).map((item) => item.dueDate)).toEqual(months(0, 2));
+    await app.get(RecurrencesService).launchWorkspace(actor);
+    expect((await get(created.id)).status).toBe('active');
+    await goBack(created.id, 100);
+    await app
+      .get(DataSource)
+      .query('UPDATE recurrences SET end_date = end_date - 100 WHERE id = $1', [created.id]);
+    await app.get(RecurrencesService).launchWorkspace(actor);
+    expect(await get(created.id)).toMatchObject({ status: 'ended', nextDate: null });
+    expect(await transactions()).toHaveLength(3);
   });
 
-  it('RF099: editar muda a próxima já pendente, no mesmo lançamento, e não a que venceu', async () => {
+  it('RF099: editar muda todas as próximas, nos mesmos lançamentos, e não a que venceu', async () => {
     const { create, edit, createAccount, transactions } = await setup();
-    const created = await create();
+    const created = await create({ monthsAhead: 3 });
     const before = await transactions();
     const other = await createAccount('Outra');
-    const updated = (await edit(created, { amountCents: 160_000, accountId: other.id }).expect(200))
-      .body as RecurrenceDetail;
+    const updated = (
+      await edit(created, { amountCents: 160_000, accountId: other.id, monthsAhead: 3 }).expect(200)
+    ).body as RecurrenceDetail;
     expect(updated).toMatchObject({
       amountCents: 160_000,
-      launchedCount: 2,
+      launchedCount: 4,
       nextDate: created.nextDate,
       account: { id: other.id },
     });
     const after = await transactions();
-    expect(after.map((item) => [item.id, item.amountCents, item.account.name])).toEqual([
-      [before[0]?.id, 150_000, 'Conta'],
-      [before[1]?.id, 160_000, 'Outra'],
+    expect(after.map((item) => item.id)).toEqual(before.map((item) => item.id));
+    expect(after.map((item) => [item.amountCents, item.account.name])).toEqual([
+      [150_000, 'Conta'],
+      [160_000, 'Outra'],
+      [160_000, 'Outra'],
+      [160_000, 'Outra'],
     ]);
 
-    const moved = (await edit(updated, { nextDate: addDays(today(), 3) }).expect(200))
+    // Um mês depois: cada data nova coincide com a antiga do lançamento seguinte.
+    const second = occurrenceDate(today(), 'monthly', 2);
+    const moved = (await edit(updated, { nextDate: second, monthsAhead: 4 }).expect(200))
       .body as RecurrenceDetail;
-    expect(moved).toMatchObject({ launchedCount: 2, nextDate: addDays(today(), 3) });
-    expect((await transactions()).map((item) => [item.id, item.dueDate])).toEqual([
-      [before[0]?.id, today()],
-      [before[1]?.id, addDays(today(), 3)],
+    expect(moved.nextDate).toBe(second);
+    const shifted = await transactions();
+    expect(shifted.map((item) => item.dueDate)).toEqual([today(), ...months(0, 2, second)]);
+    expect(shifted.map((item) => item.id)).toEqual(before.map((item) => item.id));
+
+    const weekly = (
+      await edit(moved, {
+        nextDate: addDays(today(), 3),
+        frequency: 'weekly',
+        monthsAhead: 1,
+      }).expect(200)
+    ).body as RecurrenceDetail;
+    expect(weekly.nextDate).toBe(addDays(today(), 3));
+    expect((await transactions()).slice(0, 3).map((item) => item.dueDate)).toEqual([
+      today(),
+      addDays(today(), 3),
+      addDays(today(), 10),
     ]);
-    const stale = await edit(updated).expect(409);
+    const stale = await edit(moved).expect(409);
     expect(errorCode(stale)).toBe('VERSION_CONFLICT');
-    const launched = await edit(moved, { nextDate: today() }).expect(422);
+    const launched = await edit(weekly, { nextDate: today() }).expect(422);
     expect(errorCode(launched)).toBe('DATE_INVALID');
   });
 
-  it('RF099: lançamento à frente que o usuário mudou ou pagou em parte fica como está', async () => {
-    const { api, create, edit, action, transactions } = await setup();
-    const created = await create({ frequency: 'weekly', startDate: addDays(today(), 2) });
-    const [ahead] = await transactions();
-    if (!ahead) throw new Error('Lançamento à frente ausente');
+  it('RF099: o que o usuário mudou, pagou ou excluiu à frente fica como está', async () => {
+    const { api, create, edit, get, action, transactions } = await setup();
+    const created = await create({ startDate: addDays(today(), 2), monthsAhead: 5 });
+    const [, changed, paid, removed, last] = await transactions();
+    if (!changed || !paid || !removed || !last) throw new Error('Lançamentos à frente ausentes');
     await api
-      .put(`/api/v1/transactions/${ahead.id}`)
+      .put(`/api/v1/transactions/${changed.id}`)
       .send({
-        description: ahead.description,
+        description: changed.description,
         amountCents: 99_000,
-        categoryId: ahead.category.id,
-        accountId: ahead.account.id,
-        date: ahead.date,
-        dueDate: ahead.dueDate,
-        version: ahead.version,
+        categoryId: changed.category.id,
+        accountId: changed.account.id,
+        date: changed.date,
+        dueDate: changed.dueDate,
+        version: changed.version,
       })
       .expect(200);
-    const current = (await api.get(`/api/v1/recurrences/${created.id}`)).body as RecurrenceDetail;
-    expect(current.nextDate).toBe(addDays(today(), 9));
-    await edit(current, { frequency: 'weekly', amountCents: 170_000 }).expect(200);
-    expect((await transactions()).map((item) => item.amountCents)).toEqual([99_000]);
-
-    const partial = await create({ description: 'Curso', startDate: addDays(today(), 4) });
-    const course = (await transactions()).find((item) => item.recurrenceId === partial.id);
     await api
-      .post(`/api/v1/transactions/${course?.id ?? ''}/settlements`)
+      .post(`/api/v1/transactions/${paid.id}/settlements`)
       .send({ amountCents: 1_000, settledOn: today() })
       .expect(201);
-    await action(partial.id, 'end');
-    const kept = (await api.get(`/api/v1/transactions/${course?.id ?? ''}`).expect(200))
+    await api.delete(`/api/v1/transactions/${removed.id}`).expect(204);
+
+    const current = await get(created.id);
+    const moved = addDays(today(), 3);
+    await edit(current, { amountCents: 170_000, nextDate: moved, monthsAhead: 5 }).expect(200);
+    expect((await transactions()).map((item) => [item.dueDate, item.amountCents])).toEqual([
+      [moved, 170_000],
+      [changed.dueDate, 99_000],
+      [paid.dueDate, 150_000],
+      [occurrenceDate(moved, 'monthly', 4), 170_000],
+    ]);
+
+    await action(created.id, 'end');
+    expect((await transactions()).map((item) => item.id)).toEqual([changed.id, paid.id]);
+    const kept = (await api.get(`/api/v1/transactions/${paid.id}`).expect(200))
       .body as TransactionDetail;
     expect(kept).toMatchObject({ status: 'pending', settledCents: 1_000 });
   });
 
-  it('RF100: pausar e encerrar tiram a próxima intocada e preservam as vencidas', async () => {
+  it('RF100: pausar tira as próximas, retomar as repõe e encerrar preserva as vencidas', async () => {
     const { create, action, transactions, goBack, actor } = await setup();
-    const created = await create({ frequency: 'weekly' });
+    const created = await create({ frequency: 'weekly', maxOccurrences: 4 });
     await action(created.id, 'pause');
     expect((await transactions()).map((item) => item.dueDate)).toEqual([today()]);
-    await goBack(created.id, 10); // As de há 3 dias em diante caem na pausa.
+    await goBack(created.id, 10); // A de há 3 dias cai na pausa.
     await app.get(RecurrencesService).launchWorkspace(actor);
     expect(await transactions()).toHaveLength(1);
     expect(await action(created.id, 'resume')).toMatchObject({
       status: 'active',
-      launchedCount: 2,
+      launchedCount: 4,
       nextDate: addDays(today(), 4),
     });
+    expect((await transactions()).map((item) => item.dueDate)).toEqual(
+      [-10, 4, 11, 18].map((days) => addDays(today(), days)),
+    );
     expect(await action(created.id, 'end')).toMatchObject({ status: 'ended', nextDate: null });
     expect((await transactions()).map((item) => item.dueDate)).toEqual([addDays(today(), -10)]);
     await action(created.id, 'resume', 409);
   });
 
-  it('RF102: a previsão soma as próximas sem repetir a que já está pendente', async () => {
+  it('RF102: a previsão conta cada data uma vez', async () => {
     const { api, account, create, category } = await setup();
     await create({ frequency: 'weekly', amountCents: 1_000, startDate: addDays(today(), 1) });
     await create({
@@ -309,16 +378,30 @@ describe('Receitas e despesas recorrentes em contas (Q-33, integração com Post
     for (const filter of ['', `&accountId=${account.id}`]) {
       const forecast = (await api.get(`/api/v1/dashboard/forecast?horizon=30${filter}`).expect(200))
         .body as Forecast;
-      // Dias 1, 8, 15, 22 e 29: um já lançado, quatro previstos.
+      // Dias 1, 8, 15, 22 e 29.
       expect(forecast).toMatchObject({
         expenseCents: 5_000,
         incomeCents: 15_000,
-        recurringExpenseCents: 4_000,
-        recurringIncomeCents: 12_000,
-        recurringCents: 0,
         endBalanceCents: 510_000,
       });
     }
+  });
+
+  it('pessoa: deve só a próxima vez, não o ano inteiro', async () => {
+    const { api, create, category } = await setup();
+    const person = (
+      await api.post('/api/v1/people').send({ name: 'Ana', phone: '11987654321' }).expect(201)
+    ).body as { id: string };
+    await create({
+      type: 'income',
+      categoryId: category('income').id,
+      amountCents: 10_000,
+      personId: person.id,
+    });
+    const detail = (await api.get(`/api/v1/people/${person.id}`).expect(200)).body as {
+      openCents: number;
+    };
+    expect(detail.openCents).toBe(20_000); // A de hoje e a do mês que vem.
   });
 
   it('valida destino, tipo e categoria; não passa de conta para cartão', async () => {
