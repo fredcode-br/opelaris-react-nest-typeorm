@@ -448,3 +448,14 @@ Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU
 - **De 2 a 120 parcelas:** acima das 48 do cartão, por causa de financiamentos.
 - **Pessoas (Q-31):** todas as parcelas em aberto contam no total da pessoa, porque são uma dívida já assumida, ao contrário da recorrência (ADR-070). O lembrete segue o vencimento de cada uma.
 - **Cartão não muda:** a compra parcelada no cartão já existia, com as parcelas pagas fora do Opelaris (Q-18).
+
+## ADR-072 — Centavos da fatura e das parcelas, e estorno no cancelamento (Q-36 a Q-38)
+
+- **Ajuste da fatura (Q-36):** o usuário informa o valor cobrado pelo banco, e a diferença vira um item `adjustment`, positivo ou negativo, com motivo opcional. Vale em fatura aberta, futura, fechada ou paga, pode ser removido e fica no histórico.
+- **Limites do ajuste:** a fatura não fica negativa nem abaixo do que já foi pago. Aumentar uma fatura paga deixa a diferença em aberto.
+- **Categoria:** "Outros", sem perguntar. Entra nos gastos do mês e no limite usado, porque muda o que se paga. Não entra na receita a receber de pessoas (Q-32).
+- **Valor das parcelas (Q-37):** a soma tem de ser igual ao total da compra, nem mais nem menos. Parcela em fatura fechada ou com pagamento não muda; para ela, vale o ajuste da fatura. Parcela paga fora do Opelaris pode mudar, pois não está em fatura.
+- **Editar a compra** mantém os valores ajustados quando só data, cartão ou dados descritivos mudam. Mudar total ou quantidade divide de novo (RN025).
+- **Cancelar (Q-38):** antes, o estorno continuava como crédito mesmo depois de as parcelas saírem. Agora, parcelas e créditos ainda não faturados saem juntos, e só a diferença do que já foi faturado vira crédito: a compra soma zero nas faturas.
+- **Estorno já faturado maior que as parcelas faturadas:** as próximas parcelas que ele cobriu ficam, para a diferença não sobrar como crédito.
+- **Cancelamentos antigos:** a migration remove o crédito que sobrou, só em faturas abertas e sem pagamento, e registra no histórico da compra. Compras com parcelas pagas fora ficam como estão. O `down` não devolve esses créditos.

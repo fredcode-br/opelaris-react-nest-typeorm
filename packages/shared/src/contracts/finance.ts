@@ -252,7 +252,7 @@ export interface InvoiceSummary {
   cardId: string;
   closingDate: string;
   dueDate: string;
-  /** Parcelas + encargos − créditos desta fatura. */
+  /** Parcelas + encargos − créditos ± ajustes desta fatura. */
   itemsCents: number;
   /** Crédito que sobrou da fatura anterior (≤ 0). */
   carriedCreditCents: number;
@@ -312,13 +312,13 @@ export interface CardSchedule {
   availableCents: number;
 }
 
-export type InvoiceItemKind = 'installment' | 'charge' | 'credit';
+export type InvoiceItemKind = 'installment' | 'charge' | 'credit' | 'adjustment';
 
 export interface InvoiceItem {
   id: string;
   kind: InvoiceItemKind;
   description: string;
-  /** Créditos são negativos. */
+  /** Créditos são negativos; ajustes podem ter os dois sinais. */
   amountCents: number;
   category: CategoryRef | null;
   /** Responsável pela compra, se não for o titular (Q-32). */
@@ -356,6 +356,8 @@ export interface PurchaseInstallment {
   dueDate: string | null;
   status: InstallmentStatus;
   anticipated: boolean;
+  /** Q-37: o valor pode ser redistribuído (compra ativa, fatura não fechada nem paga). */
+  adjustable: boolean;
 }
 
 export interface PurchaseCredit {

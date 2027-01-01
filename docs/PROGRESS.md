@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 27/12/2026 — receitas e despesas parceladas (Q-35).
+Última atualização: 01/01/2027 — ajuste de centavos na fatura e nas parcelas (Q-36 a Q-38).
 
 ## Concluído
 
@@ -165,6 +165,13 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 - **Pedido do PO (27/12/2026):** parcelar uma movimentação de conta, escolhendo a parcela atual ("03 de 06").
 - **No formulário:** "Despesa parcelada" ou "Receita parcelada", com parcela atual, total de parcelas, valor da parcela ou total, e uma prévia do que será lançado.
 - **Regras (ADR-071):** uma parcela por mês, pendente; as anteriores à atual não são lançadas. Migration `transaction-installments` com `down` testado.
+
+### Centavos da fatura e das parcelas, e estorno no cancelamento (Q-36 a Q-38)
+
+- **Pedido do PO (01/01/2027):** ajustar o valor da fatura (ex.: −1 centavo), ajustar o valor de cada parcela sem passar do total e corrigir o estorno que ficava depois de cancelar a compra.
+- **Fatura:** "Ajustar valor" pede o valor cobrado pelo banco e lança a diferença, que pode ser removida.
+- **Compra:** "Ajustar valores" nas parcelas, com a soma conferida na hora e um atalho que acerta a diferença na última.
+- **Regras (ADR-072).** Migration `invoice-adjustments` com `down` testado; ela também remove os estornos que sobraram de cancelamentos antigos em faturas abertas.
 
 ## Em andamento
 

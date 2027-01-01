@@ -15,7 +15,9 @@ import {
   todayInTimezone,
   type TransactionList,
 } from '@opelaris/shared';
+import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { InvoiceAdjustments1799020800000 } from '../src/database/migrations/1799020800000-invoice-adjustments.js';
 import { authed, errorCode, registerUser } from './support/auth-helpers.js';
 import { createTestApp } from './support/create-test-app.js';
 
@@ -360,6 +362,158 @@ describe('Cartões, faturas e parcelas (integração com PostgreSQL)', () => {
     });
   });
 
+  describe('ajuste do valor da fatura (Q-36)', () => {
+    async function scenario() {
+      const ctx = await setup();
+      const created = await ctx.createCard();
+      await ctx.purchase({ cardId: created.id, totalCents: 10_000 }).expect(201);
+      const id = (await ctx.card(created.id)).currentInvoice.id ?? '';
+      const adjust = (amountCents: number, description?: string) =>
+        ctx.api.post(`/api/v1/invoices/${id}/adjustments`).send({ amountCents, description });
+      return { ...ctx, created, id, adjust };
+    }
+
+    it('reduz ou aumenta centavos, entra no limite e no histórico, e pode ser removido', async () => {
+      const { api, created, id, adjust, card } = await scenario();
+      const less = (await adjust(-1).expect(201)).body as InvoiceDetail;
+      expect(less).toMatchObject({ totalCents: 9_999, remainingCents: 9_999 });
+      const item = less.items.find((row) => row.kind === 'adjustment');
+      expect(item).toMatchObject({
+        amountCents: -1,
+        description: 'Ajuste de valor',
+        category: { name: 'Outros' },
+      });
+      expect((await card(created.id)).usedCents).toBe(9_999);
+      const more = (await adjust(3, 'Centavos do banco').expect(201)).body as InvoiceDetail;
+      expect(more.totalCents).toBe(10_002);
+
+      await api.delete(`/api/v1/invoices/${id}/charges/${item?.id}`).expect(404);
+      const removed = (
+        await api.delete(`/api/v1/invoices/${id}/adjustments/${item?.id}`).expect(200)
+      ).body as InvoiceDetail;
+      expect(removed.totalCents).toBe(10_003);
+      const history = (await api.get(`/api/v1/invoices/${id}/history`).expect(200)).body as {
+        action: string;
+      }[];
+      expect(history.map((row) => row.action)).toEqual([
+        'invoice_adjustment_removed',
+        'invoice_adjusted',
+        'invoice_adjusted',
+      ]);
+    });
+
+    it('não deixa a fatura negativa nem abaixo do que já foi pago', async () => {
+      const { api, id, adjust, createAccount } = await scenario();
+      const account = await createAccount();
+      expect(errorCode(await adjust(-10_001).expect(422))).toBe('ADJUSTMENT_EXCEEDS');
+      await adjust(0).expect(400);
+      const extra = (await adjust(1).expect(201)).body as InvoiceDetail;
+      await api
+        .post(`/api/v1/invoices/${id}/payments`)
+        .send({ accountId: account.id, amountCents: 10_001, paidOn: today() })
+        .expect(201);
+      expect(errorCode(await adjust(-1).expect(422))).toBe('ADJUSTMENT_EXCEEDS');
+      const item = extra.items.find((row) => row.kind === 'adjustment');
+      const blocked = await api.delete(`/api/v1/invoices/${id}/adjustments/${item?.id}`);
+      expect(errorCode(blocked)).toBe('CHARGE_PAID');
+    });
+
+    it('fatura de outro ambiente responde 404', async () => {
+      const { id } = await scenario();
+      const other = await setup();
+      await other.api
+        .post(`/api/v1/invoices/${id}/adjustments`)
+        .send({ amountCents: -1 })
+        .expect(404);
+    });
+  });
+
+  describe('valor de cada parcela (Q-37)', () => {
+    it('redistribui os centavos sem mudar o total e mantém os valores ao editar a data', async () => {
+      const { api, createCard, purchase, find } = await setup();
+      const created = await createCard();
+      const detail = (
+        await purchase({ cardId: created.id, totalCents: 10_000, installments: 3 }).expect(201)
+      ).body as PurchaseDetail;
+      const put = (amounts: number[], version: number) =>
+        api.put(`/api/v1/purchases/${detail.id}/installments`).send({ amounts, version });
+
+      for (const wrong of [
+        [3334, 3334, 3333],
+        [3333, 3333, 3333],
+        [5000, 5000],
+      ]) {
+        expect(errorCode(await put(wrong, detail.version).expect(422))).toBe(
+          'INSTALLMENTS_SUM_MISMATCH',
+        );
+      }
+      await put([10_000, 0, 0], detail.version).expect(400);
+
+      const adjusted = (await put([3333, 3333, 3334], detail.version).expect(200))
+        .body as PurchaseDetail;
+      expect(adjusted.installments.map((item) => item.amountCents)).toEqual([3333, 3333, 3334]);
+      expect(adjusted.totalCents).toBe(10_000);
+      expect(adjusted.version).toBe(detail.version + 1);
+      expect(errorCode(await put([3334, 3333, 3333], detail.version).expect(409))).toBe(
+        'VERSION_CONFLICT',
+      );
+
+      const body = {
+        cardId: created.id,
+        description: 'Compra',
+        totalCents: 10_000,
+        date: addDays(today(), -1),
+        installments: 3,
+        categoryId: find('Compras').id,
+      };
+      const moved = (
+        await api
+          .put(`/api/v1/purchases/${detail.id}`)
+          .send({ ...body, version: adjusted.version })
+          .expect(200)
+      ).body as PurchaseDetail;
+      expect(moved.installments.map((item) => item.amountCents)).toEqual([3333, 3333, 3334]);
+      const resized = (
+        await api
+          .put(`/api/v1/purchases/${detail.id}`)
+          .send({ ...body, totalCents: 10_001, version: moved.version })
+          .expect(200)
+      ).body as PurchaseDetail;
+      expect(resized.installments.map((item) => item.amountCents)).toEqual([3334, 3334, 3333]);
+
+      const other = await setup();
+      await other.api
+        .put(`/api/v1/purchases/${detail.id}/installments`)
+        .send({ amounts: [3334, 3333, 3334], version: resized.version })
+        .expect(404);
+    });
+
+    it('parcela em fatura com pagamento não muda; as outras, sim', async () => {
+      const { api, createAccount, createCard, purchase, card } = await setup();
+      const account = await createAccount();
+      const created = await createCard();
+      const detail = (
+        await purchase({ cardId: created.id, totalCents: 10_000, installments: 3 }).expect(201)
+      ).body as PurchaseDetail;
+      const current = (await card(created.id)).currentInvoice;
+      await api
+        .post(`/api/v1/invoices/${current.id}/payments`)
+        .send({ accountId: account.id, amountCents: 3334, paidOn: today() })
+        .expect(201);
+      const put = (amounts: number[]) =>
+        api
+          .put(`/api/v1/purchases/${detail.id}/installments`)
+          .send({ amounts, version: detail.version });
+      expect(errorCode(await put([3333, 3333, 3334]).expect(422))).toBe('INSTALLMENT_LOCKED');
+      const adjusted = (await put([3334, 3332, 3334]).expect(200)).body as PurchaseDetail;
+      expect(adjusted.installments.map((item) => [item.amountCents, item.adjustable])).toEqual([
+        [3334, false],
+        [3332, true],
+        [3334, true],
+      ]);
+    });
+  });
+
   describe('estornos, cancelamento, edição e antecipação (RF090–RF092)', () => {
     it('estorno parcial vira crédito na fatura aberta; não passa do total', async () => {
       const { api, createCard, purchase, card } = await setup();
@@ -411,6 +565,108 @@ describe('Cartões, faturas e parcelas (integração com PostgreSQL)', () => {
       const history = (await api.get(`/api/v1/purchases/${detail.id}/history`).expect(200))
         .body as { action: string }[];
       expect(history.map((item) => item.action)).toEqual(['purchase_canceled', 'created']);
+    });
+
+    it('Q-38: cancelar leva junto o estorno ainda não faturado', async () => {
+      const { api, createCard, purchase, card } = await setup();
+      const created = await createCard();
+      await purchase({ cardId: created.id, totalCents: 5000 }).expect(201);
+      const detail = (
+        await purchase({ cardId: created.id, totalCents: 9000, installments: 3 }).expect(201)
+      ).body as PurchaseDetail;
+      await api
+        .post(`/api/v1/purchases/${detail.id}/refunds`)
+        .send({ amountCents: 2000 })
+        .expect(200);
+      const canceled = (await api.post(`/api/v1/purchases/${detail.id}/cancel`).expect(200))
+        .body as PurchaseDetail;
+      expect(canceled).toMatchObject({ credits: [], installments: [], creditedCents: 0 });
+      const after = await card(created.id);
+      expect(after.currentInvoice.totalCents).toBe(5000);
+      expect(after.usedCents).toBe(5000);
+    });
+
+    it('Q-38: com a fatura do estorno já paga, devolve só a diferença', async () => {
+      const { api, createAccount, createCard, purchase, card } = await setup();
+      const account = await createAccount();
+      const created = await createCard();
+      const detail = (
+        await purchase({ cardId: created.id, totalCents: 9000, installments: 3 }).expect(201)
+      ).body as PurchaseDetail;
+      const refund = (amountCents: number) =>
+        api.post(`/api/v1/purchases/${detail.id}/refunds`).send({ amountCents }).expect(200);
+      await refund(1000);
+      const current = (await card(created.id)).currentInvoice;
+      await api
+        .post(`/api/v1/invoices/${current.id}/payments`)
+        .send({ accountId: account.id, amountCents: 2000, paidOn: today() })
+        .expect(201);
+      // Este já cai na fatura seguinte, ainda aberta: sai com o cancelamento.
+      await refund(500);
+      const canceled = (await api.post(`/api/v1/purchases/${detail.id}/cancel`).expect(200))
+        .body as PurchaseDetail;
+      expect(canceled.installments.map((item) => item.amountCents)).toEqual([3000]);
+      expect(canceled.credits.map((item) => item.amountCents)).toEqual([-1000, -2000]);
+      // A compra soma zero: o usado do cartão é só o que foi pago a mais (nada).
+      expect((await card(created.id)).usedCents).toBe(0);
+    });
+
+    it('Q-38: estorno faturado maior que as parcelas faturadas mantém só o que ele cobriu', async () => {
+      const { api, createAccount, createCard, purchase, card } = await setup();
+      const account = await createAccount();
+      const created = await createCard();
+      await purchase({ cardId: created.id, totalCents: 20_000 }).expect(201);
+      const detail = (
+        await purchase({ cardId: created.id, totalCents: 9000, installments: 3 }).expect(201)
+      ).body as PurchaseDetail;
+      await api
+        .post(`/api/v1/purchases/${detail.id}/refunds`)
+        .send({ amountCents: 7000 })
+        .expect(200);
+      const current = (await card(created.id)).currentInvoice;
+      await api
+        .post(`/api/v1/invoices/${current.id}/payments`)
+        .send({ accountId: account.id, amountCents: 16_000, paidOn: today() })
+        .expect(201);
+      const canceled = (await api.post(`/api/v1/purchases/${detail.id}/cancel`).expect(200))
+        .body as PurchaseDetail;
+      expect(canceled.installments.map((item) => item.amountCents)).toEqual([3000, 3000, 1000]);
+      expect(canceled.credits.map((item) => item.amountCents)).toEqual([-7000]);
+    });
+
+    it('Q-38: a migration tira só o crédito que sobrou de cancelamentos antigos', async () => {
+      const { api, createCard, purchase, card } = await setup();
+      const created = await createCard();
+      const keep = (await purchase({ cardId: created.id, totalCents: 5000 }).expect(201))
+        .body as PurchaseDetail;
+      const old = (await purchase({ cardId: created.id, totalCents: 9000 }).expect(201))
+        .body as PurchaseDetail;
+      for (const [id, amountCents] of [
+        [keep.id, 300],
+        [old.id, 2000],
+        [old.id, 1000],
+      ] as const) {
+        await api.post(`/api/v1/purchases/${id}/refunds`).send({ amountCents }).expect(200);
+      }
+      const dataSource = app.get(DataSource);
+      // Como o cancelamento antigo deixava: sem parcela, com os créditos. Aqui, 500 eram devidos.
+      await dataSource.query(
+        "UPDATE invoice_items SET amount_cents = 500 WHERE purchase_id = $1 AND kind = 'installment'",
+        [old.id],
+      );
+      await dataSource.query("UPDATE purchases SET status = 'canceled' WHERE id = $1", [old.id]);
+      await dataSource.transaction((manager) => {
+        if (!manager.queryRunner) throw new Error('Sem transação');
+        return new InvoiceAdjustments1799020800000().up(manager.queryRunner);
+      });
+      const fixed = (await api.get(`/api/v1/purchases/${old.id}`).expect(200))
+        .body as PurchaseDetail;
+      expect(fixed.credits.map((item) => item.amountCents)).toEqual([-500]);
+      expect((await card(created.id)).currentInvoice.totalCents).toBe(4700);
+      const history = (await api.get(`/api/v1/purchases/${old.id}/history`).expect(200)).body as {
+        summary: string;
+      }[];
+      expect(history[0]?.summary).toMatch(/^Correção: crédito de R\$\s25,00/);
     });
 
     it('Q-17: sem parcela faturada a edição é livre; depois, só dados descritivos', async () => {

@@ -107,7 +107,8 @@ export interface CategoryAnalysis {
   items: CategoryAnalysisItem[];
 }
 
-export type CategoryFactSource = 'settlement' | 'pending' | 'installment' | 'charge' | 'credit';
+export type CategoryFactSource =
+  'settlement' | 'pending' | 'installment' | 'charge' | 'credit' | 'adjustment';
 
 /** Um lançamento que compõe o total de uma categoria no mês (detalhamento). */
 export interface CategoryFact {

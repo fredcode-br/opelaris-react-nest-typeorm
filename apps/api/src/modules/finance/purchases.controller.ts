@@ -15,12 +15,14 @@ import {
   type PurchaseAnticipateData,
   type PurchaseCreateData,
   type PurchaseDetail,
+  type PurchaseInstallmentsData,
   type PurchaseList,
   type PurchaseListQuery,
   type PurchaseRefundData,
   type PurchaseUpdateData,
   purchaseAnticipateSchema,
   purchaseCreateSchema,
+  purchaseInstallmentsSchema,
   purchaseListQuerySchema,
   purchaseRefundSchema,
   purchaseUpdateSchema,
@@ -72,6 +74,16 @@ export class PurchasesController {
     @Body(new ZodValidationPipe(purchaseUpdateSchema)) body: PurchaseUpdateData,
   ): Promise<PurchaseDetail> {
     return this.purchases.update(auth, id, body);
+  }
+
+  @Put(':id/installments')
+  @ApiOperation({ summary: 'Redistribui o valor das parcelas sem mudar o total (Q-37).' })
+  adjustInstallments(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', uuidParam()) id: string,
+    @Body(new ZodValidationPipe(purchaseInstallmentsSchema)) body: PurchaseInstallmentsData,
+  ): Promise<PurchaseDetail> {
+    return this.purchases.adjustInstallments(auth, id, body);
   }
 
   @Post(':id/refunds')

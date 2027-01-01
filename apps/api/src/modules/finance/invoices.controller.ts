@@ -2,9 +2,11 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post } from
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   type HistoryEvent,
+  type InvoiceAdjustmentCreateData,
   type InvoiceChargeCreateData,
   type InvoiceDetail,
   type InvoicePaymentCreateData,
+  invoiceAdjustmentCreateSchema,
   invoiceChargeCreateSchema,
   invoicePaymentCreateSchema,
 } from '@opelaris/shared';
@@ -66,6 +68,25 @@ export class InvoicesController {
     @Param('itemId', uuidParam()) itemId: string,
   ): Promise<InvoiceDetail> {
     return this.invoices.removeCharge(auth, id, itemId);
+  }
+
+  @Post(':id/adjustments')
+  @ApiOperation({ summary: 'Ajusta o valor da fatura para mais ou para menos (Q-36).' })
+  addAdjustment(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', uuidParam()) id: string,
+    @Body(new ZodValidationPipe(invoiceAdjustmentCreateSchema)) body: InvoiceAdjustmentCreateData,
+  ): Promise<InvoiceDetail> {
+    return this.invoices.addAdjustment(auth, id, body);
+  }
+
+  @Delete(':id/adjustments/:itemId')
+  removeAdjustment(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', uuidParam()) id: string,
+    @Param('itemId', uuidParam()) itemId: string,
+  ): Promise<InvoiceDetail> {
+    return this.invoices.removeAdjustment(auth, id, itemId);
   }
 
   @Get(':id/history')

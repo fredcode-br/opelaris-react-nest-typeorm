@@ -204,14 +204,32 @@ function summarize(action: string, changes: Record<string, unknown>): string {
       return `Encargo "${String(changes.description ?? '')}" de ${money(changes.amountCents)} lançado.`;
     case 'charge_removed':
       return `Encargo "${String(changes.description ?? '')}" de ${money(changes.amountCents)} removido.`;
+    case 'invoice_adjusted':
+      return `Ajuste de ${money(changes.amountCents)} no valor da fatura: ${String(changes.description ?? '')}.`;
+    case 'invoice_adjustment_removed':
+      return `Ajuste de ${money(changes.amountCents)} removido: ${String(changes.description ?? '')}.`;
+    case 'installments_adjusted':
+      return `Valor das parcelas ajustado — ${(
+        changes.installments as { number: number; from: number; to: number }[]
+      )
+        .map((item) => `${item.number}ª: ${money(item.from)} → ${money(item.to)}`)
+        .join('; ')}.`;
+    case 'leftover_credit_removed':
+      return `Correção: crédito de ${money(changes.amountCents)} que sobrou do cancelamento foi removido.`;
     case 'refunded':
       return `Estorno de ${money(changes.amountCents)} lançado como crédito na fatura com vencimento em ${brDate(changes.dueDate)}.`;
     case 'anticipated':
       return `${String(changes.count)} parcela(s) antecipada(s) para a fatura com vencimento em ${brDate(changes.dueDate)}${typeof changes.discountCents === 'number' && changes.discountCents > 0 ? `, com desconto de ${money(changes.discountCents)}` : ''}.`;
     case 'purchase_canceled':
-      return typeof changes.creditCents === 'number' && changes.creditCents > 0
-        ? `Compra cancelada. Parcelas já faturadas viraram crédito de ${money(changes.creditCents)}.`
-        : 'Compra cancelada.';
+      return [
+        'Compra cancelada.',
+        Number(changes.creditCents) > 0 &&
+          `Parcelas já faturadas viraram crédito de ${money(changes.creditCents)}.`,
+        Number(changes.removedCreditCents) > 0 &&
+          `Estornos de ${money(changes.removedCreditCents)} ainda não faturados saíram da fatura.`,
+      ]
+        .filter(Boolean)
+        .join(' ');
     case 'recurrence_launched':
       return 'Criado automaticamente pela recorrência.';
     case 'paused':

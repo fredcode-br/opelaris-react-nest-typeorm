@@ -148,6 +148,9 @@ export function PurchaseFormSheet({ draft, editing, onClose, onOpen }: Props) {
   };
 
   const onSubmit = form.handleSubmit((values) => save({ ...values, confirmOverLimit: false }));
+  // Sem mudar total nem quantidade, os valores ajustados de cada parcela são mantidos (Q-37).
+  const keepsAmounts =
+    editing?.totalCents === totalCents && editing?.installmentsCount === installments;
   const first = schedule.data?.installments[0];
   const last = schedule.data?.installments.at(-1);
 
@@ -289,7 +292,9 @@ export function PurchaseFormSheet({ draft, editing, onClose, onOpen }: Props) {
             className="grid gap-1 rounded-lg bg-muted px-3 py-2 text-sm sm:col-span-2"
             aria-live="polite"
           >
-            {installments > 1 && (totalCents ?? 0) >= installments ? (
+            {installments > 1 && keepsAmounts ? (
+              <p>Os valores das parcelas continuam como estão.</p>
+            ) : installments > 1 && (totalCents ?? 0) >= installments ? (
               <p>
                 {installments}x de{' '}
                 <MoneyValue cents={schedule.data.installments.at(-1)?.amountCents ?? 0} />

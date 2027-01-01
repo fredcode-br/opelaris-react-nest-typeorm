@@ -1,5 +1,5 @@
 import type { InvoiceDetail, InvoiceItem, InvoiceSummary } from '@opelaris/shared';
-import { HandCoins, Plus, Trash2, Undo2 } from 'lucide-react';
+import { HandCoins, Plus, Scale, Trash2, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { CategoryIcon } from '@/components/data/category-icon';
@@ -12,12 +12,13 @@ import { ApiError } from '@/lib/http';
 import {
   useCards,
   useInvoice,
+  useRemoveInvoiceAdjustment,
   useRemoveInvoiceCharge,
   useReverseInvoicePayment,
 } from '../api/finance-api';
 import { formatDate, invoiceLabel, invoiceStatus } from '../lib/finance-format';
 import { ConfirmDialog } from './confirm-dialog';
-import { InvoiceChargeDialog, InvoicePaymentDialog } from './credit-dialogs';
+import { InvoiceAdjustDialog, InvoiceChargeDialog, InvoicePaymentDialog } from './credit-dialogs';
 import type { FinanceSheet } from './finance-forms-context';
 import { HistoryList } from './history-list';
 import { SideSheet } from './side-sheet';
@@ -25,7 +26,8 @@ import { SideSheet } from './side-sheet';
 const errorMessage = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Não foi possível concluir. Tente novamente.';
 
-type Confirm = { kind: 'charge'; itemId: string } | { kind: 'payment'; paymentId: string } | null;
+type Confirm =
+  { kind: 'charge' | 'adjustment'; itemId: string } | { kind: 'payment'; paymentId: string } | null;
 
 /** Resumo da fatura: total, crédito anterior, pago, restante e situação (RF075, RF076). */
 export function InvoiceTotals({ invoice }: { invoice: InvoiceSummary }) {
@@ -109,9 +111,10 @@ function InvoiceContent({
   onOpen: (sheet: FinanceSheet) => void;
 }) {
   const invoiceId = invoice.id ?? '';
-  const [dialog, setDialog] = useState<'pay' | 'charge' | null>(null);
+  const [dialog, setDialog] = useState<'pay' | 'charge' | 'adjust' | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const removeCharge = useRemoveInvoiceCharge();
+  const removeAdjustment = useRemoveInvoiceAdjustment();
   const reverse = useReverseInvoicePayment();
   const canPay = payable && invoice.remainingCents > 0;
 
@@ -129,6 +132,12 @@ function InvoiceContent({
           <Plus aria-hidden />
           Lançar encargo
         </Button>
+        {invoice.totalCents >= 0 && (
+          <Button variant="outline" onClick={() => setDialog('adjust')}>
+            <Scale aria-hidden />
+            Ajustar valor
+          </Button>
+        )}
       </div>
 
       <section aria-labelledby={`items-${invoiceId}`} className="space-y-2">
@@ -144,7 +153,12 @@ function InvoiceContent({
                 key={item.id}
                 item={item}
                 onOpen={onOpen}
-                onRemove={() => setConfirm({ kind: 'charge', itemId: item.id })}
+                onRemove={() =>
+                  setConfirm({
+                    kind: item.kind === 'adjustment' ? 'adjustment' : 'charge',
+                    itemId: item.id,
+                  })
+                }
               />
             ))}
           </ul>
@@ -195,6 +209,9 @@ function InvoiceContent({
       {dialog === 'charge' && (
         <InvoiceChargeDialog invoiceId={invoiceId} onClose={() => setDialog(null)} />
       )}
+      {dialog === 'adjust' && (
+        <InvoiceAdjustDialog invoice={invoice} onClose={() => setDialog(null)} />
+      )}
       <ConfirmDialog
         open={confirm?.kind === 'charge'}
         onOpenChange={(open) => !open && setConfirm(null)}
@@ -210,6 +227,28 @@ function InvoiceContent({
             {
               onSuccess: () => {
                 toast.success('Encargo removido.');
+                setConfirm(null);
+              },
+              onError: (error) => toast.error(errorMessage(error)),
+            },
+          );
+        }}
+      />
+      <ConfirmDialog
+        open={confirm?.kind === 'adjustment'}
+        onOpenChange={(open) => !open && setConfirm(null)}
+        title="Remover ajuste?"
+        description="O ajuste sai da fatura e o total é recalculado."
+        confirmLabel="Remover"
+        destructive
+        pending={removeAdjustment.isPending}
+        onConfirm={() => {
+          if (confirm?.kind !== 'adjustment') return;
+          removeAdjustment.mutate(
+            { invoiceId, itemId: confirm.itemId },
+            {
+              onSuccess: () => {
+                toast.success('Ajuste removido.');
                 setConfirm(null);
               },
               onError: (error) => toast.error(errorMessage(error)),
@@ -246,6 +285,7 @@ const KIND_LABEL: Record<InvoiceItem['kind'], string> = {
   installment: 'Compra',
   charge: 'Encargo',
   credit: 'Crédito',
+  adjustment: 'Ajuste',
 };
 
 function ItemRow({
@@ -300,11 +340,11 @@ function ItemRow({
       ) : (
         <div className="flex min-w-0 flex-1 items-center gap-3">{content}</div>
       )}
-      {item.kind === 'charge' && (
+      {(item.kind === 'charge' || item.kind === 'adjustment') && (
         <Button
           variant="ghost"
           size="icon"
-          aria-label={`Remover encargo ${item.description}`}
+          aria-label={`Remover ${item.kind === 'charge' ? 'encargo' : 'ajuste'} ${item.description}`}
           onClick={onRemove}
         >
           <Trash2 aria-hidden />

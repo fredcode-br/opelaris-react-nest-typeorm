@@ -13,6 +13,7 @@ import type {
   CategoryCreateData,
   CategoryUpdateData,
   HistoryEvent,
+  InvoiceAdjustmentCreateInput,
   InvoiceChargeCreateData,
   InvoiceDetail,
   InvoicePaymentCreateData,
@@ -29,6 +30,7 @@ import type {
   PurchaseAnticipateInput,
   PurchaseCreateInput,
   PurchaseDetail,
+  PurchaseInstallmentsData,
   PurchaseList,
   PurchaseListQuery,
   PurchaseUpdateInput,
@@ -439,6 +441,20 @@ export const useRemoveInvoiceCharge = () =>
     apiRequest<InvoiceDetail>(`/invoices/${id(invoiceId)}/charges/${id(itemId)}`, json('DELETE')),
   );
 
+export const useAdjustInvoice = () =>
+  useFinanceMutation(
+    ({ invoiceId, ...input }: InvoiceAdjustmentCreateInput & { invoiceId: string }) =>
+      apiRequest<InvoiceDetail>(`/invoices/${id(invoiceId)}/adjustments`, json('POST', input)),
+  );
+
+export const useRemoveInvoiceAdjustment = () =>
+  useFinanceMutation(({ invoiceId, itemId }: { invoiceId: string; itemId: string }) =>
+    apiRequest<InvoiceDetail>(
+      `/invoices/${id(invoiceId)}/adjustments/${id(itemId)}`,
+      json('DELETE'),
+    ),
+  );
+
 export function usePurchases(query: Partial<PurchaseListQuery>) {
   return useQuery({
     queryKey: keys.purchases(query),
@@ -463,6 +479,12 @@ export const useCreatePurchase = () =>
 export const useUpdatePurchase = () =>
   useFinanceMutation(({ purchaseId, ...input }: PurchaseUpdateInput & { purchaseId: string }) =>
     apiRequest<PurchaseDetail>(`/purchases/${id(purchaseId)}`, json('PUT', input)),
+  );
+
+export const useAdjustInstallments = () =>
+  useFinanceMutation(
+    ({ purchaseId, ...input }: PurchaseInstallmentsData & { purchaseId: string }) =>
+      apiRequest<PurchaseDetail>(`/purchases/${id(purchaseId)}/installments`, json('PUT', input)),
   );
 
 export const useRefundPurchase = () =>

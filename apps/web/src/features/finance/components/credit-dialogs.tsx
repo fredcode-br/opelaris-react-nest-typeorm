@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  formatBRL,
   type InvoiceChargeCreateData,
   invoiceChargeCreateSchema,
   type InvoiceDetail,
@@ -13,8 +14,15 @@ import {
   purchaseRefundSchema,
 } from '@opelaris/shared';
 import { type ReactNode, useState } from 'react';
-import { Controller, type FieldValues, type UseFormReturn, useForm } from 'react-hook-form';
+import {
+  Controller,
+  type FieldValues,
+  type UseFormReturn,
+  useForm,
+  useWatch,
+} from 'react-hook-form';
 import { toast } from 'sonner';
+import { z } from 'zod';
 import { FormField } from '@/components/form/form-field';
 import { MoneyInput } from '@/components/money/money-input';
 import { MoneyValue } from '@/components/money/money-value';
@@ -32,6 +40,7 @@ import { FormAlert } from '@/features/auth/components/auth-card';
 import { applyApiErrors } from '@/lib/form-errors';
 import {
   useAddInvoiceCharge,
+  useAdjustInvoice,
   useAnticipatePurchase,
   useCards,
   useCategories,
@@ -268,6 +277,93 @@ export function InvoiceChargeDialog({
                 onChange={field.onChange}
               />
             )}
+          />
+        )}
+      </FormField>
+    </DialogShell>
+  );
+}
+
+const invoiceAdjustFormSchema = z.object({
+  totalCents: z.number({ message: 'Informe o valor da fatura.' }).int().min(0),
+  description: z.string().max(120, 'Use até 120 caracteres.'),
+});
+
+/** Ajuste do valor da fatura (Q-36): informa o valor do banco, e a diferença vira um item. */
+export function InvoiceAdjustDialog({
+  invoice,
+  onClose,
+}: {
+  invoice: InvoiceDetail;
+  onClose: () => void;
+}) {
+  const adjust = useAdjustInvoice();
+  const [formError, setFormError] = useState<string | null>(null);
+  const form = useForm<z.infer<typeof invoiceAdjustFormSchema>>({
+    resolver: zodResolver(invoiceAdjustFormSchema),
+    defaultValues: { totalCents: invoice.totalCents, description: '' },
+  });
+  const { errors } = form.formState;
+  const total = useWatch({ control: form.control, name: 'totalCents' });
+  const difference = total - invoice.totalCents;
+  const onSubmit = form.handleSubmit(async (values) => {
+    setFormError(null);
+    if (difference === 0) {
+      setFormError('O valor informado é igual ao atual: não há o que ajustar.');
+      return;
+    }
+    try {
+      await adjust.mutateAsync({
+        invoiceId: invoice.id ?? '',
+        amountCents: difference,
+        description: values.description,
+      });
+      toast.success('Valor da fatura ajustado.');
+      onClose();
+    } catch (error) {
+      setFormError(applyApiErrors(error, form.setError, ['description']));
+    }
+  });
+  return (
+    <DialogShell
+      id="invoice-adjust-form"
+      title="Ajustar valor da fatura"
+      description={`Total atual no Opelaris: ${formatBRL(invoice.totalCents)}. A diferença entra na fatura como ajuste e pode ser removida depois.`}
+      form={form}
+      formError={formError}
+      submitLabel="Ajustar"
+      onSubmit={() => void onSubmit()}
+      onClose={onClose}
+    >
+      <FormField label="Valor cobrado pelo banco" error={errors.totalCents?.message} required>
+        {(control) => (
+          <Controller
+            control={form.control}
+            name="totalCents"
+            render={({ field }) => (
+              <MoneyInput
+                {...control}
+                value={field.value}
+                onValueChange={(cents) => field.onChange(cents ?? 0)}
+              />
+            )}
+          />
+        )}
+      </FormField>
+      <p className="text-sm" aria-live="polite">
+        Ajuste a lançar: <MoneyValue cents={difference} className="font-medium" />
+      </p>
+      <FormField
+        label="Motivo"
+        error={errors.description?.message}
+        description="Opcional. O ajuste fica na categoria Outros."
+      >
+        {(control) => (
+          <Input
+            {...control}
+            maxLength={120}
+            placeholder="Ex.: centavos do parcelamento"
+            {...form.register('description')}
           />
         )}
       </FormField>

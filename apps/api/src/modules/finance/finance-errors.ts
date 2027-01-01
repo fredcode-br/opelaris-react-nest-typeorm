@@ -229,8 +229,28 @@ export const FinanceErrors = {
   chargeAlreadyPaid: () =>
     new AppException(
       'CHARGE_PAID',
-      'Sem este encargo a fatura ficaria paga a mais. Estorne um pagamento antes.',
+      'Sem este lançamento a fatura ficaria paga a mais. Estorne um pagamento antes.',
       HttpStatus.CONFLICT,
+    ),
+  adjustmentExceeds: (max: number) =>
+    new AppException(
+      'ADJUSTMENT_EXCEEDS',
+      max > 0
+        ? `O ajuste pode reduzir no máximo ${formatBRL(max)}: a fatura não pode ficar negativa nem abaixo do que já foi pago.`
+        : 'Não há valor em aberto para reduzir nesta fatura. Se ela já foi paga, estorne o pagamento antes.',
+      HttpStatus.UNPROCESSABLE_ENTITY,
+    ),
+  installmentsSumMismatch: (total: number, sum: number) =>
+    new AppException(
+      'INSTALLMENTS_SUM_MISMATCH',
+      `A soma das parcelas (${formatBRL(sum)}) precisa ser igual ao total da compra (${formatBRL(total)}).`,
+      HttpStatus.UNPROCESSABLE_ENTITY,
+    ),
+  installmentLocked: (number: number) =>
+    new AppException(
+      'INSTALLMENT_LOCKED',
+      `A parcela ${number} está em fatura fechada ou com pagamento e não pode mudar. Use o ajuste de valor da fatura.`,
+      HttpStatus.UNPROCESSABLE_ENTITY,
     ),
   nothingToPay: () =>
     new AppException(

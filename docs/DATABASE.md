@@ -61,7 +61,7 @@ Migration `credit-cards` (com `down` testado):
 | `card_cycles`      | Segmentos do ciclo com `applies_after` (`NULL` = desde o início), único por cartão — ADR-043                                                                                                                                       |
 | `invoices`         | Criada sob demanda; `closing_date` < `due_date`; único (cartão, fechamento) `DEFERRABLE INITIALLY DEFERRED` — ADR-044                                                                                                              |
 | `purchases`        | Total, data, parcelas (1–48), `paid_outside_count` (Q-18), situação `active/canceled`, `version`; índice trigrama na descrição                                                                                                     |
-| `invoice_items`    | `installment` (com número; `invoice_id` nulo = paga fora), `charge` e `credit` (valor negativo); parcela única por compra e número; `anticipated`                                                                                  |
+| `invoice_items`    | `installment` (com número; `invoice_id` nulo = paga fora), `charge`, `credit` (valor negativo) e `adjustment` (Q-36, qualquer sinal); parcela única por compra e número; `anticipated`                                             |
 | `invoice_payments` | Pagamentos de fatura (conta, valor, data, `reversed_at`)                                                                                                                                                                           |
 
 - `account_entries` ganhou `invoice_payment_id` e o `kind` `invoice_payment`; o CHECK passou a exigir exatamente uma origem (`num_nonnulls(...) = 1`).
