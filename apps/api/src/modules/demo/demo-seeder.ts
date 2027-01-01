@@ -133,25 +133,25 @@ export class DemoSeeder {
       const day = (value: number) => dateWithClampedDay(ym.year, ym.month, value);
       const seed = ym.month + ym.year;
       await entry('income', 'Salário', 680_000, 'Salário', checking, day(5));
-      await entry('expense', 'Aluguel', 190_000, 'Habitação › Aluguel', checking, day(10));
-      await entry('expense', 'Condomínio', 48_000, 'Habitação › Condomínio', checking, day(10));
+      await entry('expense', 'Aluguel', 190_000, 'Casa e Moradia › Aluguel', checking, day(10));
+      await entry(
+        'expense',
+        'Condomínio',
+        48_000,
+        'Casa e Moradia › Condomínio',
+        checking,
+        day(10),
+      );
       await entry('expense', 'Plano de saúde', 39_000, 'Saúde › Plano de Saúde', checking, day(8));
       await entry(
         'expense',
         'Conta de luz',
         vary(21_000, seed, 4_000),
-        'Despesas Domésticas › Energia',
+        'Casa e Moradia › Energia',
         checking,
         day(15),
       );
-      await entry(
-        'expense',
-        'Internet',
-        12_000,
-        'Despesas Domésticas › Internet',
-        checking,
-        day(20),
-      );
+      await entry('expense', 'Internet', 12_000, 'Casa e Moradia › Internet', checking, day(20));
       if (offset <= 0) {
         await this.transfers.create(
           ctx,
@@ -186,7 +186,7 @@ export class DemoSeeder {
           'income',
           'Rendimento da poupança',
           vary(6_000, seed, 800),
-          'Renda Extra',
+          'Rendimentos › Rendimentos de Conta',
           savings,
           day(28),
         );
@@ -211,7 +211,7 @@ export class DemoSeeder {
         type: 'expense',
         description: 'Conta de água',
         amountCents: 9_800,
-        categoryId: category('Despesas Domésticas › Água'),
+        categoryId: category('Casa e Moradia › Água'),
         accountId: checking,
         date: addDays(now, -8),
         dueDate: addDays(now, -2),
@@ -235,7 +235,7 @@ export class DemoSeeder {
       'Geladeira',
       360_000,
       10,
-      category('Despesas Domésticas › Eletrodomésticos'),
+      category('Casa e Moradia › Eletrodomésticos'),
       back(2, 18),
     );
     await this.purchase(
@@ -300,7 +300,7 @@ export class DemoSeeder {
         budgetCreateSchema.parse({ categoryId: category(name), month: monthKey, amountCents }),
       );
     await budget('Alimentação', 120_000);
-    await budget('Habitação', 300_000);
+    await budget('Casa e Moradia', 300_000);
     await budget('Veículos e Transporte', 35_000);
     await budget('Lazer', 30_000);
     await budget('Salário', 680_000);

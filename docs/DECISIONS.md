@@ -495,3 +495,15 @@ Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU
 
 - **Duas categorias a mais**, com "Outros" como subcategoria comum em cada uma (editável, ao contrário do "Outros" principal). "Planos e Assinaturas" continua na lista.
 - **Contas existentes:** a migration acrescenta só as duas; categorias que o usuário tenha excluído ou renomeado não voltam. Nenhum lançamento muda de categoria.
+
+## ADR-077 — Lista final de categorias (Q-43)
+
+- **A lista do PO substitui a anterior**, para contas novas e existentes: 22 categorias de despesa com 149 subcategorias e 11 de receita com 29. Ela passa a valer no lugar das listas da Q-40, Q-41 e Q-42.
+- **Nenhum lançamento fica sem categoria.** Cada categoria que sai tem um destino na própria migration (`final-categories`). Se o destino ainda não existe, a categoria muda de nome ou de principal no mesmo registro; se já existe, lançamentos, compras, faturas e recorrências passam para ele e a antiga é removida. Tudo fica no histórico.
+- **Limites e metas no mesmo mês são somados** quando duas categorias viram uma.
+- **Destinos que mudam de principal:** "Habitação" e "Despesas Domésticas" → "Casa e Moradia"; "Beleza" e "Cuidados Pessoais" → "Beleza e Cuidados Pessoais"; "Presentes" → "Presentes e Doações › Outros Presentes"; IPVA e seguro do veículo → "Taxas e Impostos" e "Segurança e Seguros"; academia, internet, jogos e plano de saúde que estavam em planos → "Bem-Estar", "Casa e Moradia", "Lazer" e "Saúde"; cada item de "Necessidades Básicas" → a categoria do assunto. Os totais das principais mudam, inclusive em meses passados.
+- **Sem equivalente claro:** o que estava direto em "Necessidades Básicas" vai para "Outros › Não Classificado"; "Outros" dos planos vai para "Planos e Assinaturas", sem subcategoria.
+- **Categoria da lista que estava arquivada ou excluída** volta a ficar disponível, porque o PO pediu exatamente esta lista.
+- **Categoria criada pelo usuário com nome fora do mapa não muda.** Subcategoria criada dentro de uma principal que sai acompanha para a nova.
+- **O `down` só restaura a lista das contas novas:** não há como saber de onde veio cada lançamento.
+- **Padrões automáticos:** tarifa de transferência usa "Tarifas Bancárias"; encargo de fatura segue em "Juros".

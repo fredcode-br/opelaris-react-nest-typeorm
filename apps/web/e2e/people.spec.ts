@@ -72,7 +72,7 @@ test('pessoa: cadastra, atribui receita e compra no cartão, e exclui sem perder
   await expect(purchase.getByRole('combobox', { name: 'Cartão' })).toContainText('Cartão Roxo');
   await purchase.getByLabel('Valor total').fill('30000');
   await purchase.getByRole('textbox', { name: 'Descrição' }).fill('Tênis');
-  await choose(page, purchase, 'Categoria', 'Compras');
+  await choose(page, purchase, 'Categoria', 'Compras (geral)');
   await purchase.getByRole('spinbutton', { name: 'Parcelas' }).fill('3');
   await choose(page, purchase, 'Responsável', 'Ana');
   await purchase.getByRole('button', { name: 'Salvar' }).click();

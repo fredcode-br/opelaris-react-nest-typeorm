@@ -305,7 +305,7 @@ describe('Planejamento: gastos por categoria, limites e metas (integração com 
 
     it('Q-19: o comprometido aparece como previsão, sem disparar o alerta', async () => {
       const { entry, budget, month } = await setup();
-      await budget('Habitação', 100_000).expect(201);
+      await budget('Casa e Moradia', 100_000).expect(201);
       await entry('expense', 'Aluguel', 70_000, false);
       await entry('expense', 'Condomínio', 10_000);
       const [limit] = (await month()).expenseLimits;

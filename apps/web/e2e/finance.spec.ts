@@ -97,7 +97,7 @@ test('contas, despesa com pagamento parcial, transferência e extrato (CT005, CT
 
 test('categoria: cria subcategoria e rejeita nome duplicado (CT006)', async ({ page }) => {
   await page.goto('/categorias');
-  await page.getByRole('button', { name: 'Ações da categoria Habitação' }).click();
+  await page.getByRole('button', { name: 'Ações da categoria Casa e Moradia' }).click();
   await page.getByRole('menuitem', { name: 'Nova subcategoria' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nova categoria' });
   await dialog.getByRole('textbox', { name: 'Nome' }).fill('Aluguel');

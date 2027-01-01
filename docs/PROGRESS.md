@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 01/01/2027 — planos e assinaturas essenciais e opcionais (Q-42).
+Última atualização: 01/01/2027 — lista final de categorias (Q-43).
 
 ## Concluído
 
@@ -195,6 +195,12 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 
 - **Pedido do PO (01/01/2027):** duas categorias novas, com 9 e 10 subcategorias, para contas novas e existentes; a lista passa a 24 categorias de despesa com 174 subcategorias.
 - **Migration** `essential-and-optional-plans` com `down` testado — ADR-076.
+
+### Lista final de categorias (Q-43)
+
+- **Pedido do PO (01/01/2027):** lista que substitui a anterior, com 22 categorias de despesa (149 subcategorias) e 11 de receita (29).
+- **Migration** `final-categories`: passa lançamentos, compras, recorrências, limites e metas das categorias que saem para as equivalentes, sem perder nenhum — ADR-077.
+- Tarifa de transferência e dados de demonstração usam os nomes novos.
 
 ## Em andamento
 

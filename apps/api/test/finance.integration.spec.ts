@@ -17,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DefaultCategories1799107200000 } from '../src/database/migrations/1799107200000-default-categories.js';
 import { VehiclesAndTransport1799193600000 } from '../src/database/migrations/1799193600000-vehicles-and-transport.js';
 import { EssentialAndOptionalPlans1799280000000 } from '../src/database/migrations/1799280000000-essential-and-optional-plans.js';
+import { FinalCategories1799366400000 } from '../src/database/migrations/1799366400000-final-categories.js';
 import { authed, count, errorCode, registerUser } from './support/auth-helpers.js';
 import { createTestApp } from './support/create-test-app.js';
 
@@ -105,7 +106,7 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
 
     it('rejeita nome duplicado no mesmo tipo e nível, sem diferenciar maiúsculas', async () => {
       const { api, find } = await setup();
-      const parent = find('expense', 'Habitação');
+      const parent = find('expense', 'Casa e Moradia');
       const body = {
         name: 'aluguel',
         type: 'expense',
@@ -135,7 +136,7 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
         .send({
           name: 'Mista',
           type: 'income',
-          parentId: find('expense', 'Habitação').id,
+          parentId: find('expense', 'Casa e Moradia').id,
           color: 'blue',
           icon: 'house',
         })
@@ -233,16 +234,22 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
     });
   });
 
-  describe('lista padrão do PO (Q-40)', () => {
-    it('cadastro: 24 principais de despesa, 5 de receita e subcategorias também em "Outros"', async () => {
+  describe('lista padrão do PO (Q-40, Q-43)', () => {
+    it('cadastro: 22 principais de despesa, 11 de receita e subcategorias também em "Outros"', async () => {
       const { api, categories, find } = await setup();
       const roots = (type: string) => categories.filter((item) => item.type === type);
-      expect(roots('expense')).toHaveLength(24);
+      expect(roots('expense')).toHaveLength(22);
       expect(roots('income').map((item) => item.name)).toEqual([
+        'Empréstimos',
+        'Empréstimos a Terceiros',
         'Freelancer',
         'Hora Extra',
+        'Reembolsos',
         'Renda Extra',
+        'Rendimentos',
         'Salário',
+        'Serviços',
+        'Vendas',
         'Outros',
       ]);
       const others = find('expense', 'Outros');
@@ -252,7 +259,7 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
         'Imprevistos',
         'Não Classificado',
       ]);
-      expect(categories.reduce((total, root) => total + root.children.length, 0)).toBe(174);
+      expect(categories.reduce((total, root) => total + root.children.length, 0)).toBe(178);
       await api
         .post('/api/v1/categories')
         .send({
@@ -370,6 +377,155 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
     });
   });
 
+  it('Q-43: a lista final substitui a anterior e nenhum lançamento se perde', async () => {
+    const { user, createAccount } = await setup();
+    const account = await createAccount('Conta', 0);
+    const runner = db.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      const [workspace] = (await runner.query(
+        'SELECT id FROM workspaces WHERE owner_user_id = $1',
+        [user.user.id],
+      )) as { id: string }[];
+      const ws = workspace?.id ?? '';
+      const migration = new FinalCategories1799366400000();
+      await migration.down(runner);
+      for (const level of ['IS NOT NULL', 'IS NULL']) {
+        await runner.query(
+          `DELETE FROM categories WHERE workspace_id = $1 AND parent_id ${level}`,
+          [ws],
+        );
+      }
+      await runner.query('SELECT seed_default_categories($1)', [ws]);
+
+      // Categorias criadas pelo usuário, como na conta do PO, e as arquivadas pela Q-40.
+      const add = async (type: string, root: string, children: string[] = [], archived = false) => {
+        const [row] = (await runner.query(
+          `INSERT INTO categories (workspace_id, type, name, color, icon, archived_at)
+           VALUES ($1, $2, $3, 'amber', 'wallet', CASE WHEN $4 THEN now() END) RETURNING id`,
+          [ws, type, root, archived],
+        )) as { id: string }[];
+        for (const name of children) {
+          await runner.query(
+            `INSERT INTO categories (workspace_id, parent_id, type, name, color, icon)
+             VALUES ($1, $2, $3, $4, 'amber', 'wallet')`,
+            [ws, row?.id, type, name],
+          );
+        }
+      };
+      const lent = [
+        'Cartão de Crédito Emprestado',
+        'Compras para Terceiros',
+        'Contas Pagas para Terceiros',
+        'Despesas Compartilhadas',
+        'Dinheiro Emprestado',
+      ];
+      await add('expense', 'Cuidados Pessoais', [
+        'Cabelo e Barbearia',
+        'Higiene Pessoal',
+        'Perfumes',
+      ]);
+      await add('expense', 'Presentes');
+      await add('expense', 'Empréstimos a Terceiros', lent);
+      await add('income', 'Empréstimos a Terceiros', lent);
+      await add('income', 'Empréstimos', ['Cartão', 'Dinheiro Físico']);
+      await add('expense', 'Compras', [], true);
+      for (const name of ['Reembolsos', 'Rendimentos', 'Serviços', 'Vendas']) {
+        await add('income', name, [], true);
+      }
+      await add('expense', 'Pets', ['Ração']);
+
+      const list = async () =>
+        (await runner.query(
+          `SELECT c.id, c.type, concat_ws(' › ', p.name, c.name) AS path
+             FROM categories c LEFT JOIN categories p ON p.id = c.parent_id
+            WHERE c.workspace_id = $1 AND c.archived_at IS NULL`,
+          [ws],
+        )) as { id: string; type: string; path: string }[];
+      const before = await list();
+      // Um lançamento e um limite em cada categoria: nada pode sumir.
+      await runner.query(
+        `INSERT INTO transactions (workspace_id, type, description, amount_cents, category_id, account_id, date, due_date, status)
+         SELECT workspace_id, type, id::text, 100, id, $2, '2027-01-01', '2027-01-01', 'pending'
+           FROM categories WHERE workspace_id = $1`,
+        [ws, account.id],
+      );
+      await runner.query(
+        `INSERT INTO budgets (workspace_id, category_id, kind, month, amount_cents)
+         SELECT workspace_id, id, CASE type WHEN 'expense' THEN 'expense_limit' ELSE 'income_goal' END, '2027-01-01', 100
+           FROM categories WHERE workspace_id = $1`,
+        [ws],
+      );
+      const totals = async () =>
+        (await runner.query(
+          `SELECT (SELECT SUM(amount_cents)::int FROM transactions WHERE workspace_id = $1) AS spent,
+                  (SELECT SUM(amount_cents)::int FROM budgets WHERE workspace_id = $1) AS planned`,
+          [ws],
+        )) as { spent: number; planned: number }[];
+      const totalsBefore = await totals();
+
+      await migration.up(runner);
+
+      expect(await totals()).toEqual(totalsBefore);
+      const after = await list();
+      const expected = (await runner.query(
+        "SELECT type, concat_ws(' › ', parent_name, name) AS path FROM default_categories()",
+      )) as { type: string; path: string }[];
+      const keys = (items: { type: string; path: string }[]) =>
+        items.map((item) => `${item.type}: ${item.path}`).sort();
+      // Exatamente a lista do PO, mais o que o usuário criou fora do mapa.
+      expect(keys(after)).toEqual(
+        keys([
+          ...expected,
+          { type: 'expense', path: 'Pets' },
+          { type: 'expense', path: 'Pets › Ração' },
+        ]),
+      );
+
+      const moved = new Map(
+        (
+          (await runner.query(
+            `SELECT t.description AS id, concat_ws(' › ', p.name, c.name) AS path
+               FROM transactions t JOIN categories c ON c.id = t.category_id
+               LEFT JOIN categories p ON p.id = c.parent_id WHERE t.workspace_id = $1`,
+            [ws],
+          )) as { id: string; path: string }[]
+        ).map((item) => [item.id, item.path]),
+      );
+      const now = (path: string, type = 'expense') =>
+        moved.get(before.find((item) => item.path === path && item.type === type)?.id ?? '');
+      expect(now('Presentes')).toBe('Presentes e Doações › Outros Presentes');
+      expect(now('Habitação')).toBe('Casa e Moradia');
+      expect(now('Despesas Domésticas')).toBe('Casa e Moradia');
+      expect(now('Despesas Domésticas › Energia')).toBe('Casa e Moradia › Energia');
+      expect(now('Cuidados Pessoais › Cabelo e Barbearia')).toBe(
+        'Beleza e Cuidados Pessoais › Cabelo',
+      );
+      expect(now('Cuidados Pessoais › Perfumes')).toBe('Beleza e Cuidados Pessoais › Perfumes');
+      expect(now('Planos e Assinaturas Opcionais › Academia')).toBe('Bem-Estar › Academia');
+      expect(now('Planos e Assinaturas Essenciais › Armazenamento em Nuvem')).toBe(
+        'Planos e Assinaturas › Armazenamento em Nuvem',
+      );
+      expect(now('Veículos e Transporte › IPVA')).toBe('Taxas e Impostos › IPVA');
+      expect(now('Necessidades Básicas')).toBe('Outros › Não Classificado');
+      expect(now('Empréstimos a Terceiros › Dinheiro Emprestado')).toBe(
+        'Empréstimos a Terceiros › Dinheiro Emprestado',
+      );
+      expect(now('Empréstimos a Terceiros › Dinheiro Emprestado', 'income')).toBe(
+        'Empréstimos a Terceiros › Devolução de Dinheiro Emprestado',
+      );
+
+      // Aplicar de novo não muda nada.
+      await migration.down(runner);
+      await migration.up(runner);
+      expect(keys(await list())).toEqual(keys(after));
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
+
   it('Q-42: migration acrescenta só os planos essenciais e opcionais', async () => {
     const { user } = await setup();
     const runner = db.createQueryRunner();
@@ -377,7 +533,7 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
     await runner.startTransaction();
     try {
       const migration = new EssentialAndOptionalPlans1799280000000();
-      await migration.down(runner);
+      await migration.up(runner);
       const of = `workspace_id = (SELECT id FROM workspaces WHERE owner_user_id = $1)`;
       const list = async () =>
         (
@@ -388,6 +544,16 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
             [user.user.id],
           )) as { path: string }[]
         ).map((item) => item.path);
+      // A lista daquela versão, antes da Q-43.
+      for (const level of ['IS NOT NULL', 'IS NULL']) {
+        await runner.query(`DELETE FROM categories c WHERE c.${of} AND c.parent_id ${level}`, [
+          user.user.id,
+        ]);
+      }
+      await runner.query(
+        'SELECT seed_default_categories(id) FROM workspaces WHERE owner_user_id = $1',
+        [user.user.id],
+      );
       const complete = await list();
       // Conta anterior, em que o usuário já tinha excluído uma categoria da lista.
       for (const level of ['IS NOT NULL', 'IS NULL']) {
@@ -519,6 +685,7 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
       await run((runner) => migration.up(runner));
       // A função de categorias padrão volta à versão mais recente para os outros testes.
       await run((runner) => new EssentialAndOptionalPlans1799280000000().up(runner));
+      await run((runner) => new FinalCategories1799366400000().up(runner));
     }
   });
 
@@ -915,7 +1082,7 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
       });
       expect(transfer.fee).toMatchObject({
         amountCents: 350,
-        category: { name: 'Taxas Bancárias' },
+        category: { name: 'Tarifas Bancárias' },
       });
       expect(await balance(from.id)).toBe(50_000 - 20_000 - 350);
       expect(await balance(to.id)).toBe(20_000);
