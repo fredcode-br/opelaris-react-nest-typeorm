@@ -39,7 +39,7 @@ test('despesa parcelada a partir da parcela 3 de 6; receita pelo total (Q-35)', 
   await form.getByLabel('Valor da parcela').last().fill('10000');
   await form.getByRole('textbox', { name: 'Descrição' }).fill('Sofá');
   await choose(page, form, 'Conta', 'Conta Corrente');
-  await choose(page, form, 'Categoria', 'Moradia (geral)');
+  await choose(page, form, 'Categoria', 'Habitação (geral)');
 
   // Parcela atual maior que o total é recusada antes de enviar.
   await form.getByLabel('Parcela atual').fill('7');

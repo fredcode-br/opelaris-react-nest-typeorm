@@ -52,7 +52,7 @@ test('compra: duplicar deixa apagar e trocar o valor; categorias rolam e o filtr
   // Com a lista aberta, o campo sai da árvore acessível: a posição é medida antes.
   const field = await category.boundingBox();
   await category.click();
-  const list = page.locator('[data-slot="select-content"]');
+  const list = page.locator('[data-slot="popover-content"]');
   await expect(list).toBeVisible();
   await animationsEnd(list);
   const box = await list.boundingBox();
@@ -62,12 +62,17 @@ test('compra: duplicar deixa apagar e trocar o valor; categorias rolam e o filtr
     Math.min(Math.abs(box.y - (field.y + field.height)), Math.abs(box.y + box.height - field.y)),
   ).toBeLessThan(12);
   const scrollTop = () =>
-    page.evaluate(() => document.querySelector('[data-radix-select-viewport]')?.scrollTop ?? -1);
+    page.evaluate(() => document.querySelector('[data-slot="command-list"]')?.scrollTop ?? -1);
   await page.mouse.move(box.x + 60, box.y + box.height / 2);
   await page.mouse.wheel(0, 100);
   await expect.poll(scrollTop).toBeGreaterThan(50);
-  await page.getByRole('option', { name: 'Transporte (geral)', exact: true }).click();
-  await expect(category).toContainText('Transporte');
+  // A busca ignora acentos e acha também pela principal.
+  await page.getByRole('combobox', { name: 'Buscar categoria' }).fill('veiculos manutencao');
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await page.getByRole('option', { name: 'Manutenção', exact: true }).click();
+  await expect(category).toContainText('Veículos › Manutenção');
+  // O nome longo não alarga o campo por cima do vizinho.
+  await expect.poll(async () => (await category.boundingBox())?.width).toBe(field.width);
   await form.getByRole('button', { name: 'Salvar' }).click();
   await expect(form).toBeHidden();
 
@@ -79,7 +84,7 @@ test('compra: duplicar deixa apagar e trocar o valor; categorias rolam e o filtr
   // No celular, os filtros ficam recolhidos num botão.
   if ((page.viewportSize()?.width ?? 0) < 640)
     await purchases.getByRole('button', { name: 'Filtrar' }).click();
-  await choose(page, purchases, 'Categoria', 'Lazer');
+  await choose(page, purchases, 'Categoria', 'Lazer (geral)');
   await expect(purchases.getByText('Nada encontrado')).toBeVisible();
   await choose(page, purchases, 'Categoria', 'Todas as categorias');
   await purchases.getByText('Geladeira').filter({ visible: true }).first().click();
@@ -112,7 +117,7 @@ test('compra recorrente: cadastra pelo formulário de compra, pausa, retoma e en
   await expect(form.getByLabel('Valor de cada cobrança')).toHaveValue(/39,90/);
   await expect(form.getByRole('textbox', { name: 'Descrição' })).toHaveValue('Streaming');
   await expect(form.getByRole('combobox', { name: 'Repete' })).toContainText('Mensal');
-  await choose(page, form, 'Categoria', 'Assinaturas');
+  await choose(page, form, 'Categoria', 'Planos e Assinaturas (geral)');
   await choose(page, form, 'Termina', 'Depois de N cobranças');
   await form.getByLabel('Total de cobranças').fill('');
   await form.getByRole('button', { name: 'Salvar' }).click();
@@ -190,7 +195,7 @@ test('cartão: corrige o ciclo na edição ou depois, para as compras antigas (Q
 test('categorias: subcategorias recolhem, expandem e a escolha é lembrada', async ({ page }) => {
   await page.goto('/categorias');
   const child = page.getByText('Aluguel', { exact: true });
-  const toggle = page.getByRole('button', { name: /subcategorias de Moradia/ });
+  const toggle = page.getByRole('button', { name: /subcategorias de Habitação/ });
   // Primeira página do teste: o servidor de desenvolvimento pode compilar tudo a frio.
   await expect(toggle).toHaveAttribute('aria-expanded', 'false', { timeout: 20_000 });
   await expect(child).toHaveCount(0);

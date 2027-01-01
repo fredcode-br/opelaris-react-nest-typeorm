@@ -1,14 +1,25 @@
-import type { CategoryType } from '@opelaris/shared';
+import type { Category, CategoryType } from '@opelaris/shared';
+import { Check, ChevronDown } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
 import { CategoryIcon } from '@/components/data/category-icon';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
+  selectTriggerClass,
   SelectValue,
 } from '@/components/ui/select';
+import { cn } from '@/lib/cn';
 import { useAccounts, useCards, useCategories, usePeople } from '../api/finance-api';
 import { categoryOptions } from '../lib/category-options';
 
@@ -64,53 +75,151 @@ export function AccountSelect({
   );
 }
 
+const normalize = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+
+/** Cada palavra digitada precisa aparecer no nome da categoria ou no da principal. */
+const matches = (_value: string, search: string, keywords: string[] = []) => {
+  const text = normalize(keywords.join(' '));
+  return normalize(search)
+    .split(/\s+/)
+    .every((word) => text.includes(word))
+    ? 1
+    : 0;
+};
+
+/** Categorias com busca, sem diferenciar acentos: a lista padrão passa de cem opções (Q-40). */
 export function CategorySelect({
   value,
   onChange,
   type,
   placeholder = 'Escolha a categoria',
   noneLabel,
+  disabled,
   ...props
 }: BaseSelectProps & { type: CategoryType; noneLabel?: string }) {
   const categories = useCategories();
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const listRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
   const groups = categoryOptions(categories.data ?? [], type, value);
-  return (
-    <Select
-      value={value ?? (noneLabel ? NONE : '')}
-      onValueChange={(next) => onChange(next === NONE ? '' : next)}
-      disabled={props.disabled}
+  const selected = groups
+    .flatMap(({ root, children }) => [
+      { item: root, label: root.name },
+      ...children.map((item) => ({ item, label: `${root.name} › ${item.name}` })),
+    ])
+    .find(({ item }) => item.id === value);
+
+  const change = (next: boolean) => {
+    setOpen(next);
+    if (next) setSearch('');
+  };
+  const choose = (next: string) => {
+    onChange(next);
+    setOpen(false);
+  };
+  const option = (item: Category, label: string, keywords: string[], className?: string) => (
+    <CommandItem
+      key={item.id}
+      value={item.id}
+      keywords={keywords}
+      onSelect={() => choose(item.id)}
+      className={cn('pointer-coarse:py-2.5', className)}
     >
-      <SelectTrigger {...props} className="w-full">
-        <SelectValue placeholder={categories.isLoading ? 'Carregando…' : placeholder} />
-      </SelectTrigger>
-      <SelectContent>
-        {noneLabel && <SelectItem value={NONE}>{noneLabel}</SelectItem>}
-        {groups.map(({ root, children, selectable }) =>
-          children.length === 0 ? (
-            <SelectItem key={root.id} value={root.id} disabled={!selectable}>
-              <CategoryIcon icon={root.icon} color={root.color} size="sm" />
-              {root.name}
-            </SelectItem>
-          ) : (
-            <SelectGroup key={root.id}>
-              <SelectLabel>{root.name}</SelectLabel>
-              {selectable && (
-                <SelectItem value={root.id}>
-                  <CategoryIcon icon={root.icon} color={root.color} size="sm" />
-                  {root.name} (geral)
-                </SelectItem>
-              )}
-              {children.map((child) => (
-                <SelectItem key={child.id} value={child.id} className="pl-6">
-                  <CategoryIcon icon={child.icon} color={child.color} size="sm" />
-                  {child.name}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          ),
-        )}
-      </SelectContent>
-    </Select>
+      <CategoryIcon icon={item.icon} color={item.color} size="sm" />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {item.id === value && <Check aria-hidden />}
+    </CommandItem>
+  );
+
+  return (
+    // `modal`: dentro de um painel, só assim a lista rola com a roda do mouse e o toque.
+    <Popover modal open={open} onOpenChange={change}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          role="combobox"
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          aria-controls={open ? listId : undefined}
+          disabled={disabled}
+          data-size="default"
+          data-placeholder={selected || noneLabel ? undefined : ''}
+          // Nome longo é cortado em vez de alargar a coluna do formulário.
+          className={cn(selectTriggerClass, 'min-w-0')}
+          {...props}
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            {selected ? (
+              <>
+                <CategoryIcon icon={selected.item.icon} color={selected.item.color} size="sm" />
+                <span className="truncate">{selected.label}</span>
+              </>
+            ) : (
+              <span className="truncate">
+                {categories.isLoading ? 'Carregando…' : (noneLabel ?? placeholder)}
+              </span>
+            )}
+          </span>
+          <ChevronDown aria-hidden className="size-4 opacity-50" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        aria-label="Categorias"
+        className="w-(--radix-popover-trigger-width) min-w-64 p-0"
+      >
+        <Command
+          label="Buscar categoria"
+          filter={matches}
+          defaultValue={value ?? undefined}
+          className="max-h-[min(24rem,var(--radix-popover-content-available-height))]"
+        >
+          <CommandInput
+            placeholder="Buscar categoria"
+            value={search}
+            onValueChange={(next) => {
+              setSearch(next);
+              // O resultado começa no topo, mesmo que a lista estivesse rolada.
+              listRef.current?.scrollTo?.({ top: 0 });
+            }}
+            className="pointer-coarse:text-base"
+          />
+          <CommandList id={listId} ref={listRef} label="Categorias" className="max-h-none flex-1">
+            <CommandEmpty>Nenhuma categoria encontrada.</CommandEmpty>
+            {noneLabel && (
+              <CommandGroup>
+                <CommandItem
+                  value={NONE}
+                  keywords={[noneLabel]}
+                  onSelect={() => choose('')}
+                  className="pointer-coarse:py-2.5"
+                >
+                  <span className="flex-1">{noneLabel}</span>
+                  {!value && <Check aria-hidden />}
+                </CommandItem>
+              </CommandGroup>
+            )}
+            {groups.map(({ root, children, selectable }) =>
+              children.length === 0 ? (
+                <CommandGroup key={root.id}>{option(root, root.name, [root.name])}</CommandGroup>
+              ) : (
+                <CommandGroup key={root.id} heading={root.name}>
+                  {selectable && option(root, `${root.name} (geral)`, [root.name, 'geral'])}
+                  {children.map((child) =>
+                    option(child, child.name, [root.name, child.name], 'pl-6'),
+                  )}
+                </CommandGroup>
+              ),
+            )}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 }
 

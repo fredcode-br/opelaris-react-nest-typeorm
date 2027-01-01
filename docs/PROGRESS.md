@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 01/01/2027 — antecipação do pagamento da fatura (Q-39).
+Última atualização: 01/01/2027 — nova lista de categorias e subcategorias (Q-40).
 
 ## Concluído
 
@@ -178,6 +178,13 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 - **Pedido do PO (01/01/2027):** lançar a antecipação do pagamento da fatura, parcial ou total.
 - **Fatura:** antes do fechamento, o botão é "Antecipar pagamento", com a escolha "Total" ou "Parcial"; faturas futuras também aceitam. O pagamento aparece como "Antecipado" e pode ser estornado.
 - **Regras (ADR-073).** Sem migration.
+
+### Nova lista de categorias e subcategorias (Q-40)
+
+- **Pedido do PO (01/01/2027):** 23 categorias de despesa com 158 subcategorias e 5 categorias de receita, para contas novas e existentes.
+- **Contas existentes:** as antigas viram as equivalentes, com os lançamentos (escolha do PO). Migration `default-categories` com `down` testado.
+- **Campo de categoria:** ganhou busca sem acentos, porque a lista ficou longa, e mostra a principal junto ("Veículos › Manutenção"), porque há nomes repetidos.
+- **Regras (ADR-074).**
 
 ## Em andamento
 

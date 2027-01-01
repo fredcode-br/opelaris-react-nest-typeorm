@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { categoryLabel } from '@/lib/category-label';
 import { ApiError } from '@/lib/http';
 import {
   useConfirmTransfer,
@@ -220,7 +221,7 @@ function Summary({ transfer }: { transfer: Transfer }) {
         <Row label="Data">{formatDate(transfer.date)}</Row>
         {transfer.fee && (
           <Row label="Tarifa">
-            <MoneyValue cents={transfer.fee.amountCents} /> · {transfer.fee.category.name}
+            <MoneyValue cents={transfer.fee.amountCents} /> · {categoryLabel(transfer.fee.category)}
           </Row>
         )}
         {transfer.notes && <Row label="Observações">{transfer.notes}</Row>}

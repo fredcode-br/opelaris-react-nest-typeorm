@@ -13,6 +13,7 @@ import { MoneyValue } from '@/components/money/money-value';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFinanceForms } from '@/features/finance/components/finance-forms-context';
+import { categoryLabel } from '@/lib/category-label';
 import { shortDate } from '../lib/dashboard-format';
 
 const ICONS = {
@@ -71,7 +72,7 @@ export function RecentList({ items }: { items: RecentMovement[] | undefined }) {
                   <span className="block truncate font-medium">{item.description}</span>
                   <span className="block text-sm text-muted-foreground">
                     {shortDate(item.date)} · {item.account.name}
-                    {item.category && ` · ${item.category.name}`}
+                    {item.category && ` · ${categoryLabel(item.category)}`}
                   </span>
                 </span>
                 <MoneyValue cents={item.amountCents} tone="auto" className="font-medium" />

@@ -40,6 +40,16 @@ export const ICON_NAMES = [
   'piggy-bank',
   'circle-ellipsis',
   'credit-card',
+  'scissors',
+  'heart',
+  'shield',
+  'coffee',
+  'sofa',
+  'shopping-basket',
+  'flower-2',
+  'hand-coins',
+  'bed',
+  'film',
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 

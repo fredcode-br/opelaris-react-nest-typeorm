@@ -18,6 +18,7 @@ import { StatusBadge } from '@/components/feedback/status-badge';
 import { MoneyValue } from '@/components/money/money-value';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { categoryLabel } from '@/lib/category-label';
 import { ApiError } from '@/lib/http';
 import {
   useCancelTransaction,
@@ -196,9 +197,7 @@ function Summary({ transaction }: { transaction: TransactionDetail }) {
             {transaction.installment.number} de {transaction.installment.count}
           </Row>
         )}
-        <Row label="Categoria">
-          {[transaction.category.parentName, transaction.category.name].filter(Boolean).join(' › ')}
-        </Row>
+        <Row label="Categoria">{categoryLabel(transaction.category)}</Row>
         <Row label="Conta">{transaction.account.name}</Row>
         <Row label="Data">{formatDate(transaction.date)}</Row>
         <Row label="Vencimento">{formatDate(transaction.dueDate)}</Row>

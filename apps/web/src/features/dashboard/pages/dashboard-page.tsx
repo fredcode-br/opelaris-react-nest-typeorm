@@ -58,6 +58,7 @@ import {
   type CompareOption,
 } from '@/features/planning/lib/planning-format';
 import { useDocumentTitle } from '@/hooks/use-document-title';
+import { categoryLabel } from '@/lib/category-label';
 import { cn } from '@/lib/cn';
 import { formatYearMonth, shortMonthLabel } from '@/lib/format-period';
 import { ApiError } from '@/lib/http';
@@ -508,7 +509,7 @@ export default function DashboardPage() {
                       <BudgetProgress
                         kind="expense_limit"
                         status={limit.status}
-                        label={limit.category.name}
+                        label={categoryLabel(limit.category)}
                         percent={limit.percent}
                         plannedCents={limit.amountCents}
                         actualCents={limit.usedCents}
@@ -522,7 +523,7 @@ export default function DashboardPage() {
                       <BudgetProgress
                         kind="income_goal"
                         status={goal.status}
-                        label={`Meta: ${goal.category.name}`}
+                        label={`Meta: ${categoryLabel(goal.category)}`}
                         percent={goal.percent}
                         plannedCents={goal.amountCents}
                         actualCents={goal.receivedCents}

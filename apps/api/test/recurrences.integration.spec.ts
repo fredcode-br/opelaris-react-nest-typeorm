@@ -39,7 +39,9 @@ describe('Compras recorrentes no cartão (LR010, integração com PostgreSQL)', 
     const api = authed(app, user.accessToken);
     const categories = (await api.get('/api/v1/categories').expect(200)).body as Category[];
     const category = (name: string) => {
-      const found = categories.find((item) => item.name === name);
+      const found = categories
+        .flatMap((root) => [root, ...root.children])
+        .find((item) => item.name === name);
       if (!found) throw new Error(`Categoria ${name} ausente`);
       return found;
     };
@@ -64,7 +66,7 @@ describe('Compras recorrentes no cartão (LR010, integração com PostgreSQL)', 
       cardId: card.id,
       description: 'Streaming',
       amountCents: 3_990,
-      categoryId: category('Assinaturas').id,
+      categoryId: category('Telefonia').id,
       frequency: 'monthly',
       startDate: today(),
       ...overrides,
@@ -351,7 +353,7 @@ describe('Compras recorrentes no cartão (LR010, integração com PostgreSQL)', 
   it('arquivar o cartão pausa; excluir a categoria leva a recorrência junto', async () => {
     const { api, card, category, create, get } = await setup();
     const created = await create({ startDate: addDays(today(), 5) });
-    const source = category('Assinaturas');
+    const source = category('Telefonia');
     const target = category('Lazer');
     await api
       .post(`/api/v1/categories/${source.id}/delete`)

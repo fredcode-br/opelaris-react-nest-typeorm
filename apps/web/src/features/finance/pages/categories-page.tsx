@@ -126,7 +126,7 @@ export default function CategoriesPage() {
             <Pencil aria-hidden />
             Editar
           </DropdownMenuItem>
-          {!child && !category.isSystem && !category.archived && (
+          {!child && !category.archived && (
             <DropdownMenuItem
               onSelect={() => {
                 // Abre o grupo para a nova subcategoria aparecer ao salvar.

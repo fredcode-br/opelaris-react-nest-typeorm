@@ -31,6 +31,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useDocumentTitle } from '@/hooks/use-document-title';
+import { categoryLabel } from '@/lib/category-label';
 import { ApiError } from '@/lib/http';
 import { useCard, useCardInvoices, usePurchases } from '../api/finance-api';
 import { CardFormDialog } from '../components/card-form-dialog';
@@ -443,7 +444,7 @@ function Description({ purchase }: { purchase: Purchase }) {
           {purchase.description}
         </span>
         <span className="block text-xs text-muted-foreground">
-          {[purchase.category.parentName, purchase.category.name].filter(Boolean).join(' › ')}
+          {categoryLabel(purchase.category)}
         </span>
         {purchase.person && (
           <span className="block text-xs font-medium">Responsável: {purchase.person.name}</span>

@@ -384,7 +384,7 @@ describe('Cartões, faturas e parcelas (integração com PostgreSQL)', () => {
       const withCharge = (
         await api
           .post(`/api/v1/invoices/${current.id}/charges`)
-          .send({ description: 'IOF', amountCents: 380, categoryId: find('Juros e encargos').id })
+          .send({ description: 'IOF', amountCents: 380, categoryId: find('Juros').id })
           .expect(201)
       ).body as InvoiceDetail;
       expect(withCharge.totalCents).toBe(10_380);
@@ -997,15 +997,15 @@ describe('Cartões, faturas e parcelas (integração com PostgreSQL)', () => {
       await purchase({
         cardId: created.id,
         totalCents: 1000,
-        categoryId: find('Lazer').id,
+        categoryId: find('Hobbies').id,
       }).expect(201)
     ).body as PurchaseDetail;
-    const lazer = find('Lazer');
+    const hobbies = find('Hobbies');
     expect(
-      errorCode(await api.post(`/api/v1/categories/${lazer.id}/delete`).send({}).expect(409)),
+      errorCode(await api.post(`/api/v1/categories/${hobbies.id}/delete`).send({}).expect(409)),
     ).toBe('CATEGORY_IN_USE');
     await api
-      .post(`/api/v1/categories/${lazer.id}/delete`)
+      .post(`/api/v1/categories/${hobbies.id}/delete`)
       .send({ reassignToId: find('Compras').id })
       .expect(204);
     const moved = (await api.get(`/api/v1/purchases/${detail.id}`).expect(200))

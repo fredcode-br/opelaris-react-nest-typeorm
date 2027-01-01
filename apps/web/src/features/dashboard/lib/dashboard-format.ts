@@ -79,13 +79,21 @@ export function donutValues(
     categoryId,
   }: { forecast: boolean; bySubcategory: boolean; categoryId: string | null },
 ): { id: string; label: string; valueCents: number }[] {
+  // "Manutenção" existe em várias principais: o nome repetido leva o da principal junto.
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { category } of items.flatMap((item) => item.children)) {
+    (seen.has(category.name) ? repeated : seen).add(category.name);
+  }
   return items.flatMap((item) => {
     const total = forecast ? item.forecastCents : item.realizedCents;
     const direct = forecast ? item.directForecastCents : item.directRealizedCents;
     const root = { id: item.category.id, label: item.category.name, valueCents: total };
     const children = item.children.map((child) => ({
       id: child.category.id,
-      label: child.category.name,
+      label: repeated.has(child.category.name)
+        ? `${item.category.name} › ${child.category.name}`
+        : child.category.name,
       valueCents: forecast ? child.forecastCents : child.realizedCents,
     }));
     if (categoryId && categoryId !== root.id)
