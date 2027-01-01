@@ -43,6 +43,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useDocumentTitle } from '@/hooks/use-document-title';
+import { categoryLabel } from '@/lib/category-label';
 import { ApiError } from '@/lib/http';
 import { useTransactions, useTransfers } from '../api/finance-api';
 import { useFinanceForms } from '../components/finance-forms-context';
@@ -410,7 +411,7 @@ function Description({ transaction }: { transaction: Transaction }) {
             ` (${transaction.installment.number}/${transaction.installment.count})`}
         </span>
         <span className="block text-xs text-muted-foreground">
-          {[transaction.category.parentName, transaction.category.name].filter(Boolean).join(' › ')}
+          {categoryLabel(transaction.category)}
           {transaction.transferId && ' · Tarifa de transferência'}
           {transaction.cardId && ' · Compras no cartão'}
         </span>

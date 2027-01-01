@@ -1,6 +1,7 @@
 import type { CategoryRef } from '@opelaris/shared';
 import { ReceiptText } from 'lucide-react';
 import { SideSheet } from '@/features/finance/components/side-sheet';
+import { categoryLabel } from '@/lib/category-label';
 import { useCategoryEntries } from '../api/planning-api';
 import { FactList } from './fact-list';
 
@@ -22,7 +23,7 @@ export function CategoryEntriesSheet({
   if (!category) return null;
   return (
     <SideSheet
-      title={category.parentName ? `${category.parentName} › ${category.name}` : category.name}
+      title={categoryLabel(category)}
       description={`Lançamentos de ${monthLabel.toLowerCase()} que compõem o valor.`}
       onClose={onClose}
     >

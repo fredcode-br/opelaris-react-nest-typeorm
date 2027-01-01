@@ -306,7 +306,7 @@ export class CategoriesService {
   ): Promise<void> {
     const parent = await manager.findOne(Category, { where: { id: parentId, workspaceId } });
     if (!parent) throw FinanceErrors.notFound('Categoria superior');
-    if (parent.parentId || parent.isSystem) throw FinanceErrors.categoryLevel();
+    if (parent.parentId) throw FinanceErrors.categoryLevel();
     if (parent.type !== type) throw FinanceErrors.categoryTypeMismatch('parentId');
     if (parent.archivedAt) throw FinanceErrors.categoryArchived('parentId');
   }

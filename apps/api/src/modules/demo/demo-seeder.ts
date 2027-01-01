@@ -133,18 +133,25 @@ export class DemoSeeder {
       const day = (value: number) => dateWithClampedDay(ym.year, ym.month, value);
       const seed = ym.month + ym.year;
       await entry('income', 'Salário', 680_000, 'Salário', checking, day(5));
-      await entry('expense', 'Aluguel', 190_000, 'Aluguel', checking, day(10));
-      await entry('expense', 'Condomínio', 48_000, 'Condomínio', checking, day(10));
-      await entry('expense', 'Plano de saúde', 39_000, 'Plano de saúde', checking, day(8));
+      await entry('expense', 'Aluguel', 190_000, 'Habitação › Aluguel', checking, day(10));
+      await entry('expense', 'Condomínio', 48_000, 'Habitação › Condomínio', checking, day(10));
+      await entry('expense', 'Plano de saúde', 39_000, 'Saúde › Plano de Saúde', checking, day(8));
       await entry(
         'expense',
         'Conta de luz',
         vary(21_000, seed, 4_000),
-        'Energia',
+        'Despesas Domésticas › Energia',
         checking,
         day(15),
       );
-      await entry('expense', 'Internet', 12_000, 'Internet', checking, day(20));
+      await entry(
+        'expense',
+        'Internet',
+        12_000,
+        'Despesas Domésticas › Internet',
+        checking,
+        day(20),
+      );
       if (offset <= 0) {
         await this.transfers.create(
           ctx,
@@ -158,11 +165,11 @@ export class DemoSeeder {
         );
       }
       const variable: [string, number, string, string, number][] = [
-        ['Supermercado', vary(42_000, seed, 6_000), 'Supermercado', checking, 3],
-        ['Padaria', vary(4_500, seed, 1_500), 'Padaria', wallet, 12],
-        ['Combustível', vary(23_000, seed, 3_000), 'Combustível', checking, 14],
-        ['Supermercado', vary(38_000, seed + 1, 6_000), 'Supermercado', checking, 17],
-        ['Farmácia', vary(8_500, seed, 2_500), 'Farmácia', checking, 22],
+        ['Supermercado', vary(42_000, seed, 6_000), 'Alimentação › Supermercado', checking, 3],
+        ['Padaria', vary(4_500, seed, 1_500), 'Alimentação › Padaria', wallet, 12],
+        ['Combustível', vary(23_000, seed, 3_000), 'Transporte › Combustível', checking, 14],
+        ['Supermercado', vary(38_000, seed + 1, 6_000), 'Alimentação › Supermercado', checking, 17],
+        ['Farmácia', vary(8_500, seed, 2_500), 'Saúde › Medicamentos', checking, 22],
       ];
       for (const [description, cents, name, accountId, value] of variable) {
         if (day(value) <= now)
@@ -173,13 +180,21 @@ export class DemoSeeder {
           'income',
           'Rendimento da poupança',
           vary(6_000, seed, 800),
-          'Rendimentos',
+          'Renda Extra',
           savings,
           day(28),
         );
       }
       if (day(2) <= now) {
-        await this.purchase(ctx, card, 'Streaming', 5_590, 1, category('Assinaturas'), day(2));
+        await this.purchase(
+          ctx,
+          card,
+          'Streaming',
+          5_590,
+          1,
+          category('Planos e Assinaturas › Streaming'),
+          day(2),
+        );
       }
     }
 
@@ -190,7 +205,7 @@ export class DemoSeeder {
         type: 'expense',
         description: 'Conta de água',
         amountCents: 9_800,
-        categoryId: category('Água'),
+        categoryId: category('Despesas Domésticas › Água'),
         accountId: checking,
         date: addDays(now, -8),
         dueDate: addDays(now, -2),
@@ -208,7 +223,15 @@ export class DemoSeeder {
       ctx,
       personCreateSchema.parse({ name: 'Ana (exemplo)', phone: '11900000000' }),
     );
-    await this.purchase(ctx, card, 'Geladeira', 360_000, 10, category('Compras'), back(2, 18));
+    await this.purchase(
+      ctx,
+      card,
+      'Geladeira',
+      360_000,
+      10,
+      category('Despesas Domésticas › Eletrodomésticos'),
+      back(2, 18),
+    );
     await this.purchase(
       ctx,
       card,
@@ -225,7 +248,7 @@ export class DemoSeeder {
       'Jantar de aniversário',
       18_000,
       1,
-      category('Restaurantes'),
+      category('Alimentação › Restaurante'),
       back(1, 21),
     );
     await this.purchase(
@@ -234,7 +257,7 @@ export class DemoSeeder {
       'Pedido no aplicativo',
       9_500,
       1,
-      category('Delivery'),
+      category('Alimentação › Delivery'),
       addDays(now, -1),
     );
 
@@ -271,7 +294,7 @@ export class DemoSeeder {
         budgetCreateSchema.parse({ categoryId: category(name), month: monthKey, amountCents }),
       );
     await budget('Alimentação', 120_000);
-    await budget('Moradia', 300_000);
+    await budget('Habitação', 300_000);
     await budget('Transporte', 35_000);
     await budget('Lazer', 30_000);
     await budget('Salário', 680_000);
@@ -319,9 +342,12 @@ export class DemoSeeder {
     );
   }
 
+  /** Por caminho ("Saúde › Medicamentos"): o mesmo nome existe em mais de uma principal. */
   private async categoryIds(workspaceId: string): Promise<(name: string) => string> {
     const rows: { id: string; name: string }[] = await this.dataSource.query(
-      'SELECT id, name FROM categories WHERE workspace_id = $1',
+      `SELECT c.id, concat_ws(' › ', p.name, c.name) AS name
+         FROM categories c LEFT JOIN categories p ON p.id = c.parent_id
+        WHERE c.workspace_id = $1`,
       [workspaceId],
     );
     const byName = new Map(rows.map((row) => [row.name, row.id]));

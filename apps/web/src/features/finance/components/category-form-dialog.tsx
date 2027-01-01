@@ -84,7 +84,6 @@ export function CategoryFormDialog({
   const parents = (categories.data ?? []).filter(
     (item) =>
       item.type === type &&
-      !item.isSystem &&
       item.id !== category?.id &&
       (!item.archived || item.id === category?.parentId),
   );

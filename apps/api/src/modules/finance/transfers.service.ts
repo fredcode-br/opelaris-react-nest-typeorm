@@ -8,7 +8,7 @@ import type {
   TransferListQuery,
   TransferUpdateData,
 } from '@opelaris/shared';
-import { DataSource, type EntityManager, Not } from 'typeorm';
+import { DataSource, type EntityManager, In, Not } from 'typeorm';
 import type { AuthContext } from '../../common/auth/auth-context.js';
 import { AccountsService } from './accounts.service.js';
 import { CategoriesService } from './categories.service.js';
@@ -21,7 +21,8 @@ import { toCents } from './money.js';
 import { accountRefJson, categoryRefJson, SqlParams } from './sql.js';
 import { TransactionsService } from './transactions.service.js';
 
-const DEFAULT_FEE_CATEGORY = 'Tarifas bancárias';
+/** Categoria padrão da tarifa; a segunda é o nome antigo, se o usuário ainda a tiver (Q-40). */
+const DEFAULT_FEE_CATEGORIES = ['Taxas Bancárias', 'Tarifas bancárias'];
 
 interface TransferRow {
   id: string;
@@ -333,13 +334,15 @@ export class TransfersService {
     }
     const candidates = await manager.find(Category, {
       where: [
-        { workspaceId, type: 'expense', name: DEFAULT_FEE_CATEGORY },
+        { workspaceId, type: 'expense', name: In(DEFAULT_FEE_CATEGORIES) },
         { workspaceId, type: 'expense', isSystem: true },
       ],
     });
+    const active = candidates.filter((item) => !item.isSystem && !item.archivedAt);
     const preferred =
-      candidates.find((item) => !item.isSystem && !item.archivedAt) ??
-      candidates.find((item) => item.isSystem);
+      DEFAULT_FEE_CATEGORIES.map((name) => active.find((item) => item.name === name)).find(
+        Boolean,
+      ) ?? candidates.find((item) => item.isSystem);
     if (!preferred) throw FinanceErrors.notFound('Categoria');
     return preferred.id;
   }

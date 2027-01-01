@@ -53,6 +53,16 @@ const ICON_LABELS: Record<IconName, string> = {
   'piggy-bank': 'Cofrinho',
   'circle-ellipsis': 'Outros',
   'credit-card': 'Cartão de crédito',
+  scissors: 'Tesoura',
+  heart: 'Coração',
+  shield: 'Escudo',
+  coffee: 'Café',
+  sofa: 'Sofá',
+  'shopping-basket': 'Cesta',
+  'flower-2': 'Flor',
+  'hand-coins': 'Dinheiro na mão',
+  bed: 'Cama',
+  film: 'Filme',
 };
 
 interface AppearancePickerProps {

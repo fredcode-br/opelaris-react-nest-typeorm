@@ -258,9 +258,14 @@ export function InvoiceChargeDialog({
 }) {
   const add = useAddInvoiceCharge();
   const categories = useCategories();
-  const fees = (categories.data ?? []).find(
-    (item) => item.type === 'expense' && item.name === 'Juros e encargos' && !item.archived,
-  );
+  const expenses = (categories.data ?? [])
+    .filter((item) => item.type === 'expense')
+    .flatMap((root) => [root, ...root.children])
+    .filter((item) => !item.archived);
+  // O segundo é o nome antigo, se o usuário ainda a tiver (Q-40).
+  const fees =
+    expenses.find((item) => item.name === 'Juros') ??
+    expenses.find((item) => item.name === 'Juros e encargos');
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<InvoiceChargeCreateData>({
     resolver: zodResolver(invoiceChargeCreateSchema),

@@ -11,6 +11,7 @@ import { ErrorState } from '@/components/feedback/error-state';
 import { MoneyValue } from '@/components/money/money-value';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { categoryLabel } from '@/lib/category-label';
 import { ApiError } from '@/lib/http';
 import { useRecurrence, useRecurrenceAction } from '../api/finance-api';
 import { formatDate } from '../lib/finance-format';
@@ -176,9 +177,7 @@ function Summary({ recurrence }: { recurrence: RecurrenceDetail }) {
         {recurrence.card && <Row label="Cartão">{recurrence.card.name}</Row>}
         {recurrence.account && <Row label="Conta">{recurrence.account.name}</Row>}
         {recurrence.account && <Row label="Meses à frente">{recurrence.monthsAhead}</Row>}
-        <Row label="Categoria">
-          {[recurrence.category.parentName, recurrence.category.name].filter(Boolean).join(' › ')}
-        </Row>
+        <Row label="Categoria">{categoryLabel(recurrence.category)}</Row>
         {recurrence.person && <Row label="Responsável">{recurrence.person.name}</Row>}
         {recurrence.notes && <Row label="Observações">{recurrence.notes}</Row>}
       </dl>

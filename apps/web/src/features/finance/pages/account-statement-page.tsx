@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useDocumentTitle } from '@/hooks/use-document-title';
+import { categoryLabel } from '@/lib/category-label';
 import { ApiError } from '@/lib/http';
 import { useStatement } from '../api/finance-api';
 import { AdjustmentDialog } from '../components/adjustment-dialog';
@@ -272,7 +273,7 @@ function EntryDescription({ entry }: { entry: StatementEntry }) {
           {entry.kind === 'transfer' && entry.counterpartAccount
             ? `${entry.amountCents < 0 ? 'Para' : 'De'} ${entry.counterpartAccount.name}`
             : entry.category
-              ? [entry.category.parentName, entry.category.name].filter(Boolean).join(' › ')
+              ? categoryLabel(entry.category)
               : KIND_LABELS[entry.kind]}
         </span>
       </div>

@@ -8,6 +8,7 @@ import { StatusBadge } from '@/components/feedback/status-badge';
 import { MoneyValue } from '@/components/money/money-value';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { categoryLabel } from '@/lib/category-label';
 import { ApiError } from '@/lib/http';
 import {
   useInvoice,
@@ -298,7 +299,7 @@ function ItemRow({
       : KIND_LABEL[item.kind],
     item.purchaseDate && formatDate(item.purchaseDate),
     item.anticipated && 'antecipada',
-    item.category?.name,
+    item.category && categoryLabel(item.category),
   ]
     .filter(Boolean)
     .join(' · ');

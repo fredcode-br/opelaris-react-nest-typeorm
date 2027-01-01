@@ -14,6 +14,7 @@ import {
 } from '@opelaris/shared';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DefaultCategories1799107200000 } from '../src/database/migrations/1799107200000-default-categories.js';
 import { authed, count, errorCode, registerUser } from './support/auth-helpers.js';
 import { createTestApp } from './support/create-test-app.js';
 
@@ -39,8 +40,11 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
     const api = authed(app, user.accessToken);
     const categories = (await api.get('/api/v1/categories').expect(200)).body as Category[];
     const find = (type: 'income' | 'expense', name: string) => {
-      for (const root of categories.filter((item) => item.type === type)) {
-        if (root.name === name) return root;
+      // O mesmo nome pode ser principal e subcategoria de outra: a principal vence.
+      const roots = categories.filter((item) => item.type === type);
+      const main = roots.find((item) => item.name === name);
+      if (main) return main;
+      for (const root of roots) {
         const child = root.children.find((item) => item.name === name);
         if (child) return child;
       }
@@ -99,7 +103,7 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
 
     it('rejeita nome duplicado no mesmo tipo e nível, sem diferenciar maiúsculas', async () => {
       const { api, find } = await setup();
-      const parent = find('expense', 'Moradia');
+      const parent = find('expense', 'Habitação');
       const body = {
         name: 'aluguel',
         type: 'expense',
@@ -129,7 +133,7 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
         .send({
           name: 'Mista',
           type: 'income',
-          parentId: find('expense', 'Moradia').id,
+          parentId: find('expense', 'Habitação').id,
           color: 'blue',
           icon: 'house',
         })
@@ -191,7 +195,7 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
     it('excluir com lançamentos exige reclassificar para categoria do mesmo tipo', async () => {
       const { api, find, createAccount, createTransaction } = await setup();
       const account = await createAccount('Conta');
-      const source = find('expense', 'Educação');
+      const source = find('expense', 'Faculdade');
       const target = find('expense', 'Compras');
       const created = (
         await createTransaction({
@@ -225,6 +229,143 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
       ).body as Category;
       expect(child.archived).toBe(true);
       await api.post(`/api/v1/categories/${child.id}/unarchive`).expect(409);
+    });
+  });
+
+  describe('lista padrão do PO (Q-40)', () => {
+    it('cadastro: 23 principais de despesa, 5 de receita e subcategorias também em "Outros"', async () => {
+      const { api, categories, find } = await setup();
+      const roots = (type: string) => categories.filter((item) => item.type === type);
+      expect(roots('expense')).toHaveLength(23);
+      expect(roots('income').map((item) => item.name)).toEqual([
+        'Freelancer',
+        'Hora Extra',
+        'Renda Extra',
+        'Salário',
+        'Outros',
+      ]);
+      const others = find('expense', 'Outros');
+      expect(others.children.map((item) => item.name).sort()).toEqual([
+        'Ajustes',
+        'Despesas Diversas',
+        'Imprevistos',
+        'Não Classificado',
+      ]);
+      expect(categories.reduce((total, root) => total + root.children.length, 0)).toBe(158);
+      await api
+        .post('/api/v1/categories')
+        .send({
+          name: 'Perdas',
+          type: 'expense',
+          parentId: others.id,
+          color: 'slate',
+          icon: 'circle-ellipsis',
+        })
+        .expect(201);
+    });
+
+    it('migration: as antigas viram as equivalentes, com os lançamentos, e nada do usuário muda', async () => {
+      const owner = await registerUser(app);
+      const runner = db.createQueryRunner();
+      await runner.connect();
+      await runner.startTransaction();
+      try {
+        const migration = new DefaultCategories1799107200000();
+        await migration.down(runner);
+        const [workspace] = (await runner.query(
+          "INSERT INTO workspaces (name, owner_user_id) VALUES ('Antigo', $1) RETURNING id",
+          [owner.user.id],
+        )) as { id: string }[];
+        const ws = workspace?.id ?? '';
+        await runner.query('SELECT seed_default_categories($1)', [ws]);
+        const list = async () =>
+          (await runner.query(
+            `SELECT c.id, concat_ws(' › ', p.name, c.name) AS path, c.archived_at IS NOT NULL AS archived,
+                    c.color, c.icon
+               FROM categories c LEFT JOIN categories p ON p.id = c.parent_id
+              WHERE c.workspace_id = $1`,
+            [ws],
+          )) as { id: string; path: string; archived: boolean; color: string; icon: string }[];
+        const before = new Map((await list()).map((item) => [item.path, item.id]));
+        const idOf = (path: string) => before.get(path) ?? '';
+
+        // Uso real: um limite em "Compras"; "Vendas" sem uso; uma categoria criada pelo usuário.
+        await runner.query(
+          `INSERT INTO budgets (workspace_id, category_id, kind, month, amount_cents)
+           VALUES ($1, $2, 'expense_limit', '2027-01-01', 1000)`,
+          [ws, idOf('Compras')],
+        );
+        await runner.query(
+          `INSERT INTO categories (workspace_id, type, name, color, icon, parent_id) VALUES
+             ($1, 'expense', 'Pets', 'amber', 'dog', NULL),
+             ($1, 'expense', 'freelancer', 'amber', 'dog', NULL),
+             ($1, 'income', 'freelancer', 'amber', 'dog', NULL),
+             ($1, 'expense', 'Cartório', 'slate', 'receipt', $2)`,
+          [ws, idOf('Impostos')],
+        );
+        await runner.query("UPDATE categories SET color = 'pink' WHERE id = $1", [
+          idOf('Saúde › Farmácia'),
+        ]);
+        await runner.query('UPDATE categories SET archived_at = now() WHERE id = $1', [
+          idOf('Lazer'),
+        ]);
+
+        await migration.up(runner);
+        const after = await list();
+        const byId = new Map(after.map((item) => [item.id, item]));
+        const now = (path: string) => byId.get(idOf(path));
+
+        expect(now('Moradia')?.path).toBe('Habitação');
+        expect(now('Moradia › Aluguel')?.path).toBe('Habitação › Aluguel');
+        expect(now('Moradia › Energia')?.path).toBe('Despesas Domésticas › Energia');
+        expect(now('Transporte › Manutenção')).toMatchObject({
+          path: 'Veículos › Manutenção',
+          color: 'violet',
+        });
+        expect(now('Saúde › Farmácia')).toMatchObject({
+          path: 'Saúde › Medicamentos',
+          color: 'pink',
+        });
+        expect(now('Tarifas bancárias')?.path).toBe('Taxas e Impostos › Taxas Bancárias');
+        expect(now('Juros e encargos')?.path).toBe('Dívidas e Empréstimos › Juros');
+        // Com uso ou com subcategoria do usuário, continuam disponíveis; sem uso, saem das opções.
+        expect(now('Compras')).toMatchObject({ path: 'Compras', archived: false });
+        expect(now('Impostos')).toMatchObject({ path: 'Impostos', archived: false });
+        expect(now('Vendas')).toMatchObject({ path: 'Vendas', archived: true });
+        // O usuário já tinha "freelancer": a antiga não toma o lugar dela.
+        expect(now('Trabalho autônomo')).toMatchObject({
+          path: 'Trabalho autônomo',
+          archived: true,
+        });
+        expect(now('Lazer')?.archived).toBe(false);
+        expect(after.find((item) => item.path === 'Pets')?.archived).toBe(false);
+
+        // Toda a lista nova existe e está disponível, sem repetir nada.
+        const [missing] = (await runner.query(
+          `SELECT COUNT(*)::int AS total FROM default_categories() d
+            WHERE NOT EXISTS (
+              SELECT 1 FROM categories c LEFT JOIN categories p ON p.id = c.parent_id
+               WHERE c.workspace_id = $1 AND c.type = d.type AND c.archived_at IS NULL
+                 AND lower(c.name) = lower(d.name)
+                 AND lower(p.name) IS NOT DISTINCT FROM lower(d.parent_name))`,
+          [ws],
+        )) as { total: number }[];
+        expect(missing?.total).toBe(0);
+        const [history] = (await runner.query(
+          `SELECT changes FROM audit_events WHERE entity_id = $1 AND action = 'updated'`,
+          [idOf('Moradia')],
+        )) as { changes: unknown }[];
+        expect(history?.changes).toEqual({ name: { from: 'Moradia', to: 'Habitação' } });
+
+        // Aplicar de novo não muda nada.
+        await migration.down(runner);
+        await migration.up(runner);
+        const paths = (items: { path: string }[]) => items.map((item) => item.path).sort();
+        expect(paths(await list())).toEqual(paths(after));
+      } finally {
+        await runner.rollbackTransaction();
+        await runner.release();
+      }
     });
   });
 
@@ -410,7 +551,7 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
           type: 'income',
           description: 'Freela',
           amountCents: 5000,
-          categoryId: find('income', 'Trabalho autônomo').id,
+          categoryId: find('income', 'Freelancer').id,
           accountId: account.id,
           settledOn: today(),
         }).expect(201)
@@ -621,7 +762,7 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
       });
       expect(transfer.fee).toMatchObject({
         amountCents: 350,
-        category: { name: 'Tarifas bancárias' },
+        category: { name: 'Taxas Bancárias' },
       });
       expect(await balance(from.id)).toBe(50_000 - 20_000 - 350);
       expect(await balance(to.id)).toBe(20_000);

@@ -291,7 +291,7 @@ describe('Planejamento: gastos por categoria, limites e metas (integração com 
       expect(await limit()).toMatchObject({ status: 'within', percent: 79 });
       await entry('expense', 'Alimentação', 100);
       expect(await limit()).toMatchObject({ status: 'warning', percent: 80, usedCents: 40_000 });
-      await entry('expense', 'Restaurantes', 10_000);
+      await entry('expense', 'Restaurante', 10_000);
       expect(await limit()).toMatchObject({ status: 'reached', percent: 100 });
       await entry('expense', 'Delivery', 5_000);
       expect(await limit()).toMatchObject({
@@ -305,9 +305,9 @@ describe('Planejamento: gastos por categoria, limites e metas (integração com 
 
     it('Q-19: o comprometido aparece como previsão, sem disparar o alerta', async () => {
       const { entry, budget, month } = await setup();
-      await budget('Moradia', 100_000).expect(201);
+      await budget('Habitação', 100_000).expect(201);
       await entry('expense', 'Aluguel', 70_000, false);
-      await entry('expense', 'Energia', 10_000);
+      await entry('expense', 'Condomínio', 10_000);
       const [limit] = (await month()).expenseLimits;
       expect(limit).toMatchObject({
         usedCents: 10_000,

@@ -192,7 +192,10 @@ describe('Dashboard, previsão, vencimentos e demonstração (integração com P
     it('evolução: meses antes da primeira conta ficam sem saldo (nulo, não zero)', async () => {
       const { account, entry, api } = await setup();
       const checking = await account('Corrente', 200_000);
-      await entry('income', 'Vendas', 30_000, checking.id, { due: today(), settledOn: today() });
+      await entry('income', 'Renda Extra', 30_000, checking.id, {
+        due: today(),
+        settledOn: today(),
+      });
       const evolution = (
         await api
           .get('/api/v1/dashboard/evolution')

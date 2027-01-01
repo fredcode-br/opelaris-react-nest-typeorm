@@ -7,6 +7,7 @@ import {
 } from '@opelaris/shared';
 import type { CategorySlice } from '@/components/charts/category-donut';
 import { CATEGORICAL_SLOTS } from '@/components/charts/chart-format';
+import { categoryLabel } from '@/lib/category-label';
 
 export type CompareOption = 'previous' | 'last_year' | 'none';
 
@@ -90,7 +91,7 @@ const ALERT_RANK: Record<ExpenseLimit['status'], number> = {
 export const alertRank = (status: ExpenseLimit['status']) => ALERT_RANK[status];
 
 export function alertMessage(limit: ExpenseLimit): string {
-  const name = limit.category.name;
+  const name = categoryLabel(limit.category);
   switch (limit.status) {
     case 'warning':
       return `${name}: você já usou ${limit.percent}% do limite.`;

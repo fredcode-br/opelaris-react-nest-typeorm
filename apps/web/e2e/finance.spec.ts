@@ -97,16 +97,16 @@ test('contas, despesa com pagamento parcial, transferência e extrato (CT005, CT
 
 test('categoria: cria subcategoria e rejeita nome duplicado (CT006)', async ({ page }) => {
   await page.goto('/categorias');
-  await page.getByRole('button', { name: 'Ações da categoria Moradia' }).click();
+  await page.getByRole('button', { name: 'Ações da categoria Habitação' }).click();
   await page.getByRole('menuitem', { name: 'Nova subcategoria' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nova categoria' });
   await dialog.getByRole('textbox', { name: 'Nome' }).fill('Aluguel');
   await dialog.getByRole('button', { name: 'Criar categoria' }).click();
   await expect(dialog.getByText('Já existe uma categoria com este nome.')).toBeVisible();
-  await dialog.getByRole('textbox', { name: 'Nome' }).fill('IPTU');
+  await dialog.getByRole('textbox', { name: 'Nome' }).fill('Gás encanado');
   await dialog.getByRole('button', { name: 'Criar categoria' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText('IPTU', { exact: true })).toBeVisible();
+  await expect(page.getByText('Gás encanado', { exact: true })).toBeVisible();
 });
 
 test('duplicar lançamento abre um novo, editável e já preenchido (RF035)', async ({ page }) => {
@@ -116,7 +116,7 @@ test('duplicar lançamento abre um novo, editável e já preenchido (RF035)', as
   const form = page.getByRole('dialog', { name: 'Nova receita' });
   await form.getByLabel('Valor').fill('120000');
   await form.getByRole('textbox', { name: 'Descrição' }).fill('Projeto de consultoria');
-  await choose(page, form, 'Categoria', 'Serviços');
+  await choose(page, form, 'Categoria', 'Freelancer');
   await choose(page, form, 'Conta', 'Conta Corrente');
   await form.getByRole('button', { name: 'Salvar' }).click();
   await expect(form).toBeHidden();

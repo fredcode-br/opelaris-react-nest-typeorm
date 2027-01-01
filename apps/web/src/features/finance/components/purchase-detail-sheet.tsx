@@ -8,6 +8,7 @@ import { StatusBadge } from '@/components/feedback/status-badge';
 import { MoneyValue } from '@/components/money/money-value';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { categoryLabel } from '@/lib/category-label';
 import { ApiError } from '@/lib/http';
 import { useCancelPurchase, usePurchase } from '../api/finance-api';
 import {
@@ -129,9 +130,7 @@ function Summary({ purchase }: { purchase: PurchaseDetail }) {
       </div>
       <dl className="divide-y rounded-xl border px-4">
         <Row label="Cartão">{purchase.card.name}</Row>
-        <Row label="Categoria">
-          {[purchase.category.parentName, purchase.category.name].filter(Boolean).join(' › ')}
-        </Row>
+        <Row label="Categoria">{categoryLabel(purchase.category)}</Row>
         <Row label="Data da compra">{formatDate(purchase.date)}</Row>
         {!canceled && (
           <>

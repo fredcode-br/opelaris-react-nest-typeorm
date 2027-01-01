@@ -27,7 +27,10 @@ async function paidEntry(
   });
   await form.getByLabel('Valor').fill(amount);
   await form.getByRole('textbox', { name: 'Descrição' }).fill(description);
-  await choose(page, form, 'Categoria', category);
+  const [parent, child] = category.split(' › ');
+  await form.getByRole('combobox', { name: 'Categoria' }).click();
+  const options = child ? page.getByRole('group', { name: parent, exact: true }) : page;
+  await options.getByRole('option', { name: child ?? category, exact: true }).click();
   await choose(page, form, 'Conta', 'Conta Corrente');
   await form.getByRole('switch', { name: /Já foi (paga|recebida)/ }).click();
   await form.getByRole('button', { name: 'Salvar' }).click();
@@ -77,7 +80,7 @@ test('planejamento: limite com aviso de 80% sem bloquear, meta e gastos por cate
   await paidEntry(page, 'Despesa', {
     amount: '13000',
     description: 'Restaurante',
-    category: 'Restaurantes',
+    category: 'Alimentação › Restaurante',
   });
   await expect(
     page.getByText(/Alimentação: limite excedido em R\$\s50,00\./).first(),

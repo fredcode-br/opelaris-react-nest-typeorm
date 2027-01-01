@@ -144,7 +144,7 @@ O saldo inicial e a data não mudam depois do cadastro (RF015). A tela pede o **
 
 ## ADR-036 — Regras de categorias
 
-Um nível de subcategorias, mesmo tipo da principal (trigger no banco). "Outros" (um por tipo) é de sistema: só cor, ícone e descrição mudam. Arquivar a principal arquiva as subcategorias; reativar uma subcategoria exige a principal ativa. Excluir com lançamentos exige reclassificar para outra categoria ativa do mesmo tipo (RF024); com subcategorias, a exclusão é bloqueada. O tipo só muda sem lançamentos e sem subcategorias. Categorias padrão (Q-10) vêm de uma função SQL usada no cadastro e na migration (para ambientes existentes).
+Um nível de subcategorias, mesmo tipo da principal (trigger no banco). "Outros" (um por tipo) é de sistema: só cor, ícone e descrição mudam; aceita subcategorias desde a Q-40. Arquivar a principal arquiva as subcategorias; reativar uma subcategoria exige a principal ativa. Excluir com lançamentos exige reclassificar para outra categoria ativa do mesmo tipo (RF024); com subcategorias, a exclusão é bloqueada. O tipo só muda sem lançamentos e sem subcategorias. Categorias padrão (Q-10) vêm de uma função SQL usada no cadastro e na migration (para ambientes existentes).
 
 ## ADR-037 — Exclusão × cancelamento de lançamentos
 
@@ -467,3 +467,17 @@ Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU
 - **Efeito:** sai do saldo da conta na data informada, libera o limite e não é despesa. Estornar devolve os dois.
 - **Compras depois da antecipação** entram normalmente na fatura e ficam como novo valor a pagar.
 - **Fatura futura com pagamento fica travada** (ADR-046): a compra parcelada que tem parcela nela só muda descrição, categoria, pessoa e observações, e essa parcela não pode ser antecipada para a fatura atual. Estornar o pagamento destrava.
+
+## ADR-074 — Nova lista de categorias padrão (Q-40)
+
+- **Receitas:** os itens do grupo "Receitas" são categorias principais do tipo receita, porque o tipo já faz o papel do grupo. "Outros" é a categoria de sistema.
+- **"Outros" aceita subcategorias:** a lista tem "Imprevistos", "Ajustes" e outras dentro dela. Continua sem poder ser renomeada, arquivada ou excluída.
+- **Contas existentes:** a categoria antiga muda de nome ou de principal no mesmo registro, então lançamentos, compras, recorrências, limites e metas acompanham. Ex.: "Moradia" vira "Habitação"; "Farmácia" vira "Medicamentos"; "Tarifas bancárias" vira "Taxas e Impostos › Taxas Bancárias". A mudança fica no histórico da categoria.
+- **Mudança de principal afeta totais:** água, energia e internet saem de "Habitação" e vão para "Despesas Domésticas", e manutenção do carro vai para "Veículos". Os gastos e os limites das principais passam a seguir a divisão nova, inclusive em meses passados.
+- **Sem equivalente** ("Compras", "Vendas", "Serviços", "Rendimentos", "Reembolsos"): arquivada se nunca foi usada; se tem lançamento, limite ou subcategoria, continua disponível.
+- **O que o usuário criou ou renomeou não muda.** Se ele já tinha uma com o nome novo, ela é usada, e a antiga segue a regra das sem equivalente. Uma principal antiga com subcategorias do usuário não vira subcategoria.
+- **Categoria da lista que estava arquivada** volta a ficar disponível.
+- **Nomes repetidos:** a lista repete nomes em principais diferentes (permitido pela RF026). Por isso as telas mostram a principal junto.
+- **Campo com busca:** substitui a lista simples; ignora acentos e acha pela subcategoria ou pela principal.
+- **Dez ícones novos** para as categorias que não tinham um adequado.
+- **Padrões automáticos:** tarifa de transferência usa "Taxas Bancárias"; encargo de fatura sugere "Juros".

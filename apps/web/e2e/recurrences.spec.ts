@@ -53,7 +53,7 @@ test('despesa e receita recorrentes: cadastra pelo lançamento, edita as próxim
   await single.getByRole('switch', { name: 'Despesa recorrente' }).click();
   await expect(form.getByRole('combobox', { name: 'Conta' })).toContainText('Conta Corrente');
   await expect(form.getByRole('combobox', { name: 'Repete' })).toContainText('Mensal');
-  await choose(page, form, 'Categoria', 'Moradia (geral)');
+  await choose(page, form, 'Categoria', 'Habitação (geral)');
   await expectAccessible(page);
   await form.getByRole('button', { name: 'Salvar' }).click();
   await expect(form).toBeHidden();
