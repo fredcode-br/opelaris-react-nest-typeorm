@@ -69,8 +69,8 @@ test('compra: duplicar deixa apagar e trocar o valor; categorias rolam e o filtr
   // A busca ignora acentos e acha também pela principal.
   await page.getByRole('combobox', { name: 'Buscar categoria' }).fill('veiculos manutencao');
   await expect(page.getByRole('option')).toHaveCount(1);
-  await page.getByRole('option', { name: 'Manutenção', exact: true }).click();
-  await expect(category).toContainText('Veículos e Transporte › Manutenção');
+  await page.getByRole('option', { name: 'Manutenção Veicular', exact: true }).click();
+  await expect(category).toContainText('Veículos e Transporte › Manutenção Veicular');
   // O nome longo não alarga o campo por cima do vizinho.
   await expect.poll(async () => (await category.boundingBox())?.width).toBe(field.width);
   await form.getByRole('button', { name: 'Salvar' }).click();
@@ -195,7 +195,7 @@ test('cartão: corrige o ciclo na edição ou depois, para as compras antigas (Q
 test('categorias: subcategorias recolhem, expandem e a escolha é lembrada', async ({ page }) => {
   await page.goto('/categorias');
   const child = page.getByText('Aluguel', { exact: true });
-  const toggle = page.getByRole('button', { name: /subcategorias de Habitação/ });
+  const toggle = page.getByRole('button', { name: /subcategorias de Casa e Moradia/ });
   // Primeira página do teste: o servidor de desenvolvimento pode compilar tudo a frio.
   await expect(toggle).toHaveAttribute('aria-expanded', 'false', { timeout: 20_000 });
   await expect(child).toHaveCount(0);

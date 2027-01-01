@@ -41,7 +41,7 @@ const PLANS: Root[] = [
 ];
 
 /** Logo depois de "Planos e Assinaturas", que continua na lista. */
-const DEFAULTS_Q42 = DEFAULTS_Q41.flatMap((root) =>
+export const DEFAULTS_Q42 = DEFAULTS_Q41.flatMap((root) =>
   root.name === 'Planos e Assinaturas' ? [root, ...PLANS] : [root],
 );
 

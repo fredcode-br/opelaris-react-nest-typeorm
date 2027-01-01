@@ -38,18 +38,8 @@ export const defaultCategories = (roots: Root[]) => `
   $$
 `;
 
-/**
- * Junta "Transporte" e "Veículos" em "Veículos e Transporte" (Q-41), também nas contas existentes.
- * Subcategorias repetidas viram uma: lançamentos, compras, faturas e recorrências passam para a que
- * fica, e limites das duas no mesmo mês são somados. Nada que tenha valor é apagado.
- */
-export class VehiclesAndTransport1799193600000 implements MigrationInterface {
-  name = 'VehiclesAndTransport1799193600000';
-
-  async up(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(defaultCategories(DEFAULTS_Q41));
-
-    await queryRunner.query(`
+/** Função temporária: passa tudo de uma categoria para outra e remove a primeira. */
+export const CREATE_MERGE_CATEGORY = `
       CREATE FUNCTION pg_temp.merge_category(source_id uuid, target_id uuid) RETURNS void
       LANGUAGE plpgsql AS $$
       DECLARE
@@ -100,7 +90,20 @@ export class VehiclesAndTransport1799193600000 implements MigrationInterface {
         DELETE FROM categories WHERE id = source_id;
       END
       $$
-    `);
+`;
+
+/**
+ * Junta "Transporte" e "Veículos" em "Veículos e Transporte" (Q-41), também nas contas existentes.
+ * Subcategorias repetidas viram uma: lançamentos, compras, faturas e recorrências passam para a que
+ * fica, e limites das duas no mesmo mês são somados. Nada que tenha valor é apagado.
+ */
+export class VehiclesAndTransport1799193600000 implements MigrationInterface {
+  name = 'VehiclesAndTransport1799193600000';
+
+  async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(defaultCategories(DEFAULTS_Q41));
+
+    await queryRunner.query(CREATE_MERGE_CATEGORY);
     await queryRunner.query(`
       DO $$
       DECLARE

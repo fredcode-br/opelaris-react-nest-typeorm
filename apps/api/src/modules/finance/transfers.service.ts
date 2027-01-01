@@ -21,8 +21,8 @@ import { toCents } from './money.js';
 import { accountRefJson, categoryRefJson, SqlParams } from './sql.js';
 import { TransactionsService } from './transactions.service.js';
 
-/** Categoria padrão da tarifa; a segunda é o nome antigo, se o usuário ainda a tiver (Q-40). */
-const DEFAULT_FEE_CATEGORIES = ['Taxas Bancárias', 'Tarifas bancárias'];
+/** Categoria padrão da tarifa; as outras são os nomes antigos, se o usuário ainda os tiver (Q-43). */
+const DEFAULT_FEE_CATEGORIES = ['Tarifas Bancárias', 'Taxas Bancárias', 'Tarifas bancárias'];
 
 interface TransferRow {
   id: string;

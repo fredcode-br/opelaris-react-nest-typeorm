@@ -39,7 +39,7 @@ async function newPurchase(
   await expect(form.getByRole('combobox', { name: 'Cartão' })).toContainText('Cartão Roxo');
   await form.getByLabel('Valor total').fill(total);
   await form.getByRole('textbox', { name: 'Descrição' }).fill(description);
-  await choose(page, form, 'Categoria', 'Compras');
+  await choose(page, form, 'Categoria', 'Compras (geral)');
   await form.getByRole('spinbutton', { name: 'Parcelas' }).fill(installments);
   return form;
 }
