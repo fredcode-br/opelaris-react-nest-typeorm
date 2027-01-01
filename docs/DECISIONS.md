@@ -219,7 +219,7 @@ Desvio do plano §9.3: não há `reverses_item_id`. O crédito aponta para a com
 
 ## ADR-048 — Pagamento de fatura
 
-- Só a fatura atual e as anteriores podem ser pagas: pagar uma futura responde 409.
+- Qualquer fatura com valor em aberto pode ser paga, inclusive as futuras (ADR-073; até 01/01/2027, pagar uma futura respondia 409).
 - Valor acima do restante é bloqueado (Q-8). Valem as regras de data da Q-14 e a conta precisa estar ativa.
 - O pagamento gera uma entrada `invoice_payment` no ledger. Ela reduz o saldo, não é despesa (RF079) e aparece no extrato como "Pagamento da fatura {cartão}".
 - O estorno do pagamento cria a entrada compensatória (ADR-031).
@@ -228,7 +228,7 @@ Desvio do plano §9.3: a ligação fica em `account_entries.invoice_payment_id` 
 
 ## ADR-049 — Antecipação registra o que o banco fez (RF092, L-5)
 
-"Antecipar N parcelas" move as últimas N parcelas futuras para a fatura atual e as marca como antecipadas. O desconto informado vira crédito vinculado à compra na mesma fatura.
+"Antecipar N parcelas" move as últimas N parcelas futuras para a fatura atual e as marca como antecipadas. Parcela em fatura futura que já tem pagamento não entra na conta (ADR-073). O desconto informado vira crédito vinculado à compra na mesma fatura.
 
 ## ADR-050 — Edição de compra (Q-17), parcelas pagas fora (Q-18) e categorias
 
@@ -459,3 +459,11 @@ Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU
 - **Cancelar (Q-38):** antes, o estorno continuava como crédito mesmo depois de as parcelas saírem. Agora, parcelas e créditos ainda não faturados saem juntos, e só a diferença do que já foi faturado vira crédito: a compra soma zero nas faturas.
 - **Estorno já faturado maior que as parcelas faturadas:** as próximas parcelas que ele cobriu ficam, para a diferença não sobrar como crédito.
 - **Cancelamentos antigos:** a migration remove o crédito que sobrou, só em faturas abertas e sem pagamento, e registra no histórico da compra. Compras com parcelas pagas fora ficam como estão. O `down` não devolve esses créditos.
+
+## ADR-073 — Antecipação do pagamento da fatura (Q-39)
+
+- **Antecipar é pagar antes do fechamento:** usa o mesmo pagamento de fatura (ADR-048), sem tabela nem tipo novo. "Antecipado" é calculado: data do pagamento anterior ao fechamento.
+- **Qualquer fatura em aberto:** a atual e as futuras já lançadas, total ou parcial, com quantos pagamentos o usuário quiser. Acima do restante continua bloqueado (Q-8).
+- **Efeito:** sai do saldo da conta na data informada, libera o limite e não é despesa. Estornar devolve os dois.
+- **Compras depois da antecipação** entram normalmente na fatura e ficam como novo valor a pagar.
+- **Fatura futura com pagamento fica travada** (ADR-046): a compra parcelada que tem parcela nela só muda descrição, categoria, pessoa e observações, e essa parcela não pode ser antecipada para a fatura atual. Estornar o pagamento destrava.

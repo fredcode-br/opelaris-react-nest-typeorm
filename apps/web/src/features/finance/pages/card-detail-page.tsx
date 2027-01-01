@@ -203,12 +203,7 @@ function Invoices({ cardId, currentClosing }: { cardId: string; currentClosing: 
           <p className="text-sm font-medium" aria-live="polite">
             {when(invoice)} · {invoiceLabel(invoice.dueDate)}
           </p>
-          <InvoicePanel
-            key={invoice.closingDate}
-            summary={invoice}
-            payable={invoice.closingDate <= currentClosing}
-            onOpen={forms.open}
-          />
+          <InvoicePanel key={invoice.closingDate} summary={invoice} onOpen={forms.open} />
         </div>
       )}
     </section>

@@ -2,6 +2,7 @@ import {
   DEFAULT_TIMEZONE,
   type InstallmentStatus,
   type InvoiceSummary,
+  type PurchaseInstallment,
   todayInTimezone,
   type Transaction,
   type TransferStatus,
@@ -40,6 +41,14 @@ export function monthRange(year: number, month: number): { from: string; to: str
   const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
   return { from: `${year}-${pad(month)}-01`, to: `${year}-${pad(month)}-${pad(last)}` };
 }
+
+/** Fecha no início do dia do fechamento; antes disso, pagar é antecipar (Q-39). */
+export const isInvoiceClosed = (invoice: Pick<InvoiceSummary, 'closingDate'>) =>
+  invoice.closingDate <= todayIso();
+
+/** Parcela futura que ainda pode ir para a fatura atual (RF092): a fatura dela não tem pagamento. */
+export const canAnticipate = (item: Pick<PurchaseInstallment, 'status' | 'adjustable'>) =>
+  item.status === 'future' && item.adjustable;
 
 /** Situação da fatura (RF075); "Vencida" é condição calculada (L-15). */
 export function invoiceStatus(invoice: Pick<InvoiceSummary, 'status' | 'overdue'>): DisplayStatus {

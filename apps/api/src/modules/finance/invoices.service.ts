@@ -140,19 +140,14 @@ export class InvoicesService {
   /**
    * RF078/RF079 (UC005): pagamento integral, parcial ou antecipado. Sai da conta (ledger) e
    * reduz a obrigação; não é despesa (RN004, RN005). Acima do restante é bloqueado (Q-8).
+   * Vale para qualquer fatura, inclusive as que ainda não abriram (Q-39).
    */
   async pay(ctx: AuthContext, id: string, data: InvoicePaymentCreateData): Promise<InvoiceDetail> {
     return this.dataSource.transaction(async (manager) => {
-      const invoice = await this.lockInvoice(manager, ctx.workspaceId, id);
+      await this.lockInvoice(manager, ctx.workspaceId, id);
       const account = await this.accounts.load(manager, ctx.workspaceId, data.accountId);
       assertActive(account, 'accountId');
       assertEffectiveDate(data.paidOn, account, 'paidOn');
-      const segments = await this.book.segments(manager, invoice.cardId);
-      if (invoice.closingDate > this.book.currentDates(segments).closingDate) {
-        throw FinanceErrors.invalidState(
-          'Esta fatura ainda não abriu. Pague a fatura atual ou uma já fechada.',
-        );
-      }
       const summary = await this.summary(manager, ctx.workspaceId, id);
       if (summary.remainingCents === 0) throw FinanceErrors.nothingToPay();
       if (data.amountCents > summary.remainingCents) {

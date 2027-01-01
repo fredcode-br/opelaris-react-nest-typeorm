@@ -10,7 +10,12 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/http';
 import { useCancelPurchase, usePurchase } from '../api/finance-api';
-import { formatDate, INSTALLMENT_STATUS_LABELS, invoiceLabel } from '../lib/finance-format';
+import {
+  canAnticipate,
+  formatDate,
+  INSTALLMENT_STATUS_LABELS,
+  invoiceLabel,
+} from '../lib/finance-format';
 import { ConfirmDialog } from './confirm-dialog';
 import { PurchaseAnticipateDialog, PurchaseRefundDialog } from './credit-dialogs';
 import type { FinanceSheet } from './finance-forms-context';
@@ -169,7 +174,7 @@ function Actions({
   onOpen: (sheet: FinanceSheet) => void;
 }) {
   const canceled = purchase.status === 'canceled';
-  const hasFuture = purchase.installments.some((item) => item.status === 'future');
+  const hasFuture = purchase.installments.some(canAnticipate);
   const refundable = purchase.totalCents - purchase.creditedCents > 0;
   return (
     <div className="space-y-2">
