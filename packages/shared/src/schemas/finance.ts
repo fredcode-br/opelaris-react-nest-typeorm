@@ -443,6 +443,21 @@ export const purchaseUpdateSchema = purchaseRefinements(
 /** Estorno parcial: crédito vinculado na próxima fatura aberta (RF091, RN025). */
 export const purchaseRefundSchema = z.object({ amountCents: positiveCentsSchema });
 
+/**
+ * Q-37: novo valor de cada parcela, da primeira à última. A soma continua igual ao total da
+ * compra (conferida na API).
+ */
+export const purchaseInstallmentsSchema = z.object({
+  amounts: z
+    .array(positiveCentsSchema)
+    .min(2)
+    .max(MAX_INSTALLMENTS)
+    .refine((items) => Number.isSafeInteger(items.reduce((sum, item) => sum + item, 0)), {
+      message: 'Valor muito alto.',
+    }),
+  version: versionSchema,
+});
+
 /** Antecipação feita na instituição (RF092, L-5). */
 export const purchaseAnticipateSchema = z.object({
   count: z
@@ -501,6 +516,14 @@ export const invoiceChargeCreateSchema = z.object({
   description: requiredText('a descrição', 120),
   amountCents: positiveCentsSchema,
   categoryId: uuidSchema,
+});
+
+/** Q-36: diferença para o valor cobrado pelo banco (ex.: −1 centavo). */
+export const invoiceAdjustmentCreateSchema = z.object({
+  amountCents: signedCentsSchema.refine((value) => value !== 0, {
+    message: 'O ajuste não pode ser zero.',
+  }),
+  description: optionalText(120),
 });
 
 // ---------- Extrato ----------
@@ -565,9 +588,12 @@ export type PurchaseCreateData = z.output<typeof purchaseCreateSchema>;
 export type PurchaseUpdateInput = z.input<typeof purchaseUpdateSchema>;
 export type PurchaseUpdateData = z.output<typeof purchaseUpdateSchema>;
 export type PurchaseRefundData = z.output<typeof purchaseRefundSchema>;
+export type PurchaseInstallmentsData = z.output<typeof purchaseInstallmentsSchema>;
 export type PurchaseAnticipateInput = z.input<typeof purchaseAnticipateSchema>;
 export type PurchaseAnticipateData = z.output<typeof purchaseAnticipateSchema>;
 export type PurchaseListQuery = z.output<typeof purchaseListQuerySchema>;
 export type CardScheduleQuery = z.output<typeof cardScheduleQuerySchema>;
 export type InvoicePaymentCreateData = z.output<typeof invoicePaymentCreateSchema>;
 export type InvoiceChargeCreateData = z.output<typeof invoiceChargeCreateSchema>;
+export type InvoiceAdjustmentCreateInput = z.input<typeof invoiceAdjustmentCreateSchema>;
+export type InvoiceAdjustmentCreateData = z.output<typeof invoiceAdjustmentCreateSchema>;

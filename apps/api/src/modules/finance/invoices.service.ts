@@ -3,6 +3,7 @@ import type {
   AccountRef,
   CategoryRef,
   HistoryEvent,
+  InvoiceAdjustmentCreateData,
   InvoiceChargeCreateData,
   InvoiceDetail,
   InvoiceItem as InvoiceItemDto,
@@ -15,7 +16,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import type { AuthContext } from '../../common/auth/auth-context.js';
 import { AccountsService } from './accounts.service.js';
 import { CategoriesService } from './categories.service.js';
-import { Invoice, InvoiceItem, InvoicePayment } from './entities.js';
+import { Category, Invoice, InvoiceItem, InvoicePayment } from './entities.js';
 import { assertActive, assertEffectiveDate } from './finance-dates.js';
 import { FinanceErrors } from './finance-errors.js';
 import { HistoryService } from './history.service.js';
@@ -236,19 +237,76 @@ export class InvoicesService {
     });
   }
 
-  async removeCharge(ctx: AuthContext, id: string, itemId: string): Promise<InvoiceDetail> {
+  /**
+   * Q-36: diferença entre o valor calculado e o cobrado pelo banco. Fica na categoria "Outros"
+   * e vale em qualquer fatura, sem deixá-la negativa nem abaixo do que já foi pago.
+   */
+  async addAdjustment(
+    ctx: AuthContext,
+    id: string,
+    data: InvoiceAdjustmentCreateData,
+  ): Promise<InvoiceDetail> {
+    return this.dataSource.transaction(async (manager) => {
+      const invoice = await this.lockInvoice(manager, ctx.workspaceId, id);
+      const { remainingCents } = await this.summary(manager, ctx.workspaceId, id);
+      if (data.amountCents < -remainingCents) throw FinanceErrors.adjustmentExceeds(remainingCents);
+      const category = await manager.findOneByOrFail(Category, {
+        workspaceId: ctx.workspaceId,
+        type: 'expense',
+        isSystem: true,
+      });
+      const description = data.description ?? 'Ajuste de valor';
+      await manager.save(
+        manager.create(InvoiceItem, {
+          workspaceId: ctx.workspaceId,
+          cardId: invoice.cardId,
+          invoiceId: id,
+          kind: 'adjustment',
+          purchaseId: null,
+          installmentNumber: null,
+          amountCents: data.amountCents,
+          categoryId: category.id,
+          description,
+          anticipatedAt: null,
+        }),
+      );
+      await this.historyLog.record(manager, ctx, 'invoice', id, 'invoice_adjusted', {
+        description,
+        amountCents: data.amountCents,
+      });
+      return this.get(ctx.workspaceId, id, manager);
+    });
+  }
+
+  removeCharge(ctx: AuthContext, id: string, itemId: string): Promise<InvoiceDetail> {
+    return this.removeItem(ctx, id, itemId, 'charge');
+  }
+
+  removeAdjustment(ctx: AuthContext, id: string, itemId: string): Promise<InvoiceDetail> {
+    return this.removeItem(ctx, id, itemId, 'adjustment');
+  }
+
+  private removeItem(
+    ctx: AuthContext,
+    id: string,
+    itemId: string,
+    kind: 'charge' | 'adjustment',
+  ): Promise<InvoiceDetail> {
     return this.dataSource.transaction(async (manager) => {
       await this.lockInvoice(manager, ctx.workspaceId, id);
       const item = await manager.findOne(InvoiceItem, {
-        where: { id: itemId, invoiceId: id, workspaceId: ctx.workspaceId, kind: 'charge' },
+        where: { id: itemId, invoiceId: id, workspaceId: ctx.workspaceId, kind },
       });
-      if (!item) throw FinanceErrors.notFoundMasculine('Encargo');
+      if (!item) {
+        throw FinanceErrors.notFoundMasculine(kind === 'charge' ? 'Encargo' : 'Ajuste');
+      }
       const summary = await this.summary(manager, ctx.workspaceId, id);
-      if (summary.paidCents > summary.totalCents - item.amountCents) {
+      if (item.amountCents > 0 && summary.paidCents > summary.totalCents - item.amountCents) {
         throw FinanceErrors.chargeAlreadyPaid();
       }
       await manager.delete(InvoiceItem, { id: itemId });
-      await this.historyLog.record(manager, ctx, 'invoice', id, 'charge_removed', {
+      const action = kind === 'charge' ? 'charge_removed' : 'invoice_adjustment_removed';
+      await this.historyLog.record(manager, ctx, 'invoice', id, action, {
         description: item.description,
         amountCents: item.amountCents,
       });

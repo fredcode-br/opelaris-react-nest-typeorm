@@ -12,6 +12,7 @@ import { CardReceivables1798416000000 } from './1798416000000-card-receivables.j
 import { AccountRecurrences1798502400000 } from './1798502400000-account-recurrences.js';
 import { RecurrenceHorizon1798506000000 } from './1798506000000-recurrence-horizon.js';
 import { TransactionInstallments1798592400000 } from './1798592400000-transaction-installments.js';
+import { InvoiceAdjustments1799020800000 } from './1799020800000-invoice-adjustments.js';
 
 /** Lista explícita e ordenada de migrations (compatível com ESM, sem globs). */
 export const migrations = [
@@ -28,4 +29,5 @@ export const migrations = [
   AccountRecurrences1798502400000,
   RecurrenceHorizon1798506000000,
   TransactionInstallments1798592400000,
+  InvoiceAdjustments1799020800000,
 ];

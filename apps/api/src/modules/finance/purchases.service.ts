@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   splitInstallments,
+  sumCents,
   type CardRef,
   type CategoryRef,
   type HistoryEvent,
@@ -11,6 +12,7 @@ import {
   type PurchaseAnticipateData,
   type PurchaseCreateData,
   type PurchaseDetail,
+  type PurchaseInstallmentsData,
   type PurchaseList,
   type PurchaseListQuery,
   type PurchaseRefundData,
@@ -196,7 +198,11 @@ export class PurchasesService {
         if (!card) throw FinanceErrors.notFoundMasculine('Cartão');
         await this.assertPurchase(manager, ctx.workspaceId, card, data);
         await manager.delete(InvoiceItem, { purchaseId: id, kind: 'installment' });
-        const amounts = splitInstallments(data.totalCents, data.installments);
+        // Mudar só data ou cartão mantém os valores ajustados à mão (Q-37).
+        const amounts =
+          'totalCents' in changes || 'installments' in changes
+            ? splitInstallments(data.totalCents, data.installments)
+            : detail.installments.map((item) => item.amountCents);
         await this.assertLimit(manager, card, amounts, data.paidOutsideCount, confirmOverLimit);
         Object.assign(purchase, fields);
         await manager.save(purchase);
@@ -230,6 +236,52 @@ export class PurchasesService {
     });
   }
 
+  /**
+   * Q-37: o banco pode pôr os centavos em outra parcela. O total não muda, e parcela em
+   * fatura fechada ou com pagamento fica como está.
+   */
+  async adjustInstallments(
+    ctx: AuthContext,
+    id: string,
+    data: PurchaseInstallmentsData,
+  ): Promise<PurchaseDetail> {
+    return this.dataSource.transaction(async (manager) => {
+      const { card, purchase } = await this.lockPurchase(manager, ctx.workspaceId, id);
+      assertVersion(purchase.version, data.version);
+      this.assertActive(purchase);
+      const { installments } = await this.get(ctx.workspaceId, id, manager);
+      const sum = sumCents(data.amounts);
+      if (data.amounts.length !== installments.length || sum !== purchase.totalCents) {
+        throw FinanceErrors.installmentsSumMismatch(purchase.totalCents, sum);
+      }
+      const changes = installments.flatMap((item, index) => {
+        const to = data.amounts[index] ?? item.amountCents;
+        return to === item.amountCents ? [] : [{ item, to }];
+      });
+      if (changes.length === 0) return this.get(ctx.workspaceId, id, manager);
+      const fixed = changes.find(({ item }) => !item.adjustable);
+      if (fixed) throw FinanceErrors.installmentLocked(fixed.item.number);
+
+      for (const { item, to } of changes) {
+        await manager.update(InvoiceItem, { id: item.id }, { amountCents: to });
+      }
+      // As parcelas ficam em outra tabela: a versão da compra sobe à mão (RN011).
+      await manager.query(
+        'UPDATE purchases SET version = version + 1, updated_at = now() WHERE id = $1',
+        [id],
+      );
+      await this.receivables.sync(manager, ctx, card.id);
+      await this.historyLog.record(manager, ctx, 'purchase', id, 'installments_adjusted', {
+        installments: changes.map(({ item, to }) => ({
+          number: item.number,
+          from: item.amountCents,
+          to,
+        })),
+      });
+      return this.get(ctx.workspaceId, id, manager);
+    });
+  }
+
   /** RF091 / RN025: estorno parcial vira crédito vinculado na próxima fatura aberta. */
   async refund(ctx: AuthContext, id: string, data: PurchaseRefundData): Promise<PurchaseDetail> {
     return this.dataSource.transaction(async (manager) => {
@@ -251,8 +303,9 @@ export class PurchasesService {
   }
 
   /**
-   * RF091 (total) / L-4 / RN013: parcelas ainda em faturas abertas ou futuras saem; as já
-   * faturadas viram crédito na próxima fatura aberta. Histórico mantido.
+   * RF091 (total) / L-4 / RN013: parcelas e créditos (estornos, descontos) ainda em faturas
+   * abertas ou futuras saem; o que já foi faturado vira crédito na próxima fatura aberta. No
+   * fim, a compra soma zero nas faturas (Q-38). Histórico mantido.
    */
   async cancel(ctx: AuthContext, id: string): Promise<PurchaseDetail> {
     return this.dataSource.transaction(async (manager) => {
@@ -267,14 +320,29 @@ export class PurchasesService {
       );
       // Parcelas em faturas ainda não fechadas nem pagas saem; as demais viram crédito.
       const inInvoices = detail.installments.filter((item) => item.invoiceId);
-      const removable = inInvoices.filter((item) => !lockedInvoices.has(item.invoiceId));
-      const billed = inInvoices
-        .filter((item) => lockedInvoices.has(item.invoiceId))
-        .reduce((sum, item) => sum + item.amountCents, 0);
-      const creditCents = Math.max(0, billed - detail.creditedCents);
-      if (removable.length > 0) {
-        await manager.delete(InvoiceItem, { id: In(removable.map((item) => item.id)) });
+      const isLocked = (item: { invoiceId: string | null }) => lockedInvoices.has(item.invoiceId);
+      const open = inInvoices.filter((item) => !isLocked(item));
+      // Créditos são negativos: o saldo é o que já foi faturado menos o que já foi devolvido.
+      const billedCents = sumCents(
+        [...inInvoices, ...detail.credits].filter(isLocked).map((item) => item.amountCents),
+      );
+      const creditCents = Math.max(0, billedCents);
+
+      // Estorno já faturado maior que as parcelas faturadas: as próximas parcelas que ele já
+      // cobriu ficam, senão a diferença sobraria como crédito.
+      let coveredCents = Math.max(0, -billedCents);
+      const removable: string[] = [];
+      for (const item of open) {
+        const keptCents = Math.min(item.amountCents, coveredCents);
+        coveredCents -= keptCents;
+        if (keptCents === 0) removable.push(item.id);
+        else if (keptCents < item.amountCents) {
+          await manager.update(InvoiceItem, { id: item.id }, { amountCents: keptCents });
+        }
       }
+      const openCredits = detail.credits.filter((item) => !isLocked(item));
+      const removedIds = [...removable, ...openCredits.map((item) => item.id)];
+      if (removedIds.length > 0) await manager.delete(InvoiceItem, { id: In(removedIds) });
       let dueDate: string | null = null;
       if (creditCents > 0) {
         const segments = await this.book.segments(manager, card.id);
@@ -291,6 +359,7 @@ export class PurchasesService {
         creditCents,
         dueDate,
         removedInstallments: removable.length,
+        removedCreditCents: -sumCents(openCredits.map((item) => item.amountCents)),
       });
       return this.get(ctx.workspaceId, id, manager);
     });
@@ -518,6 +587,7 @@ export class PurchasesService {
             dueDate: invoice?.dueDate ?? null,
             status: installmentStatus(invoice, currentClosing.get(row.card_id) ?? ''),
             anticipated: item.anticipated,
+            adjustable: row.status === 'active' && !invoice?.locked,
           };
         });
       const credits = own.flatMap((item) =>

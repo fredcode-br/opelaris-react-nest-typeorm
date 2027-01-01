@@ -260,7 +260,7 @@ export class Recurrence {
   @VersionColumn() version!: number;
 }
 
-export type InvoiceItemKind = 'installment' | 'charge' | 'credit';
+export type InvoiceItemKind = 'installment' | 'charge' | 'credit' | 'adjustment';
 
 @Entity({ name: 'invoice_items' })
 export class InvoiceItem {
@@ -273,7 +273,7 @@ export class InvoiceItem {
   @Column({ name: 'purchase_id', type: 'uuid', nullable: true }) purchaseId!: string | null;
   @Column({ name: 'installment_number', type: 'smallint', nullable: true })
   installmentNumber!: number | null;
-  /** Créditos são negativos. */
+  /** Créditos são negativos; ajustes (Q-36) podem ter os dois sinais. */
   @Column({ name: 'amount_cents', type: 'bigint', transformer: centsTransformer })
   amountCents!: number;
   @Column({ name: 'category_id', type: 'uuid' }) categoryId!: string;

@@ -145,7 +145,7 @@ test('compra: detalhe com parcelas, estorno parcial como crédito e histórico (
   await page.getByRole('button', { name: /^Bicicleta Parcela 1\/2/ }).click();
   const detail = page.getByRole('dialog', { name: 'Bicicleta' });
   await expect(detail.getByText('2 parcelas · 0 paga(s)')).toBeVisible();
-  await expect(detail.getByText('1/2')).toBeVisible();
+  await expect(detail.getByText('1/2', { exact: true })).toBeVisible();
   await expect(detail.getByText('Na fatura atual')).toBeVisible();
   await expect(detail.getByText('Futura')).toBeVisible();
 
@@ -157,4 +157,74 @@ test('compra: detalhe com parcelas, estorno parcial como crédito e histórico (
   await expect(detail.getByRole('heading', { name: 'Créditos' })).toBeVisible();
   await expect(detail.getByText('+R$ 50,00')).toBeVisible();
   await expect(detail.getByText(/Estorno de R\$\s50,00/)).toBeVisible();
+
+  // Cancelar leva junto o estorno ainda não faturado (Q-38).
+  await detail.getByRole('button', { name: 'Cancelar' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Cancelar compra?' })
+    .getByRole('button', { name: 'Cancelar compra' })
+    .click();
+  await expect(detail.getByText('Cancelado', { exact: true })).toBeVisible();
+  await expect(detail.getByRole('heading', { name: 'Créditos' })).toBeHidden();
+});
+
+test('centavos: ajusta o valor das parcelas e o da fatura (Q-36, Q-37)', async ({ page }) => {
+  await page.goto('/cartoes');
+  await page.getByRole('button', { name: 'Cadastrar primeiro cartão' }).click();
+  const cardForm = page.getByRole('dialog', { name: 'Novo cartão' });
+  await cardForm.getByRole('textbox', { name: 'Nome' }).fill('Cartão Roxo');
+  await cardForm.getByLabel('Limite').fill('500000');
+  await cardForm.getByRole('spinbutton', { name: 'Dia de fechamento' }).fill('5');
+  await cardForm.getByRole('spinbutton', { name: 'Dia de vencimento' }).fill('12');
+  await cardForm.getByRole('button', { name: 'Cadastrar cartão' }).click();
+  await expect(cardForm).toBeHidden();
+  const form = await newPurchase(page, {
+    total: '10000',
+    description: 'Livros',
+    installments: '3',
+  });
+  await form.getByRole('button', { name: 'Salvar' }).click();
+  await expect(form).toBeHidden();
+  await page.getByRole('link', { name: /Cartão Roxo/ }).click();
+
+  // Parcelas: a soma precisa bater com o total.
+  await page.getByRole('button', { name: /^Livros Parcela 1\/3/ }).click();
+  const detail = page.getByRole('dialog', { name: 'Livros' });
+  await detail.getByRole('button', { name: 'Ajustar valores' }).click();
+  const amounts = page.getByRole('dialog', { name: 'Ajustar valor das parcelas' });
+  await amounts.getByLabel('Parcela 1').fill('3333');
+  await expect(amounts.getByText('Falta distribuir')).toContainText('R$ 0,01');
+  await amounts.getByRole('button', { name: 'Salvar' }).click();
+  await expect(amounts.getByRole('alert')).toContainText('precisa ser igual ao total');
+  await amounts.getByRole('button', { name: 'Acertar na parcela 3' }).click();
+  await expect(amounts.getByLabel('Parcela 3')).toHaveValue(/33,34/);
+  const results = await new AxeBuilder({ page })
+    .include('[role="dialog"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations).toEqual([]);
+  await amounts.getByRole('button', { name: 'Salvar' }).click();
+  await expect(amounts).toBeHidden();
+  await expect(detail.getByText(/3ª: R\$\s33,33 → R\$\s33,34/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(detail).toBeHidden();
+
+  // Fatura: o valor do banco gera um ajuste de −1 centavo, que pode ser removido.
+  await page.getByRole('button', { name: 'Ajustar valor' }).click();
+  const adjust = page.getByRole('dialog', { name: 'Ajustar valor da fatura' });
+  await adjust.getByLabel('Valor cobrado pelo banco').fill('3332');
+  await expect(adjust.getByText('Ajuste a lançar:')).toContainText('-R$ 0,01');
+  await adjust.getByRole('button', { name: 'Ajustar' }).click();
+  await expect(adjust).toBeHidden();
+  const total = page.getByText('Total', { exact: true }).locator('..');
+  await expect(total).toContainText('R$ 33,32');
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'Ajuste · Outros' }).locator('[data-money]'),
+  ).toHaveText('-R$ 0,01');
+  await page.getByRole('button', { name: 'Remover ajuste Ajuste de valor' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Remover ajuste?' })
+    .getByRole('button', { name: 'Remover' })
+    .click();
+  await expect(total).toContainText('R$ 33,33');
 });

@@ -58,12 +58,12 @@ publicTest(
     await expect(sheet).toBeHidden();
 
     // Rosca por categoria e por subcategoria (RF053).
-    // Só na rosca: conforme o dia do mês, há um Supermercado também nas movimentações recentes.
+    // Restaurantes vem do cartão e existe desde o dia 1º (Supermercado só entra no dia 3).
     const byCategory = page.getByRole('list', { name: /: valores por categoria$/ });
     await expect(byCategory.getByRole('button').first()).toBeVisible();
-    await expect(byCategory.getByRole('button', { name: /^Supermercado/ })).toHaveCount(0);
+    await expect(byCategory.getByRole('button', { name: /^Restaurantes/ })).toHaveCount(0);
     await page.getByRole('radio', { name: 'Subcategorias' }).click();
-    await expect(byCategory.getByRole('button', { name: /^Supermercado/ })).toBeVisible();
+    await expect(byCategory.getByRole('button', { name: /^Restaurantes/ })).toBeVisible();
 
     // Filtro por conta muda o saldo (RF052).
     await openFilters(page, isMobile);

@@ -22,6 +22,7 @@ export const FACT_SOURCE_LABELS: Record<CategoryFactSource, string> = {
   installment: 'Parcela no cartão',
   charge: 'Lançamento na fatura',
   credit: 'Crédito na fatura',
+  adjustment: 'Ajuste na fatura',
 };
 
 /** Variação em relação ao período de comparação (texto já pronto para leitura). */

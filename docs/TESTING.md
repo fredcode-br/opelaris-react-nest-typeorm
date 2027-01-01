@@ -12,17 +12,17 @@ Estratégia aprovada: `ETAPA_1_PLANEJAMENTO.md` §17.
 
 Integração: usa `DATABASE_URL_TEST` (nome obrigatoriamente terminado em `_test`); o setup global aplica, reverte todas e reaplica as migrations antes da suíte.
 
-## Resultados da última execução (27/12/2026)
+## Resultados da última execução (01/01/2027)
 
 | Suíte                       | Resultado                                                                                        |
 | --------------------------- | ------------------------------------------------------------------------------------------------ |
 | shared (unitários)          | ✅ 81/81                                                                                         |
 | api (unitários)             | ✅ 29/29                                                                                         |
 | web (unitários/componentes) | ✅ 64/64                                                                                         |
-| Integração API + PostgreSQL | ✅ 171/171                                                                                       |
-| E2E (desktop + mobile)      | ✅ 142/142 + 4 ignorados por dispositivo (testes só de desktop ou só de celular), com a API real |
+| Integração API + PostgreSQL | ✅ 180/180                                                                                       |
+| E2E (desktop + mobile)      | ✅ 144/144 + 4 ignorados por dispositivo (testes só de desktop ou só de celular), com a API real |
 
-Na execução completa, 1 dos E2E (`credit.spec`, no celular) falhou por medir o contraste de um aviso em animação, falha que já existia; o teste passou a ignorar avisos, como os demais, e foi repetido com sucesso (3 vezes por dispositivo).
+Na execução completa, 2 dos E2E (`dashboard.spec`, a demonstração nos dois dispositivos) falharam por depender do dia do mês, falha que já existia na `main`: no dia 1º ainda não há compra de supermercado. O teste passou a usar uma categoria presente o mês todo e foi repetido com sucesso. Em `credit.spec`, "1/2" também casava com a data 01/01/2027; agora a busca é exata.
 
 Em 26/12/2026, execuções anteriores dos E2E com 3 a 6 navegadores tiveram falhas: por tempo esgotado (disputa de CPU, notebook na bateria e uma suspensão do Windows) e por um defeito real no link de e-mail, já corrigido. Causas e medidas: ADR-064 e P-12.
 
@@ -111,6 +111,7 @@ O `setup.ts` da web simula `matchMedia` (tema e breakpoints) e `ResizeObserver` 
 | CT003 — recorrência de outro usuário → 404                                                                           | `recurrences.integration` › CT003                                                                                           | ✅                                  |
 | RF094–RF103 e RN012 (contas, Q-33) — pendente à frente, sem duplicar, edição, pausa, encerramento, previsão, CT003   | `account-recurrences.integration`; `e2e/recurrences.spec.ts`                                                                | ✅                                  |
 | Q-35 — parcelas da atual à última, valor da parcela ou total exato, exclusão das próximas, CT003                     | `installments.test`; `installments.integration`; `e2e/installments.spec.ts`                                                 | ✅                                  |
+| Q-36 a Q-38 — ajuste da fatura, valor das parcelas, estorno no cancelamento e correção dos antigos                   | `credit.integration` › Q-36, Q-37, Q-38; `credit.spec` (E2E)                                                                | ✅                                  |
 | Q-30 / RF118 — guardar e resgatar não mudam saldo, extrato, receitas nem despesas                                    | `piggy-banks.integration`; `e2e/piggy-banks.spec.ts`                                                                        | ✅                                  |
 | Q-30 — só guarda o disponível, mesmo com depósitos simultâneos; encerrar devolve e preserva                          | `piggy-banks.integration`; `e2e/piggy-banks.spec.ts`                                                                        | ✅                                  |
 | CT003 — cofrinho de outro usuário → 404                                                                              | `piggy-banks.integration` › CT003                                                                                           | ✅                                  |

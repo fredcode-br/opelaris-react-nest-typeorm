@@ -1,5 +1,5 @@
 import type { PurchaseDetail } from '@opelaris/shared';
-import { Ban, CalendarClock, Copy, Pencil, Repeat, Undo2 } from 'lucide-react';
+import { Ban, CalendarClock, Copy, Pencil, Repeat, Scale, Undo2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 import { CategoryIcon } from '@/components/data/category-icon';
@@ -15,12 +15,13 @@ import { ConfirmDialog } from './confirm-dialog';
 import { PurchaseAnticipateDialog, PurchaseRefundDialog } from './credit-dialogs';
 import type { FinanceSheet } from './finance-forms-context';
 import { HistoryList } from './history-list';
+import { InstallmentAmountsDialog } from './installment-amounts-dialog';
 import { SideSheet } from './side-sheet';
 
 const errorMessage = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Não foi possível concluir. Tente novamente.';
 
-type Dialog = 'refund' | 'anticipate' | 'cancel' | null;
+type Dialog = 'refund' | 'anticipate' | 'cancel' | 'installments' | null;
 
 /** Compra no cartão: parcelas e situação (RF093), estorno, antecipação, cancelamento, histórico. */
 export function PurchaseDetailSheet({
@@ -50,7 +51,11 @@ export function PurchaseDetailSheet({
         <div className="space-y-6">
           <Summary purchase={purchase} />
           <Actions purchase={purchase} onDialog={setDialog} onOpen={onOpen} />
-          <Installments purchase={purchase} onOpen={onOpen} />
+          <Installments
+            purchase={purchase}
+            onOpen={onOpen}
+            onAdjust={() => setDialog('installments')}
+          />
           {purchase.credits.length > 0 && <Credits purchase={purchase} onOpen={onOpen} />}
           <HistoryList kind="purchases" entityId={purchase.id} />
         </div>
@@ -62,11 +67,14 @@ export function PurchaseDetailSheet({
       {purchase && dialog === 'anticipate' && (
         <PurchaseAnticipateDialog purchase={purchase} onClose={() => setDialog(null)} />
       )}
+      {purchase && dialog === 'installments' && (
+        <InstallmentAmountsDialog purchase={purchase} onClose={() => setDialog(null)} />
+      )}
       <ConfirmDialog
         open={dialog === 'cancel'}
         onOpenChange={(open) => !open && setDialog(null)}
         title="Cancelar compra?"
-        description="As parcelas ainda não faturadas saem das faturas. O que já foi faturado volta como crédito na próxima fatura não paga."
+        description="As parcelas e os estornos ainda não faturados saem das faturas. O que já foi faturado volta como crédito na próxima fatura não paga."
         confirmLabel="Cancelar compra"
         destructive
         pending={cancel.isPending}
@@ -233,15 +241,27 @@ function Actions({
 function Installments({
   purchase,
   onOpen,
+  onAdjust,
 }: {
   purchase: PurchaseDetail;
   onOpen: (sheet: FinanceSheet) => void;
+  onAdjust: () => void;
 }) {
+  // Com uma só parcela livre, o total fixo não deixa nada para mudar.
+  const canAdjust = purchase.installments.filter((item) => item.adjustable).length > 1;
   return (
     <section aria-labelledby="installments-title" className="space-y-2">
-      <h3 id="installments-title" className="text-sm font-semibold">
-        Parcelas
-      </h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 id="installments-title" className="text-sm font-semibold">
+          Parcelas
+        </h3>
+        {canAdjust && (
+          <Button variant="ghost" size="sm" onClick={onAdjust}>
+            <Scale aria-hidden />
+            Ajustar valores
+          </Button>
+        )}
+      </div>
       <ul className="divide-y rounded-xl border">
         {purchase.installments.map((item) => {
           const invoiceId = item.invoiceId;
