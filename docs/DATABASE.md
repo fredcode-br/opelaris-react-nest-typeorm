@@ -51,6 +51,7 @@ Migration `financial-core` (com `down` testado):
 - `seed_default_categories(workspace)` cria as categorias padrão que faltam, a partir de `default_categories()` (lista da Q-40); chamada no cadastro e, na migration, para ambientes existentes.
 - Migration `default-categories` (Q-40): converte as categorias padrão antigas nas equivalentes, no mesmo registro. O `down` mantém as categorias e só troca os ícones que a versão anterior não conhece — ADR-074.
 - Migration `vehicles-and-transport` (Q-41): junta "Transporte" e "Veículos" e soma os limites do mesmo mês. O `down` não separa de novo — ADR-075.
+- Migration `essential-and-optional-plans` (Q-42): acrescenta as duas categorias de planos, sem recriar as demais — ADR-076.
 - `audit_events.created_at` e `account_entries.created_at` usam `clock_timestamp()` (ordem real dentro de uma transação — ADR-039).
 
 ## Cartões, faturas e parcelas (Etapa 6)

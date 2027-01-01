@@ -15,6 +15,7 @@ import { TransactionInstallments1798592400000 } from './1798592400000-transactio
 import { InvoiceAdjustments1799020800000 } from './1799020800000-invoice-adjustments.js';
 import { DefaultCategories1799107200000 } from './1799107200000-default-categories.js';
 import { VehiclesAndTransport1799193600000 } from './1799193600000-vehicles-and-transport.js';
+import { EssentialAndOptionalPlans1799280000000 } from './1799280000000-essential-and-optional-plans.js';
 
 /** Lista explícita e ordenada de migrations (compatível com ESM, sem globs). */
 export const migrations = [
@@ -34,4 +35,5 @@ export const migrations = [
   InvoiceAdjustments1799020800000,
   DefaultCategories1799107200000,
   VehiclesAndTransport1799193600000,
+  EssentialAndOptionalPlans1799280000000,
 ];
