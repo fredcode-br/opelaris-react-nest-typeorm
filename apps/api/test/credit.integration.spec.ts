@@ -325,21 +325,55 @@ describe('Cartões, faturas e parcelas (integração com PostgreSQL)', () => {
       ]);
     });
 
-    it('lista faturas atual e futuras; futura não recebe pagamento', async () => {
-      const { api, createAccount, createCard, purchase } = await setup();
+    it('Q-39: antecipa o pagamento de faturas futuras, parcial e total', async () => {
+      const { api, createAccount, createCard, purchase, card, invoice, balance } = await setup();
       const account = await createAccount();
       const created = await createCard();
-      await purchase({ cardId: created.id, totalCents: 3000, installments: 3 }).expect(201);
+      const detail = (
+        await purchase({ cardId: created.id, totalCents: 3000, installments: 3 }).expect(201)
+      ).body as PurchaseDetail;
       const list = (await api.get(`/api/v1/cards/${created.id}/invoices`).expect(200))
         .body as InvoiceSummary[];
       expect(list).toHaveLength(3);
       expect(list.map((item) => item.status)).toEqual(['open', 'open', 'open']);
-      const future = list[2];
-      const response = await api
-        .post(`/api/v1/invoices/${future?.id}/payments`)
-        .send({ accountId: account.id, amountCents: 1000, paidOn: today() })
-        .expect(409);
-      expect(errorCode(response)).toBe('INVALID_STATE');
+      const last = list[2]?.id ?? '';
+      const pay = (amountCents: number) =>
+        api
+          .post(`/api/v1/invoices/${last}/payments`)
+          .send({ accountId: account.id, amountCents, paidOn: today() });
+
+      // Parcial: sai da conta e libera o limite; as outras faturas não mudam.
+      const partial = (await pay(400).expect(201)).body as InvoiceDetail;
+      expect(partial).toMatchObject({ paidCents: 400, remainingCents: 600, status: 'partial' });
+      expect(await balance(account.id)).toBe(499_600);
+      expect(await card(created.id)).toMatchObject({
+        usedCents: 2600,
+        currentInvoice: { remainingCents: 1000, paidCents: 0 },
+      });
+      expect(errorCode(await pay(601).expect(422))).toBe('AMOUNT_EXCEEDS_REMAINING');
+
+      // A parcela de uma fatura com pagamento não pode mais ir para a atual (RF092).
+      const tooMany = await api
+        .post(`/api/v1/purchases/${detail.id}/anticipate`)
+        .send({ count: 2 })
+        .expect(422);
+      expect(errorCode(tooMany)).toBe('ANTICIPATE_EXCEEDS');
+
+      // Total: paga o que falta.
+      const paid = (await pay(600).expect(201)).body as InvoiceDetail;
+      expect(paid).toMatchObject({ paidCents: 1000, remainingCents: 0, status: 'paid' });
+      expect(errorCode(await pay(1).expect(422))).toBe('NOTHING_TO_PAY');
+
+      // Compra nova que cai nela vira novo valor a pagar.
+      await purchase({ cardId: created.id, totalCents: 300, installments: 3 }).expect(201);
+      expect(await invoice(last)).toMatchObject({ remainingCents: 100, status: 'partial' });
+
+      // Estornar devolve o saldo e a obrigação (RF081).
+      for (const payment of paid.payments) {
+        await api.post(`/api/v1/invoices/${last}/payments/${payment.id}/reverse`).expect(200);
+      }
+      expect(await invoice(last)).toMatchObject({ remainingCents: 1100, status: 'open' });
+      expect(await balance(account.id)).toBe(500_000);
     });
 
     it('RF080: encargo manual entra no total e pode ser removido', async () => {

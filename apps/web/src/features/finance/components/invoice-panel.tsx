@@ -10,13 +10,12 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/http';
 import {
-  useCards,
   useInvoice,
   useRemoveInvoiceAdjustment,
   useRemoveInvoiceCharge,
   useReverseInvoicePayment,
 } from '../api/finance-api';
-import { formatDate, invoiceLabel, invoiceStatus } from '../lib/finance-format';
+import { formatDate, invoiceLabel, invoiceStatus, isInvoiceClosed } from '../lib/finance-format';
 import { ConfirmDialog } from './confirm-dialog';
 import { InvoiceAdjustDialog, InvoiceChargeDialog, InvoicePaymentDialog } from './credit-dialogs';
 import type { FinanceSheet } from './finance-forms-context';
@@ -68,12 +67,9 @@ function Total({ label, cents, strong }: { label: string; cents: number; strong?
  */
 export function InvoicePanel({
   summary,
-  payable,
   onOpen,
 }: {
   summary: InvoiceSummary;
-  /** Só a fatura atual e as anteriores podem ser pagas (faturas futuras, não). */
-  payable: boolean;
   onOpen: (sheet: FinanceSheet) => void;
 }) {
   const query = useInvoice(summary.id);
@@ -98,16 +94,14 @@ export function InvoicePanel({
       </div>
     );
   }
-  return <InvoiceContent invoice={query.data} payable={payable} onOpen={onOpen} />;
+  return <InvoiceContent invoice={query.data} onOpen={onOpen} />;
 }
 
 function InvoiceContent({
   invoice,
-  payable,
   onOpen,
 }: {
   invoice: InvoiceDetail;
-  payable: boolean;
   onOpen: (sheet: FinanceSheet) => void;
 }) {
   const invoiceId = invoice.id ?? '';
@@ -116,16 +110,15 @@ function InvoiceContent({
   const removeCharge = useRemoveInvoiceCharge();
   const removeAdjustment = useRemoveInvoiceAdjustment();
   const reverse = useReverseInvoicePayment();
-  const canPay = payable && invoice.remainingCents > 0;
 
   return (
     <div className="space-y-6">
       <InvoiceTotals invoice={invoice} />
       <div className="flex flex-wrap gap-2">
-        {canPay && (
+        {invoice.remainingCents > 0 && (
           <Button onClick={() => setDialog('pay')}>
             <HandCoins aria-hidden />
-            Pagar fatura
+            {isInvoiceClosed(invoice) ? 'Pagar fatura' : 'Antecipar pagamento'}
           </Button>
         )}
         <Button variant="outline" onClick={() => setDialog('charge')}>
@@ -182,6 +175,7 @@ function InvoiceContent({
                   />
                   <p className="text-xs text-muted-foreground">
                     {formatDate(payment.paidOn)} · {payment.account.name}
+                    {payment.paidOn < invoice.closingDate && ' · Antecipado'}
                     {payment.reversed && ' · Estornado'}
                   </p>
                 </div>
@@ -365,10 +359,7 @@ export function InvoiceDetailSheet({
   onOpen: (sheet: FinanceSheet) => void;
 }) {
   const query = useInvoice(id);
-  const cards = useCards();
   const invoice = query.data;
-  const currentClosing = cards.data?.items.find((card) => card.id === invoice?.cardId)
-    ?.currentInvoice.closingDate;
   return (
     <SideSheet
       title={invoice ? `Fatura ${invoiceLabel(invoice.dueDate)} · ${invoice.card.name}` : 'Fatura'}
@@ -382,11 +373,7 @@ export function InvoiceDetailSheet({
           <Skeleton className="h-40 w-full" />
         </div>
       ) : (
-        <InvoiceContent
-          invoice={invoice}
-          payable={Boolean(currentClosing) && invoice.closingDate <= (currentClosing ?? '')}
-          onOpen={onOpen}
-        />
+        <InvoiceContent invoice={invoice} onOpen={onOpen} />
       )}
     </SideSheet>
   );

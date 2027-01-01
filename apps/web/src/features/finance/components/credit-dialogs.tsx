@@ -36,6 +36,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { FormAlert } from '@/features/auth/components/auth-card';
 import { applyApiErrors } from '@/lib/form-errors';
 import {
@@ -47,7 +49,7 @@ import {
   usePayInvoice,
   useRefundPurchase,
 } from '../api/finance-api';
-import { formatDate, todayIso } from '../lib/finance-format';
+import { canAnticipate, formatDate, isInvoiceClosed, todayIso } from '../lib/finance-format';
 import { AccountSelect, CategorySelect } from './finance-selects';
 
 interface ShellProps<T extends FieldValues> {
@@ -106,7 +108,7 @@ function DialogShell<T extends FieldValues>({
   );
 }
 
-/** Pagamento integral, parcial ou antecipado da fatura (RF078, UC005). */
+/** Pagamento total ou parcial da fatura, antes ou depois do fechamento (RF078, UC005, Q-39). */
 export function InvoicePaymentDialog({
   invoice,
   onClose,
@@ -119,6 +121,8 @@ export function InvoicePaymentDialog({
   const defaultAccount = cards.data?.items.find(
     (card) => card.id === invoice.cardId,
   )?.defaultAccount;
+  const early = !isInvoiceClosed(invoice);
+  const [mode, setMode] = useState<'total' | 'partial'>('total');
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<InvoicePaymentCreateData>({
     resolver: zodResolver(invoicePaymentCreateSchema),
@@ -129,6 +133,16 @@ export function InvoicePaymentDialog({
     },
     resetOptions: { keepDirtyValues: true },
   });
+  const amountCents = useWatch({ control: form.control, name: 'amountCents' }) as number | null;
+  const leftCents = invoice.remainingCents - (amountCents ?? 0);
+  const changeMode = (next: typeof mode) => {
+    setMode(next);
+    form.clearErrors('amountCents');
+    form.setValue(
+      'amountCents',
+      next === 'total' ? invoice.remainingCents : (null as unknown as number),
+    );
+  };
   const { errors } = form.formState;
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
@@ -143,17 +157,19 @@ export function InvoicePaymentDialog({
   return (
     <DialogShell
       id="invoice-payment-form"
-      title="Pagar fatura"
+      title={early ? 'Antecipar pagamento da fatura' : 'Pagar fatura'}
       description={
         <>
           Restante: <MoneyValue cents={invoice.remainingCents} /> (vence em{' '}
           {formatDate(invoice.dueDate)}). O valor sai do saldo da conta e não vira despesa: as
           compras já foram contadas.
+          {early &&
+            ` Compras que entrarem até o fechamento, em ${formatDate(invoice.closingDate)}, ficam como novo valor a pagar.`}
         </>
       }
       form={form}
       formError={formError}
-      submitLabel="Pagar"
+      submitLabel={early ? 'Antecipar' : 'Pagar'}
       onSubmit={() => void onSubmit()}
       onClose={onClose}
     >
@@ -168,21 +184,61 @@ export function InvoicePaymentDialog({
           />
         )}
       </FormField>
-      <FormField label="Valor" error={errors.amountCents?.message} required>
-        {(control) => (
-          <Controller
-            control={form.control}
-            name="amountCents"
-            render={({ field }) => (
-              <MoneyInput
-                {...control}
-                value={field.value ?? null}
-                onValueChange={(cents) => field.onChange(cents)}
-              />
-            )}
-          />
+      <div className="grid gap-2">
+        <Label id="invoice-payment-mode">Quanto pagar</Label>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          className="w-full"
+          aria-labelledby="invoice-payment-mode"
+          value={mode}
+          onValueChange={(value) => value && changeMode(value as typeof mode)}
+        >
+          <ToggleGroupItem value="total" className="flex-1">
+            Total
+          </ToggleGroupItem>
+          <ToggleGroupItem value="partial" className="flex-1">
+            Parcial
+          </ToggleGroupItem>
+        </ToggleGroup>
+        {mode === 'total' && (
+          <p className="text-sm text-muted-foreground">
+            Será pago <MoneyValue cents={invoice.remainingCents} className="font-medium" />, tudo o
+            que falta nesta fatura.
+          </p>
         )}
-      </FormField>
+        {mode === 'total' && errors.amountCents && (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {errors.amountCents.message}
+          </p>
+        )}
+      </div>
+      {mode === 'partial' && (
+        <FormField
+          label="Valor"
+          error={errors.amountCents?.message}
+          description={
+            leftCents > 0 && leftCents < invoice.remainingCents
+              ? `Ainda faltará ${formatBRL(leftCents)} nesta fatura.`
+              : undefined
+          }
+          required
+        >
+          {(control) => (
+            <Controller
+              control={form.control}
+              name="amountCents"
+              render={({ field }) => (
+                <MoneyInput
+                  {...control}
+                  value={field.value ?? null}
+                  onValueChange={(cents) => field.onChange(cents)}
+                />
+              )}
+            />
+          )}
+        </FormField>
+      )}
       <FormField label="Data do pagamento" error={errors.paidOn?.message} required>
         {(control) => (
           <Input {...control} type="date" max={todayIso()} {...form.register('paidOn')} />
@@ -442,7 +498,7 @@ export function PurchaseAnticipateDialog({
   onClose: () => void;
 }) {
   const anticipate = useAnticipatePurchase();
-  const future = purchase.installments.filter((item) => item.status === 'future').length;
+  const future = purchase.installments.filter(canAnticipate).length;
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<PurchaseAnticipateInput, unknown, PurchaseAnticipateData>({
     resolver: zodResolver(purchaseAnticipateSchema),
@@ -463,7 +519,7 @@ export function PurchaseAnticipateDialog({
     <DialogShell
       id="purchase-anticipate-form"
       title="Antecipar parcelas"
-      description={`Registre a antecipação feita no banco: as últimas parcelas vão para a fatura atual. Há ${future} parcela(s) futura(s).`}
+      description={`Registre a antecipação feita no banco: as últimas parcelas vão para a fatura atual. Há ${future} parcela(s) futura(s) sem pagamento.`}
       form={form}
       formError={formError}
       submitLabel="Antecipar"

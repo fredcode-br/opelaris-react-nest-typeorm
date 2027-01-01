@@ -368,6 +368,7 @@ export class PurchasesService {
   /**
    * RF092 / L-5: antecipação feita na instituição. As últimas parcelas futuras vão para a
    * fatura aberta; o desconto, se houver, entra como crédito vinculado na mesma fatura.
+   * Parcela em fatura futura que já tem pagamento não sai de lá (Q-39).
    */
   async anticipate(
     ctx: AuthContext,
@@ -379,7 +380,7 @@ export class PurchasesService {
       this.assertActive(purchase);
       const detail = await this.get(ctx.workspaceId, id, manager);
       const future = detail.installments
-        .filter((item) => item.status === 'future')
+        .filter((item) => item.status === 'future' && item.adjustable)
         .sort((a, b) => b.number - a.number);
       if (data.count > future.length) throw FinanceErrors.anticipateExceeds(future.length);
       const chosen = future.slice(0, data.count);

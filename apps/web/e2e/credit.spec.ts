@@ -97,15 +97,41 @@ test('cartão: compra parcelada, limite, confirmação acima do limite e pagamen
     .analyze();
   expect(results.violations).toEqual([]);
 
-  // Pagamento integral da fatura atual com a conta padrão do cartão (CT011).
-  await page.getByRole('button', { name: 'Pagar fatura' }).click();
-  const pay = page.getByRole('dialog', { name: 'Pagar fatura' });
+  // Antecipação parcial e depois total da fatura atual, com a conta padrão do cartão (CT011, Q-39).
+  const payButton = page.getByRole('button', { name: 'Antecipar pagamento' });
+  const pay = page.getByRole('dialog', { name: 'Antecipar pagamento da fatura' });
+  await payButton.click();
   await expect(pay.getByRole('combobox', { name: 'Conta' })).toContainText('Conta Corrente');
-  await expect(pay.getByLabel('Valor')).toHaveValue(/R\$\s500,00/);
-  await pay.getByRole('button', { name: 'Pagar' }).click();
+  await expect(pay.getByText('Será pago')).toContainText('R$ 500,00');
+  await pay.getByRole('radio', { name: 'Parcial' }).click();
+  await pay.getByRole('button', { name: 'Antecipar' }).click();
+  await expect(pay.getByText('Informe um valor.')).toBeVisible();
+  await pay.getByLabel('Valor').fill('20000');
+  await expect(pay.getByText(/Ainda faltará R\$\s300,00/)).toBeVisible();
+  const dialogResults = await new AxeBuilder({ page })
+    .include('[role="dialog"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(dialogResults.violations).toEqual([]);
+  await pay.getByRole('button', { name: 'Antecipar' }).click();
+  await expect(pay).toBeHidden();
+  await expect(page.getByText('Parcialmente paga', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/· Antecipado/)).toBeVisible();
+  await payButton.click();
+  await expect(pay.getByText('Será pago')).toContainText('R$ 300,00');
+  await pay.getByRole('button', { name: 'Antecipar' }).click();
   await expect(pay).toBeHidden();
   await expect(page.getByText('Paga', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('Pagamento de R$ 500,00')).toBeVisible();
+  await expect(payButton).toBeHidden();
+
+  // Fatura que ainda não abriu também aceita antecipação.
+  await page.getByRole('button', { name: 'Próxima fatura' }).click();
+  await expect(page.getByText('Fatura futura', { exact: false }).first()).toBeVisible();
+  await payButton.click();
+  await expect(pay.getByText('Será pago')).toContainText('R$ 300,00');
+  await pay.getByRole('button', { name: 'Antecipar' }).click();
+  await expect(pay).toBeHidden();
+  await expect(page.getByText('Pagamento de R$ 300,00')).toBeVisible();
 
   // O pagamento reduz o saldo da conta sem gerar nova despesa (RF079).
   await page.goto('/contas');
@@ -115,7 +141,7 @@ test('cartão: compra parcelada, limite, confirmação acima do limite e pagamen
       .getByRole('listitem')
       .filter({ has: page.getByText('Conta Corrente', { exact: true }) })
       .locator('[data-money]'),
-  ).toHaveText('R$ 1.500,00');
+  ).toHaveText('R$ 1.200,00');
   await page.goto('/movimentacoes');
   await expect(page.getByText('Nenhum lançamento neste mês')).toBeVisible();
 });

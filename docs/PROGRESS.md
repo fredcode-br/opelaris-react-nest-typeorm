@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 01/01/2027 — ajuste de centavos na fatura e nas parcelas (Q-36 a Q-38).
+Última atualização: 01/01/2027 — antecipação do pagamento da fatura (Q-39).
 
 ## Concluído
 
@@ -172,6 +172,12 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 - **Fatura:** "Ajustar valor" pede o valor cobrado pelo banco e lança a diferença, que pode ser removida.
 - **Compra:** "Ajustar valores" nas parcelas, com a soma conferida na hora e um atalho que acerta a diferença na última.
 - **Regras (ADR-072).** Migration `invoice-adjustments` com `down` testado; ela também remove os estornos que sobraram de cancelamentos antigos em faturas abertas.
+
+### Antecipação do pagamento da fatura (Q-39)
+
+- **Pedido do PO (01/01/2027):** lançar a antecipação do pagamento da fatura, parcial ou total.
+- **Fatura:** antes do fechamento, o botão é "Antecipar pagamento", com a escolha "Total" ou "Parcial"; faturas futuras também aceitam. O pagamento aparece como "Antecipado" e pode ser estornado.
+- **Regras (ADR-073).** Sem migration.
 
 ## Em andamento
 
