@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 01/01/2027 — Transporte e Veículos numa só categoria (Q-41).
+Última atualização: 01/01/2027 — planos e assinaturas essenciais e opcionais (Q-42).
 
 ## Concluído
 
@@ -190,6 +190,11 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 
 - **Pedido do PO (01/01/2027):** juntar as duas categorias; a lista passa a 22 categorias de despesa com 155 subcategorias.
 - **Contas existentes:** a migration `vehicles-and-transport` (com `down` testado) junta também os lançamentos, limites e subcategorias repetidas — ADR-075.
+
+### Planos e assinaturas essenciais e opcionais (Q-42)
+
+- **Pedido do PO (01/01/2027):** duas categorias novas, com 9 e 10 subcategorias, para contas novas e existentes; a lista passa a 24 categorias de despesa com 174 subcategorias.
+- **Migration** `essential-and-optional-plans` com `down` testado — ADR-076.
 
 ## Em andamento
 

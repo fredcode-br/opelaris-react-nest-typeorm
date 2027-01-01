@@ -16,6 +16,7 @@ import { DataSource, type QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DefaultCategories1799107200000 } from '../src/database/migrations/1799107200000-default-categories.js';
 import { VehiclesAndTransport1799193600000 } from '../src/database/migrations/1799193600000-vehicles-and-transport.js';
+import { EssentialAndOptionalPlans1799280000000 } from '../src/database/migrations/1799280000000-essential-and-optional-plans.js';
 import { authed, count, errorCode, registerUser } from './support/auth-helpers.js';
 import { createTestApp } from './support/create-test-app.js';
 
@@ -233,10 +234,10 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
   });
 
   describe('lista padrão do PO (Q-40)', () => {
-    it('cadastro: 22 principais de despesa, 5 de receita e subcategorias também em "Outros"', async () => {
+    it('cadastro: 24 principais de despesa, 5 de receita e subcategorias também em "Outros"', async () => {
       const { api, categories, find } = await setup();
       const roots = (type: string) => categories.filter((item) => item.type === type);
-      expect(roots('expense')).toHaveLength(22);
+      expect(roots('expense')).toHaveLength(24);
       expect(roots('income').map((item) => item.name)).toEqual([
         'Freelancer',
         'Hora Extra',
@@ -251,7 +252,7 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
         'Imprevistos',
         'Não Classificado',
       ]);
-      expect(categories.reduce((total, root) => total + root.children.length, 0)).toBe(155);
+      expect(categories.reduce((total, root) => total + root.children.length, 0)).toBe(174);
       await api
         .post('/api/v1/categories')
         .send({
@@ -369,6 +370,49 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
     });
   });
 
+  it('Q-42: migration acrescenta só os planos essenciais e opcionais', async () => {
+    const { user } = await setup();
+    const runner = db.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      const migration = new EssentialAndOptionalPlans1799280000000();
+      await migration.down(runner);
+      const of = `workspace_id = (SELECT id FROM workspaces WHERE owner_user_id = $1)`;
+      const list = async () =>
+        (
+          (await runner.query(
+            `SELECT concat_ws(' › ', p.name, c.name) AS path
+               FROM categories c LEFT JOIN categories p ON p.id = c.parent_id
+              WHERE c.${of} ORDER BY 1`,
+            [user.user.id],
+          )) as { path: string }[]
+        ).map((item) => item.path);
+      const complete = await list();
+      // Conta anterior, em que o usuário já tinha excluído uma categoria da lista.
+      for (const level of ['IS NOT NULL', 'IS NULL']) {
+        await runner.query(
+          `DELETE FROM categories c WHERE c.${of} AND c.parent_id ${level}
+              AND (c.name LIKE 'Planos e Assinaturas %' OR c.name = 'Date' OR c.parent_id IN (
+                SELECT id FROM categories WHERE name LIKE 'Planos e Assinaturas %' OR name = 'Date'))`,
+          [user.user.id],
+        );
+      }
+      const before = await list();
+      await migration.up(runner);
+      await migration.up(runner);
+      const after = await list();
+      expect(after).toEqual(complete.filter((path) => !path.startsWith('Date')));
+      expect(after.length - before.length).toBe(21);
+      expect(after).toContain('Planos e Assinaturas Essenciais › Telefonia Móvel');
+      expect(after).toContain('Planos e Assinaturas Opcionais › Inteligência Artificial');
+      expect(after).toContain('Planos e Assinaturas › Streaming');
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
+
   it('Q-41: migration junta Transporte e Veículos com lançamentos, limites e subcategorias', async () => {
     const { user, api, createAccount, createTransaction } = await setup();
     const account = await createAccount('Conta', 100_000);
@@ -473,6 +517,8 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
       expect((await root('Veículos e Transporte')).children).toHaveLength(13);
     } finally {
       await run((runner) => migration.up(runner));
+      // A função de categorias padrão volta à versão mais recente para os outros testes.
+      await run((runner) => new EssentialAndOptionalPlans1799280000000().up(runner));
     }
   });
 

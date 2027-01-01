@@ -24,11 +24,11 @@ const MERGED: Root = {
 };
 
 /** A lista da Q-40 com "Transporte" e "Veículos" numa só. */
-const NEW_DEFAULTS = DEFAULTS.filter((root) => root.name !== 'Veículos').map((root) =>
+export const DEFAULTS_Q41 = DEFAULTS.filter((root) => root.name !== 'Veículos').map((root) =>
   root.name === 'Transporte' ? MERGED : root,
 );
 
-const defaultCategories = (roots: Root[]) => `
+export const defaultCategories = (roots: Root[]) => `
   CREATE OR REPLACE FUNCTION default_categories() RETURNS TABLE (
     ord integer, type text, parent_name text, name text, color text, icon text, is_system boolean
   ) LANGUAGE sql IMMUTABLE AS $$
@@ -47,7 +47,7 @@ export class VehiclesAndTransport1799193600000 implements MigrationInterface {
   name = 'VehiclesAndTransport1799193600000';
 
   async up(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(defaultCategories(NEW_DEFAULTS));
+    await queryRunner.query(defaultCategories(DEFAULTS_Q41));
 
     await queryRunner.query(`
       CREATE FUNCTION pg_temp.merge_category(source_id uuid, target_id uuid) RETURNS void

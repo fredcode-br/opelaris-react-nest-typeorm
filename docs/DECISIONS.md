@@ -490,3 +490,8 @@ Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU
 - **O `down` não separa de novo:** não há como saber de qual das duas veio cada lançamento.
 - **Sem mudança:** "Transporte" dentro de Necessidades Básicas, Trabalho, Date e Viagens.
 - **Campo de categoria:** sem espaço, corta o nome da principal antes do da subcategoria.
+
+## ADR-076 — Planos e assinaturas essenciais e opcionais (Q-42)
+
+- **Duas categorias a mais**, com "Outros" como subcategoria comum em cada uma (editável, ao contrário do "Outros" principal). "Planos e Assinaturas" continua na lista.
+- **Contas existentes:** a migration acrescenta só as duas; categorias que o usuário tenha excluído ou renomeado não voltam. Nenhum lançamento muda de categoria.
