@@ -19,7 +19,7 @@ Integração: usa `DATABASE_URL_TEST` (nome obrigatoriamente terminado em `_test
 | shared (unitários)          | ✅ 81/81                                                                                         |
 | api (unitários)             | ✅ 29/29                                                                                         |
 | web (unitários/componentes) | ✅ 67/67                                                                                         |
-| Integração API + PostgreSQL | ✅ 182/182                                                                                       |
+| Integração API + PostgreSQL | ✅ 183/183                                                                                       |
 | E2E (desktop + mobile)      | ✅ 144/144 + 4 ignorados por dispositivo (testes só de desktop ou só de celular), com a API real |
 
 Na execução completa, 2 dos E2E (`dashboard.spec`, a demonstração nos dois dispositivos) falharam por depender do dia do mês, falha que já existia na `main`: no dia 1º ainda não há compra de supermercado. O teste passou a usar uma categoria presente o mês todo e foi repetido com sucesso. Em `credit.spec`, "1/2" também casava com a data 01/01/2027; agora a busca é exata.
@@ -114,6 +114,7 @@ O `setup.ts` da web simula `matchMedia` (tema e breakpoints) e `ResizeObserver` 
 | Q-36 a Q-38 — ajuste da fatura, valor das parcelas, estorno no cancelamento e correção dos antigos                   | `credit.integration` › Q-36, Q-37, Q-38; `credit.spec` (E2E)                                                                | ✅                                  |
 | Q-39 — antecipação do pagamento da fatura, total e parcial, na atual e nas futuras                                   | `credit.integration` › Q-39; `credit.spec` (E2E)                                                                            | ✅                                  |
 | Q-40 — lista padrão nova e conversão das antigas                                                                     | `finance.integration` › lista padrão do PO; `category-select.test`; `feedback-cards.spec` (E2E)                             | ✅                                  |
+| Q-41 — Transporte e Veículos juntas, com lançamentos e limites                                                       | `finance.integration` › Q-41                                                                                                | ✅                                  |
 | Q-30 / RF118 — guardar e resgatar não mudam saldo, extrato, receitas nem despesas                                    | `piggy-banks.integration`; `e2e/piggy-banks.spec.ts`                                                                        | ✅                                  |
 | Q-30 — só guarda o disponível, mesmo com depósitos simultâneos; encerrar devolve e preserva                          | `piggy-banks.integration`; `e2e/piggy-banks.spec.ts`                                                                        | ✅                                  |
 | CT003 — cofrinho de outro usuário → 404                                                                              | `piggy-banks.integration` › CT003                                                                                           | ✅                                  |

@@ -167,7 +167,13 @@ export class DemoSeeder {
       const variable: [string, number, string, string, number][] = [
         ['Supermercado', vary(42_000, seed, 6_000), 'Alimentação › Supermercado', checking, 3],
         ['Padaria', vary(4_500, seed, 1_500), 'Alimentação › Padaria', wallet, 12],
-        ['Combustível', vary(23_000, seed, 3_000), 'Transporte › Combustível', checking, 14],
+        [
+          'Combustível',
+          vary(23_000, seed, 3_000),
+          'Veículos e Transporte › Combustível',
+          checking,
+          14,
+        ],
         ['Supermercado', vary(38_000, seed + 1, 6_000), 'Alimentação › Supermercado', checking, 17],
         ['Farmácia', vary(8_500, seed, 2_500), 'Saúde › Medicamentos', checking, 22],
       ];
@@ -295,7 +301,7 @@ export class DemoSeeder {
       );
     await budget('Alimentação', 120_000);
     await budget('Habitação', 300_000);
-    await budget('Transporte', 35_000);
+    await budget('Veículos e Transporte', 35_000);
     await budget('Lazer', 30_000);
     await budget('Salário', 680_000);
 
