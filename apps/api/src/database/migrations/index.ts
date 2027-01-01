@@ -14,6 +14,7 @@ import { RecurrenceHorizon1798506000000 } from './1798506000000-recurrence-horiz
 import { TransactionInstallments1798592400000 } from './1798592400000-transaction-installments.js';
 import { InvoiceAdjustments1799020800000 } from './1799020800000-invoice-adjustments.js';
 import { DefaultCategories1799107200000 } from './1799107200000-default-categories.js';
+import { VehiclesAndTransport1799193600000 } from './1799193600000-vehicles-and-transport.js';
 
 /** Lista explícita e ordenada de migrations (compatível com ESM, sem globs). */
 export const migrations = [
@@ -32,4 +33,5 @@ export const migrations = [
   TransactionInstallments1798592400000,
   InvoiceAdjustments1799020800000,
   DefaultCategories1799107200000,
+  VehiclesAndTransport1799193600000,
 ];

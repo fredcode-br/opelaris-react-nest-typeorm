@@ -70,7 +70,7 @@ test('compra: duplicar deixa apagar e trocar o valor; categorias rolam e o filtr
   await page.getByRole('combobox', { name: 'Buscar categoria' }).fill('veiculos manutencao');
   await expect(page.getByRole('option')).toHaveCount(1);
   await page.getByRole('option', { name: 'Manutenção', exact: true }).click();
-  await expect(category).toContainText('Veículos › Manutenção');
+  await expect(category).toContainText('Veículos e Transporte › Manutenção');
   // O nome longo não alarga o campo por cima do vizinho.
   await expect.poll(async () => (await category.boundingBox())?.width).toBe(field.width);
   await form.getByRole('button', { name: 'Salvar' }).click();

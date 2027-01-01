@@ -109,8 +109,8 @@ export function CategorySelect({
   const groups = categoryOptions(categories.data ?? [], type, value);
   const selected = groups
     .flatMap(({ root, children }) => [
-      { item: root, label: root.name },
-      ...children.map((item) => ({ item, label: `${root.name} › ${item.name}` })),
+      { item: root, parent: null },
+      ...children.map((item) => ({ item, parent: root.name })),
     ])
     .find(({ item }) => item.id === value);
 
@@ -157,7 +157,18 @@ export function CategorySelect({
             {selected ? (
               <>
                 <CategoryIcon icon={selected.item.icon} color={selected.item.color} size="sm" />
-                <span className="truncate">{selected.label}</span>
+                {/* Sem espaço, corta primeiro a principal: a subcategoria é a parte que importa. */}
+                <span className="flex min-w-0">
+                  {selected.parent && <span className="truncate">{selected.parent}</span>}
+                  <span
+                    className={cn(
+                      'truncate',
+                      selected.parent && 'max-w-[75%] shrink-0 whitespace-pre',
+                    )}
+                  >
+                    {selected.parent ? ` › ${selected.item.name}` : selected.item.name}
+                  </span>
+                </span>
               </>
             ) : (
               <span className="truncate">

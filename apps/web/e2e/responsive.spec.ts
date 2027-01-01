@@ -72,7 +72,7 @@ test('planejamento mostra o nome da categoria inteiro no celular', async ({ page
   await startDemo(page);
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/planejamento');
-  const label = page.locator('main li').getByText('Transporte', { exact: true });
+  const label = page.locator('main li').getByText('Veículos e Transporte', { exact: true });
   await expect(label).toBeVisible();
   expect(await label.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
     0,

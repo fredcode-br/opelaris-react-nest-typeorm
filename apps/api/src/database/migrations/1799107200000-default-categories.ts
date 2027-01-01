@@ -1,7 +1,7 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 type Item = [name: string, icon?: string];
-interface Root {
+export interface Root {
   type: 'expense' | 'income';
   name: string;
   color: string;
@@ -12,7 +12,7 @@ interface Root {
 }
 
 /** Lista definida pelo PO (Q-40). Sem ícone próprio, a subcategoria usa o da principal. */
-const DEFAULTS: Root[] = [
+export const DEFAULTS: Root[] = [
   { type: 'income', name: 'Salário', color: 'emerald', icon: 'briefcase' },
   { type: 'income', name: 'Hora Extra', color: 'amber', icon: 'trending-up' },
   { type: 'income', name: 'Freelancer', color: 'teal', icon: 'laptop' },
@@ -508,22 +508,24 @@ const CONVERSIONS: Conversion[] = [
 const sql = (value: string | null) => (value === null ? 'NULL' : `'${value}'`);
 
 /** (ord, type, parent_name, name, color, icon, is_system) */
-const DEFAULT_ROWS = DEFAULTS.flatMap((root) => [
-  { ...root, parent: null as string | null, system: root.system ?? false },
-  ...(root.children ?? []).map(([name, icon]) => ({
-    type: root.type,
-    name,
-    color: root.color,
-    icon: icon ?? root.icon,
-    parent: root.name as string | null,
-    system: false,
-  })),
-])
-  .map(
-    (row, index) =>
-      `(${index}, ${sql(row.type)}, ${sql(row.parent)}::text, ${sql(row.name)}, ${sql(row.color)}, ${sql(row.icon)}, ${row.system})`,
-  )
-  .join(',\n');
+export const categoryRows = (roots: Root[]) =>
+  roots
+    .flatMap((root) => [
+      { ...root, parent: null as string | null, system: root.system ?? false },
+      ...(root.children ?? []).map(([name, icon]) => ({
+        type: root.type,
+        name,
+        color: root.color,
+        icon: icon ?? root.icon,
+        parent: root.name as string | null,
+        system: false,
+      })),
+    ])
+    .map(
+      (row, index) =>
+        `(${index}, ${sql(row.type)}, ${sql(row.parent)}::text, ${sql(row.name)}, ${sql(row.color)}, ${sql(row.icon)}, ${row.system})`,
+    )
+    .join(',\n');
 
 const CONVERSION_ROWS = CONVERSIONS.map(
   ({ type, parent, name, color, icon, to }) =>
@@ -558,7 +560,7 @@ export class DefaultCategories1799107200000 implements MigrationInterface {
         ord integer, type text, parent_name text, name text, color text, icon text, is_system boolean
       ) LANGUAGE sql IMMUTABLE AS $$
         SELECT * FROM (VALUES
-          ${DEFAULT_ROWS}
+          ${categoryRows(DEFAULTS)}
         ) AS t
       $$
     `);

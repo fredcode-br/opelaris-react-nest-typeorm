@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 01/01/2027 — nova lista de categorias e subcategorias (Q-40).
+Última atualização: 01/01/2027 — Transporte e Veículos numa só categoria (Q-41).
 
 ## Concluído
 
@@ -185,6 +185,11 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 - **Contas existentes:** as antigas viram as equivalentes, com os lançamentos (escolha do PO). Migration `default-categories` com `down` testado.
 - **Campo de categoria:** ganhou busca sem acentos, porque a lista ficou longa, e mostra a principal junto ("Veículos › Manutenção"), porque há nomes repetidos.
 - **Regras (ADR-074).**
+
+### Veículos e Transporte (Q-41)
+
+- **Pedido do PO (01/01/2027):** juntar as duas categorias; a lista passa a 22 categorias de despesa com 155 subcategorias.
+- **Contas existentes:** a migration `vehicles-and-transport` (com `down` testado) junta também os lançamentos, limites e subcategorias repetidas — ADR-075.
 
 ## Em andamento
 

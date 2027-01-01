@@ -481,3 +481,12 @@ Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU
 - **Campo com busca:** substitui a lista simples; ignora acentos e acha pela subcategoria ou pela principal.
 - **Dez ícones novos** para as categorias que não tinham um adequado.
 - **Padrões automáticos:** tarifa de transferência usa "Taxas Bancárias"; encargo de fatura sugere "Juros".
+
+## ADR-075 — "Veículos e Transporte" (Q-41)
+
+- **Uma categoria só**, com as 13 subcategorias das duas; Combustível, Pedágio e Estacionamento existiam em ambas e viram uma.
+- **Contas existentes:** "Transporte" muda de nome e recebe o que era de "Veículos": lançamentos, compras, faturas, recorrências e subcategorias, inclusive as criadas pelo usuário. "Veículos", já vazia, é removida. Tudo fica no histórico.
+- **Limites nas duas no mesmo mês são somados**, também nas subcategorias repetidas.
+- **O `down` não separa de novo:** não há como saber de qual das duas veio cada lançamento.
+- **Sem mudança:** "Transporte" dentro de Necessidades Básicas, Trabalho, Date e Viagens.
+- **Campo de categoria:** sem espaço, corta o nome da principal antes do da subcategoria.

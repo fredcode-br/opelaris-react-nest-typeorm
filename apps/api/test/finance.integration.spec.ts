@@ -12,9 +12,10 @@ import {
   type TransactionList,
   type Transfer,
 } from '@opelaris/shared';
-import { DataSource } from 'typeorm';
+import { DataSource, type QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DefaultCategories1799107200000 } from '../src/database/migrations/1799107200000-default-categories.js';
+import { VehiclesAndTransport1799193600000 } from '../src/database/migrations/1799193600000-vehicles-and-transport.js';
 import { authed, count, errorCode, registerUser } from './support/auth-helpers.js';
 import { createTestApp } from './support/create-test-app.js';
 
@@ -221,22 +222,21 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
 
     it('com subcategorias, a exclusão é bloqueada; arquivar a principal arquiva as filhas', async () => {
       const { api, find } = await setup();
-      const parent = find('expense', 'Transporte');
+      const parent = find('expense', 'Veículos e Transporte');
       await api.delete(`/api/v1/categories/${parent.id}`).expect(409);
       await api.post(`/api/v1/categories/${parent.id}/archive`).expect(200);
-      const child = (
-        await api.get(`/api/v1/categories/${find('expense', 'Combustível').id}`).expect(200)
-      ).body as Category;
+      const child = (await api.get(`/api/v1/categories/${parent.children[0]?.id}`).expect(200))
+        .body as Category;
       expect(child.archived).toBe(true);
       await api.post(`/api/v1/categories/${child.id}/unarchive`).expect(409);
     });
   });
 
   describe('lista padrão do PO (Q-40)', () => {
-    it('cadastro: 23 principais de despesa, 5 de receita e subcategorias também em "Outros"', async () => {
+    it('cadastro: 22 principais de despesa, 5 de receita e subcategorias também em "Outros"', async () => {
       const { api, categories, find } = await setup();
       const roots = (type: string) => categories.filter((item) => item.type === type);
-      expect(roots('expense')).toHaveLength(23);
+      expect(roots('expense')).toHaveLength(22);
       expect(roots('income').map((item) => item.name)).toEqual([
         'Freelancer',
         'Hora Extra',
@@ -251,7 +251,7 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
         'Imprevistos',
         'Não Classificado',
       ]);
-      expect(categories.reduce((total, root) => total + root.children.length, 0)).toBe(158);
+      expect(categories.reduce((total, root) => total + root.children.length, 0)).toBe(155);
       await api
         .post('/api/v1/categories')
         .send({
@@ -367,6 +367,113 @@ describe('Núcleo financeiro (integração com PostgreSQL)', () => {
         await runner.release();
       }
     });
+  });
+
+  it('Q-41: migration junta Transporte e Veículos com lançamentos, limites e subcategorias', async () => {
+    const { user, api, createAccount, createTransaction } = await setup();
+    const account = await createAccount('Conta', 100_000);
+    const [membership] = (await db.query('SELECT id FROM workspaces WHERE owner_user_id = $1', [
+      user.user.id,
+    ])) as { id: string }[];
+    const ws = membership?.id ?? '';
+    const migration = new VehiclesAndTransport1799193600000();
+    const run = async (work: (runner: QueryRunner) => Promise<unknown>) => {
+      const runner = db.createQueryRunner();
+      await runner.connect();
+      try {
+        await runner.startTransaction();
+        await work(runner);
+        await runner.commitTransaction();
+      } catch (error) {
+        await runner.rollbackTransaction();
+        throw error;
+      } finally {
+        await runner.release();
+      }
+    };
+    const tree = async () =>
+      ((await api.get('/api/v1/categories').expect(200)).body as Category[]).filter(
+        (item) => item.type === 'expense',
+      );
+    const root = async (name: string) => {
+      const found = (await tree()).find((item) => item.name === name);
+      if (!found) throw new Error(`${name} ausente`);
+      return found;
+    };
+    const child = (parent: Category, name: string) =>
+      parent.children.find((item) => item.name === name)?.id ?? '';
+
+    try {
+      // Estado da versão anterior: as duas categorias separadas.
+      await run(async (runner) => {
+        await migration.down(runner);
+        await runner.query(
+          'DELETE FROM categories WHERE workspace_id = $1 AND parent_id IS NOT NULL',
+          [ws],
+        );
+        await runner.query('DELETE FROM categories WHERE workspace_id = $1', [ws]);
+        await runner.query('SELECT seed_default_categories($1)', [ws]);
+      });
+      const transport = await root('Transporte');
+      const vehicles = await root('Veículos');
+      const spend = async (categoryId: string, amountCents: number) =>
+        (
+          await createTransaction({
+            amountCents,
+            categoryId,
+            accountId: account.id,
+            settledOn: today(),
+          }).expect(201)
+        ).body as TransactionDetail;
+      const fuelA = await spend(child(transport, 'Combustível'), 1000);
+      const fuelB = await spend(child(vehicles, 'Combustível'), 2000);
+      const direct = await spend(vehicles.id, 4000);
+      const wash = await spend(child(vehicles, 'Lavagem'), 8000);
+      const month = today().slice(0, 7);
+      for (const [categoryId, amountCents] of [
+        [transport.id, 30_000],
+        [vehicles.id, 50_000],
+        [child(vehicles, 'Combustível'), 20_000],
+      ] as const) {
+        await api.post('/api/v1/budgets').send({ categoryId, month, amountCents }).expect(201);
+      }
+
+      await run((runner) => migration.up(runner));
+
+      const names = (await tree()).map((item) => item.name);
+      expect(names).not.toContain('Transporte');
+      expect(names).not.toContain('Veículos');
+      const merged = await root('Veículos e Transporte');
+      expect(merged.id).toBe(transport.id);
+      expect(merged.children).toHaveLength(13);
+      expect(new Set(merged.children.map((item) => item.color))).toEqual(new Set(['sky']));
+      const categoryOf = async (item: TransactionDetail) =>
+        ((await api.get(`/api/v1/transactions/${item.id}`).expect(200)).body as TransactionDetail)
+          .category;
+      const fuel = child(merged, 'Combustível');
+      expect((await categoryOf(fuelA)).id).toBe(fuel);
+      expect((await categoryOf(fuelB)).id).toBe(fuel);
+      expect((await categoryOf(direct)).id).toBe(merged.id);
+      expect((await categoryOf(wash)).parentName).toBe('Veículos e Transporte');
+      const budgets = (await db.query(
+        'SELECT category_id, amount_cents::int AS cents FROM budgets WHERE workspace_id = $1 ORDER BY cents',
+        [ws],
+      )) as { category_id: string; cents: number }[];
+      expect(budgets).toEqual([
+        { category_id: fuel, cents: 20_000 },
+        { category_id: merged.id, cents: 80_000 },
+      ]);
+      const history = (await api.get(`/api/v1/categories/${fuel}/history`).expect(200))
+        .body as HistoryEvent[];
+      expect(history[0]?.summary).toBe('1 lançamento(s) reclassificado(s).');
+      expect(await ledgerBalance(account.id)).toBe(85_000);
+
+      // Aplicar de novo não muda nada.
+      await run((runner) => migration.up(runner));
+      expect((await root('Veículos e Transporte')).children).toHaveLength(13);
+    } finally {
+      await run((runner) => migration.up(runner));
+    }
   });
 
   describe('contas e ajustes (LR002, CT005)', () => {
