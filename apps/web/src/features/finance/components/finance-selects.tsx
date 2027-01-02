@@ -60,7 +60,7 @@ export function AccountSelect({
       onValueChange={(next) => onChange(next === NONE ? '' : next)}
       disabled={props.disabled}
     >
-      <SelectTrigger {...props} className="w-full">
+      <SelectTrigger {...props} className="w-full min-w-0">
         <SelectValue placeholder={accounts.isLoading ? 'Carregando…' : placeholder} />
       </SelectTrigger>
       <SelectContent>
@@ -286,7 +286,7 @@ export function CardSelect({
       onValueChange={(next) => onChange(next === NONE ? '' : next)}
       disabled={props.disabled}
     >
-      <SelectTrigger {...props} className="w-full">
+      <SelectTrigger {...props} className="w-full min-w-0">
         <SelectValue placeholder={cards.isLoading ? 'Carregando…' : placeholder} />
       </SelectTrigger>
       <SelectContent>
@@ -319,7 +319,7 @@ export function PersonSelect({
       onValueChange={(next) => onChange(next === NONE ? null : next)}
       disabled={props.disabled}
     >
-      <SelectTrigger {...props} className="w-full">
+      <SelectTrigger {...props} className="w-full min-w-0">
         <SelectValue placeholder={people.isError ? 'Não foi possível carregar' : 'Carregando…'} />
       </SelectTrigger>
       <SelectContent>

@@ -513,3 +513,12 @@ Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU
 - **Mesmo modal da tela Categorias**, aberto do fim da lista do campo de categoria. O tipo (despesa ou receita) é o do lançamento e não aparece; a descrição também não, e pode ser preenchida depois em Categorias.
 - **Subcategoria** é criada ao escolher a "Categoria superior", e recebe a cor dela como sugestão.
 - **Só onde se lança:** despesa, receita, compra no cartão, recorrência, tarifa de transferência e encargo de fatura. Filtros, limites e exclusão de categoria não oferecem o cadastro.
+
+## ADR-079 — Texto cortado aparece completo ao passar o mouse (Q-45)
+
+- **Um componente só, montado no app** (`TruncatedTextTooltip`): vale para todo texto com `truncate` ou `line-clamp-*` e para os campos de seleção, inclusive em telas futuras, sem mudar cada uma.
+- **Só quando está cortado:** texto que cabe não mostra nada. Aparece após 300 ms, como as outras dicas, e some ao sair, rolar, clicar ou digitar.
+- **Campo de categoria:** mostra "Principal › Subcategoria" inteiro, mesmo que só uma das partes esteja cortada.
+- **Por que não o `title` do navegador:** apareceria também em texto completo, demora mais e não segue o tema.
+- **Toque:** não há mouse parado no celular; lá o texto completo continua no detalhe do item.
+- **Campos de conta, cartão e pessoa:** nome longo é cortado em vez de alargar o formulário.
