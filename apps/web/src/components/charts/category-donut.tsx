@@ -88,6 +88,11 @@ export function CategoryDonut({
       <div className="@container">
         <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-6 @md:grid-cols-[180px_minmax(0,1fr)]">
           <div className="relative mx-auto size-[180px]" aria-hidden>
+            {/* Antes do gráfico no DOM: os detalhes da fatia precisam ficar por cima do total. */}
+            <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
+              <span className="text-xs text-muted-foreground">Total</span>
+              <MoneyValue cents={total} className="text-lg font-semibold" />
+            </div>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart accessibilityLayer={false}>
                 <Pie
@@ -126,10 +131,6 @@ export function CategoryDonut({
                 />
               </PieChart>
             </ResponsiveContainer>
-            <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-              <span className="text-xs text-muted-foreground">Total</span>
-              <MoneyValue cents={total} className="text-lg font-semibold" />
-            </div>
           </div>
 
           <ul className="space-y-1" aria-label={`${title}: valores por categoria`}>
