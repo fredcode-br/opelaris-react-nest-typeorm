@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 01/01/2027 — cadastro de categoria dentro do lançamento (Q-44).
+Última atualização: 01/01/2027 — texto cortado aparece completo com o mouse (Q-45).
 
 ## Concluído
 
@@ -207,6 +207,11 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 - **Pedido do PO (01/01/2027):** abrir um modal para cadastrar categoria e subcategoria ao lançar despesa, receita ou compra no cartão, quando a desejada não existe.
 - **Campo de categoria:** "Nova categoria ou subcategoria" no fim da lista. O que foi buscado vira o nome, e a categoria criada já fica escolhida.
 - Sem migration e sem mudança na API — ADR-078.
+
+### Texto completo ao passar o mouse (Q-45)
+
+- **Pedido do PO (01/01/2027):** texto cortado na tela (nome de categoria, conta, descrição) aparece completo ao parar o mouse. Vale para o app todo, com um componente só — ADR-079.
+- Campos de conta, cartão e pessoa com nome longo não alargam mais o formulário.
 
 ## Em andamento
 
