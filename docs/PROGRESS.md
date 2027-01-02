@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 01/01/2027 — texto cortado aparece completo com o mouse (Q-45).
+Última atualização: 01/01/2027 — detalhes do gráfico de categorias por cima do total.
 
 ## Concluído
 
@@ -212,6 +212,10 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 
 - **Pedido do PO (01/01/2027):** texto cortado na tela (nome de categoria, conta, descrição) aparece completo ao parar o mouse. Vale para o app todo, com um componente só — ADR-079.
 - Campos de conta, cartão e pessoa com nome longo não alargam mais o formulário.
+
+### Correção: detalhes do gráfico de categorias
+
+- Ao passar o mouse na rosca de gastos por categoria, os detalhes da fatia ficavam atrás do total no centro. Agora ficam por cima, no Início e em Gastos.
 
 ## Em andamento
 
