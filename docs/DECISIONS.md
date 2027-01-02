@@ -507,3 +507,9 @@ Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU
 - **Categoria criada pelo usuário com nome fora do mapa não muda.** Subcategoria criada dentro de uma principal que sai acompanha para a nova.
 - **O `down` só restaura a lista das contas novas:** não há como saber de onde veio cada lançamento.
 - **Padrões automáticos:** tarifa de transferência usa "Tarifas Bancárias"; encargo de fatura segue em "Juros".
+
+## ADR-078 — Cadastro de categoria dentro do lançamento (Q-44)
+
+- **Mesmo modal da tela Categorias**, aberto do fim da lista do campo de categoria. O tipo (despesa ou receita) é o do lançamento e não aparece; a descrição também não, e pode ser preenchida depois em Categorias.
+- **Subcategoria** é criada ao escolher a "Categoria superior", e recebe a cor dela como sugestão.
+- **Só onde se lança:** despesa, receita, compra no cartão, recorrência, tarifa de transferência e encargo de fatura. Filtros, limites e exclusão de categoria não oferecem o cadastro.

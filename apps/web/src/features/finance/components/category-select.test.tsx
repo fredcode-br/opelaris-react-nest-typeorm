@@ -73,3 +73,10 @@ it('avisa quando a busca não encontra nada', async () => {
   await user.type(screen.getByRole('combobox', { name: 'Buscar categoria' }), 'xyz');
   expect(screen.getByText('Nenhuma categoria encontrada.')).toBeVisible();
 });
+
+it('só oferece o cadastro de categoria nos lançamentos', async () => {
+  const user = userEvent.setup();
+  setup();
+  await user.click(screen.getByRole('combobox', { name: 'Categoria' }));
+  expect(screen.queryByRole('button', { name: 'Nova categoria ou subcategoria' })).toBeNull();
+});

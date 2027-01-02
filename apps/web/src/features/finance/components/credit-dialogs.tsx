@@ -333,6 +333,7 @@ export function InvoiceChargeDialog({
             render={({ field }) => (
               <CategorySelect
                 {...control}
+                creatable
                 type="expense"
                 value={field.value || null}
                 onChange={field.onChange}

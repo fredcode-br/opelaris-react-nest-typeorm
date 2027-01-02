@@ -249,6 +249,7 @@ export function PurchaseFormSheet({ draft, editing, onClose, onOpen }: Props) {
               render={({ field }) => (
                 <CategorySelect
                   {...control}
+                  creatable
                   type="expense"
                   value={field.value || null}
                   onChange={field.onChange}

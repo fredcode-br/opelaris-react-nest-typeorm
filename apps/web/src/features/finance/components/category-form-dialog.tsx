@@ -42,7 +42,9 @@ interface CategoryFormDialogProps {
   onOpenChange: (open: boolean) => void;
   category?: Category;
   /** Valores iniciais de uma nova categoria (tipo da aba ou categoria superior). */
-  defaults?: { type: CategoryType; parentId?: string | null };
+  defaults?: { type: CategoryType; parentId?: string | null; name?: string };
+  /** Aberto de um lançamento: o tipo é o dele, e a categoria criada volta por aqui. */
+  onCreated?: (category: Category) => void;
 }
 
 /** Personalização de categorias (RF022): nome, tipo, superior, cor, ícone e descrição. */
@@ -51,6 +53,7 @@ export function CategoryFormDialog({
   onOpenChange,
   category,
   defaults,
+  onCreated,
 }: CategoryFormDialogProps) {
   const categories = useCategories();
   const create = useCreateCategory();
@@ -68,7 +71,7 @@ export function CategoryFormDialog({
           description: category.description ?? '',
         }
       : {
-          name: '',
+          name: defaults?.name ?? '',
           type: defaults?.type ?? 'expense',
           parentId: defaults?.parentId ?? null,
           color: 'emerald',
@@ -103,8 +106,9 @@ export function CategoryFormDialog({
         await update.mutateAsync({ ...values, categoryId: category.id, version: category.version });
         toast.success('Categoria atualizada.');
       } else {
-        await create.mutateAsync(values);
-        toast.success('Categoria criada.');
+        const created = await create.mutateAsync(values);
+        toast.success(created.parentId ? 'Subcategoria criada.' : 'Categoria criada.');
+        onCreated?.(created);
       }
       close(false);
     } catch (error) {
@@ -116,16 +120,28 @@ export function CategoryFormDialog({
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{category ? 'Editar categoria' : 'Nova categoria'}</DialogTitle>
+          <DialogTitle>
+            {category
+              ? 'Editar categoria'
+              : onCreated
+                ? `Nova categoria de ${type === 'income' ? 'receita' : 'despesa'}`
+                : 'Nova categoria'}
+          </DialogTitle>
           <DialogDescription>
             {isSystem
               ? '“Outros” fica sempre disponível: só a cor, o ícone e a descrição podem mudar.'
-              : 'Use subcategorias para detalhar (ex.: Alimentação › Supermercado).'}
+              : onCreated
+                ? 'Ao criar, ela já fica escolhida no lançamento.'
+                : 'Use subcategorias para detalhar (ex.: Alimentação › Supermercado).'}
           </DialogDescription>
         </DialogHeader>
         <form
           id="category-form"
-          onSubmit={onSubmit}
+          onSubmit={(event) => {
+            // No React, o envio sobe até o formulário do lançamento que abriu este modal.
+            event.stopPropagation();
+            void onSubmit(event);
+          }}
           noValidate
           className="grid items-start gap-4 sm:grid-cols-2"
         >
@@ -137,46 +153,53 @@ export function CategoryFormDialog({
               <Input {...control} maxLength={60} readOnly={isSystem} {...form.register('name')} />
             )}
           </FormField>
-          <FormField
-            label="Tipo"
-            error={errors.type?.message}
-            required
-            description={
-              typeLocked && !isSystem
-                ? 'Bloqueado: a categoria já tem lançamentos ou subcategorias.'
-                : undefined
-            }
-          >
-            {(control) => (
-              <Controller
-                control={form.control}
-                name="type"
-                render={({ field }) => (
-                  <ToggleGroup
-                    type="single"
-                    variant="outline"
-                    value={field.value}
-                    disabled={typeLocked}
-                    aria-labelledby={control.id}
-                    onValueChange={(value) => {
-                      if (!value) return;
-                      field.onChange(value);
-                      form.setValue('parentId', null);
-                    }}
-                  >
-                    <ToggleGroupItem value="expense">Despesa</ToggleGroupItem>
-                    <ToggleGroupItem value="income">Receita</ToggleGroupItem>
-                  </ToggleGroup>
-                )}
-              />
-            )}
-          </FormField>
+          {!onCreated && (
+            <FormField
+              label="Tipo"
+              error={errors.type?.message}
+              required
+              description={
+                typeLocked && !isSystem
+                  ? 'Bloqueado: a categoria já tem lançamentos ou subcategorias.'
+                  : undefined
+              }
+            >
+              {(control) => (
+                <Controller
+                  control={form.control}
+                  name="type"
+                  render={({ field }) => (
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      value={field.value}
+                      disabled={typeLocked}
+                      aria-labelledby={control.id}
+                      onValueChange={(value) => {
+                        if (!value) return;
+                        field.onChange(value);
+                        form.setValue('parentId', null);
+                      }}
+                    >
+                      <ToggleGroupItem value="expense">Despesa</ToggleGroupItem>
+                      <ToggleGroupItem value="income">Receita</ToggleGroupItem>
+                    </ToggleGroup>
+                  )}
+                />
+              )}
+            </FormField>
+          )}
           <FormField
             label="Categoria superior"
             error={errors.parentId?.message}
             description={
-              hasChildren ? 'Categorias com subcategorias ficam no primeiro nível.' : undefined
+              hasChildren
+                ? 'Categorias com subcategorias ficam no primeiro nível.'
+                : onCreated
+                  ? 'Para criar uma subcategoria, escolha em qual categoria ela fica.'
+                  : undefined
             }
+            className={onCreated ? 'sm:col-span-2' : undefined}
           >
             {(control) => (
               <Controller
@@ -186,7 +209,12 @@ export function CategoryFormDialog({
                   <Select
                     value={field.value ?? NO_PARENT}
                     disabled={isSystem || hasChildren}
-                    onValueChange={(value) => field.onChange(value === NO_PARENT ? null : value)}
+                    onValueChange={(value) => {
+                      field.onChange(value === NO_PARENT ? null : value);
+                      // No lançamento, a subcategoria já vem com a cor da principal, como na lista padrão.
+                      const parent = parents.find((item) => item.id === value);
+                      if (onCreated && parent) form.setValue('color', parent.color);
+                    }}
                   >
                     <SelectTrigger {...control} className="w-full">
                       <SelectValue />
@@ -224,15 +252,17 @@ export function CategoryFormDialog({
               )}
             />
           </div>
-          <FormField
-            label="Descrição"
-            error={errors.description?.message}
-            className="sm:col-span-2"
-          >
-            {(control) => (
-              <Textarea {...control} rows={2} maxLength={255} {...form.register('description')} />
-            )}
-          </FormField>
+          {!onCreated && (
+            <FormField
+              label="Descrição"
+              error={errors.description?.message}
+              className="sm:col-span-2"
+            >
+              {(control) => (
+                <Textarea {...control} rows={2} maxLength={255} {...form.register('description')} />
+              )}
+            </FormField>
+          )}
         </form>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => close(false)}>
