@@ -1,7 +1,8 @@
 import type { Category, CategoryType } from '@opelaris/shared';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Plus } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { CategoryIcon } from '@/components/data/category-icon';
+import { Button } from '@/components/ui/button';
 import {
   Command,
   CommandEmpty,
@@ -22,6 +23,7 @@ import {
 import { cn } from '@/lib/cn';
 import { useAccounts, useCards, useCategories, usePeople } from '../api/finance-api';
 import { categoryOptions } from '../lib/category-options';
+import { CategoryFormDialog } from './category-form-dialog';
 
 interface BaseSelectProps {
   value: string | null;
@@ -98,12 +100,19 @@ export function CategorySelect({
   type,
   placeholder = 'Escolha a categoria',
   noneLabel,
+  creatable = false,
   disabled,
   ...props
-}: BaseSelectProps & { type: CategoryType; noneLabel?: string }) {
+}: BaseSelectProps & {
+  type: CategoryType;
+  noneLabel?: string;
+  /** Nos lançamentos: cadastra a categoria que falta sem sair do formulário (Q-44). */
+  creatable?: boolean;
+}) {
   const categories = useCategories();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [creating, setCreating] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const listId = useId();
   const groups = categoryOptions(categories.data ?? [], type, value);
@@ -137,100 +146,127 @@ export function CategorySelect({
   );
 
   return (
-    // `modal`: dentro de um painel, só assim a lista rola com a roda do mouse e o toque.
-    <Popover modal open={open} onOpenChange={change}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          role="combobox"
-          aria-expanded={open}
-          aria-haspopup="listbox"
-          aria-controls={open ? listId : undefined}
-          disabled={disabled}
-          data-size="default"
-          data-placeholder={selected || noneLabel ? undefined : ''}
-          // Nome longo é cortado em vez de alargar a coluna do formulário.
-          className={cn(selectTriggerClass, 'min-w-0')}
-          {...props}
-        >
-          <span className="flex min-w-0 items-center gap-2">
-            {selected ? (
-              <>
-                <CategoryIcon icon={selected.item.icon} color={selected.item.color} size="sm" />
-                {/* Sem espaço, corta primeiro a principal: a subcategoria é a parte que importa. */}
-                <span className="flex min-w-0">
-                  {selected.parent && <span className="truncate">{selected.parent}</span>}
-                  <span
-                    className={cn(
-                      'truncate',
-                      selected.parent && 'max-w-[75%] shrink-0 whitespace-pre',
-                    )}
-                  >
-                    {selected.parent ? ` › ${selected.item.name}` : selected.item.name}
+    <>
+      {/* `modal`: dentro de um painel, só assim a lista rola com a roda do mouse e o toque. */}
+      <Popover modal open={open} onOpenChange={change}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            role="combobox"
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            aria-controls={open ? listId : undefined}
+            disabled={disabled}
+            data-size="default"
+            data-placeholder={selected || noneLabel ? undefined : ''}
+            // Nome longo é cortado em vez de alargar a coluna do formulário.
+            className={cn(selectTriggerClass, 'min-w-0')}
+            {...props}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              {selected ? (
+                <>
+                  <CategoryIcon icon={selected.item.icon} color={selected.item.color} size="sm" />
+                  {/* Sem espaço, corta primeiro a principal: a subcategoria é a parte que importa. */}
+                  <span className="flex min-w-0">
+                    {selected.parent && <span className="truncate">{selected.parent}</span>}
+                    <span
+                      className={cn(
+                        'truncate',
+                        selected.parent && 'max-w-[75%] shrink-0 whitespace-pre',
+                      )}
+                    >
+                      {selected.parent ? ` › ${selected.item.name}` : selected.item.name}
+                    </span>
                   </span>
-                </span>
-              </>
-            ) : (
-              <span className="truncate">
-                {categories.isLoading ? 'Carregando…' : (noneLabel ?? placeholder)}
-              </span>
-            )}
-          </span>
-          <ChevronDown aria-hidden className="size-4 opacity-50" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        aria-label="Categorias"
-        className="w-(--radix-popover-trigger-width) min-w-64 p-0"
-      >
-        <Command
-          label="Buscar categoria"
-          filter={matches}
-          defaultValue={value ?? undefined}
-          className="max-h-[min(24rem,var(--radix-popover-content-available-height))]"
-        >
-          <CommandInput
-            placeholder="Buscar categoria"
-            value={search}
-            onValueChange={(next) => {
-              setSearch(next);
-              // O resultado começa no topo, mesmo que a lista estivesse rolada.
-              listRef.current?.scrollTo?.({ top: 0 });
-            }}
-            className="pointer-coarse:text-base"
-          />
-          <CommandList id={listId} ref={listRef} label="Categorias" className="max-h-none flex-1">
-            <CommandEmpty>Nenhuma categoria encontrada.</CommandEmpty>
-            {noneLabel && (
-              <CommandGroup>
-                <CommandItem
-                  value={NONE}
-                  keywords={[noneLabel]}
-                  onSelect={() => choose('')}
-                  className="pointer-coarse:py-2.5"
-                >
-                  <span className="flex-1">{noneLabel}</span>
-                  {!value && <Check aria-hidden />}
-                </CommandItem>
-              </CommandGroup>
-            )}
-            {groups.map(({ root, children, selectable }) =>
-              children.length === 0 ? (
-                <CommandGroup key={root.id}>{option(root, root.name, [root.name])}</CommandGroup>
+                </>
               ) : (
-                <CommandGroup key={root.id} heading={root.name}>
-                  {selectable && option(root, `${root.name} (geral)`, [root.name, 'geral'])}
-                  {children.map((child) =>
-                    option(child, child.name, [root.name, child.name], 'pl-6'),
-                  )}
+                <span className="truncate">
+                  {categories.isLoading ? 'Carregando…' : (noneLabel ?? placeholder)}
+                </span>
+              )}
+            </span>
+            <ChevronDown aria-hidden className="size-4 opacity-50" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          aria-label="Categorias"
+          className="flex max-h-[min(24rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) min-w-72 flex-col p-0"
+        >
+          <Command
+            label="Buscar categoria"
+            filter={matches}
+            defaultValue={value ?? undefined}
+            className="h-auto min-h-0 flex-1"
+          >
+            <CommandInput
+              placeholder="Buscar categoria"
+              value={search}
+              onValueChange={(next) => {
+                setSearch(next);
+                // O resultado começa no topo, mesmo que a lista estivesse rolada.
+                listRef.current?.scrollTo?.({ top: 0 });
+              }}
+              className="pointer-coarse:text-base"
+            />
+            <CommandList id={listId} ref={listRef} label="Categorias" className="max-h-none flex-1">
+              <CommandEmpty>Nenhuma categoria encontrada.</CommandEmpty>
+              {noneLabel && (
+                <CommandGroup>
+                  <CommandItem
+                    value={NONE}
+                    keywords={[noneLabel]}
+                    onSelect={() => choose('')}
+                    className="pointer-coarse:py-2.5"
+                  >
+                    <span className="flex-1">{noneLabel}</span>
+                    {!value && <Check aria-hidden />}
+                  </CommandItem>
                 </CommandGroup>
-              ),
-            )}
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+              )}
+              {groups.map(({ root, children, selectable }) =>
+                children.length === 0 ? (
+                  <CommandGroup key={root.id}>{option(root, root.name, [root.name])}</CommandGroup>
+                ) : (
+                  <CommandGroup key={root.id} heading={root.name}>
+                    {selectable && option(root, `${root.name} (geral)`, [root.name, 'geral'])}
+                    {children.map((child) =>
+                      option(child, child.name, [root.name, child.name], 'pl-6'),
+                    )}
+                  </CommandGroup>
+                ),
+              )}
+            </CommandList>
+          </Command>
+          {creatable && (
+            <div className="border-t p-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start pointer-coarse:h-11"
+                onClick={() => {
+                  setOpen(false);
+                  setCreating(true);
+                }}
+              >
+                <Plus aria-hidden />
+                Nova categoria ou subcategoria
+              </Button>
+            </div>
+          )}
+        </PopoverContent>
+      </Popover>
+      {creatable && (
+        <CategoryFormDialog
+          open={creating}
+          onOpenChange={setCreating}
+          defaults={{ type, name: search.trim() }}
+          onCreated={(created) => onChange(created.id)}
+        />
+      )}
+    </>
   );
 }
 

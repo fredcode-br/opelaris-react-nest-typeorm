@@ -235,6 +235,7 @@ export function TransferFormSheet({ draft, editing, onClose }: Props) {
                     render={({ field }) => (
                       <CategorySelect
                         {...control}
+                        creatable
                         type="expense"
                         value={field.value ?? null}
                         onChange={field.onChange}

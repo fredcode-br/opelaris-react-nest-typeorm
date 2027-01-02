@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 01/01/2027 — lista final de categorias (Q-43).
+Última atualização: 01/01/2027 — cadastro de categoria dentro do lançamento (Q-44).
 
 ## Concluído
 
@@ -201,6 +201,12 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 - **Pedido do PO (01/01/2027):** lista que substitui a anterior, com 22 categorias de despesa (149 subcategorias) e 11 de receita (29).
 - **Migration** `final-categories`: passa lançamentos, compras, recorrências, limites e metas das categorias que saem para as equivalentes, sem perder nenhum — ADR-077.
 - Tarifa de transferência e dados de demonstração usam os nomes novos.
+
+### Cadastro de categoria dentro do lançamento (Q-44)
+
+- **Pedido do PO (01/01/2027):** abrir um modal para cadastrar categoria e subcategoria ao lançar despesa, receita ou compra no cartão, quando a desejada não existe.
+- **Campo de categoria:** "Nova categoria ou subcategoria" no fim da lista. O que foi buscado vira o nome, e a categoria criada já fica escolhida.
+- Sem migration e sem mudança na API — ADR-078.
 
 ## Em andamento
 

@@ -367,6 +367,7 @@ export function RecurrenceFormSheet({ draft, editing, onClose, onOpen }: Props) 
               render={({ field }) => (
                 <CategorySelect
                   {...control}
+                  creatable
                   type={type}
                   value={field.value || null}
                   onChange={field.onChange}
