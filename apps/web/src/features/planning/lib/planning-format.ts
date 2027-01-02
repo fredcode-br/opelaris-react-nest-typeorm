@@ -70,6 +70,7 @@ export function categorySlices(items: SliceSource[], categoryOrder: string[]): C
       label: `Outras (${rest.length})`,
       valueCents: sumCents(rest.map((item) => item.valueCents)),
       colorSlot: 0,
+      grouped: rest.map((item) => ({ ...item, colorSlot: 0 })),
     });
   }
   return slices;

@@ -53,6 +53,7 @@ describe('planning-format', () => {
     expect(slices).toHaveLength(8);
     expect(slices.at(-1)).toMatchObject({ id: '__other__', label: 'Outras (3)', colorSlot: 0 });
     expect(slices.at(-1)?.valueCents).toBe(6_000);
+    expect(slices.at(-1)?.grouped?.map((slice) => slice.id)).toEqual(['c2', 'c1', 'c0']);
     // Mantidas c3..c9; a de menor posição no cadastro (c3) recebe a 1ª cor.
     expect(slices.find((slice) => slice.id === 'c3')?.colorSlot).toBe(1);
     expect(slices.find((slice) => slice.id === 'c9')?.colorSlot).toBe(7);

@@ -1,7 +1,9 @@
 import { type Cents, formatBRL, sumCents } from '@opelaris/shared';
-import type { ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { type ReactNode, useId, useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { MoneyValue } from '@/components/money/money-value';
+import { cn } from '@/lib/cn';
 import { ChartCard } from './chart-card';
 import { CATEGORICAL_SLOTS, chartSlotColor, formatPercent, percentOfTotal } from './chart-format';
 import { ChartTooltipContent } from './chart-tooltip';
@@ -12,6 +14,8 @@ export interface CategorySlice {
   valueCents: Cents;
   /** Slot categórico fixo da categoria (1–8). A cor segue a categoria, não a posição. */
   colorSlot: number;
+  /** Só em "Outras": as categorias reunidas nela, da maior para a menor. */
+  grouped?: CategorySlice[];
 }
 
 interface CategoryDonutProps {
@@ -37,9 +41,16 @@ function foldSlices(slices: CategorySlice[]): CategorySlice[] {
       label: `Outras (${rest.length})`,
       valueCents: sumCents(rest.map((s) => s.valueCents)),
       colorSlot: 0,
+      grouped: rest.map((slice) => ({ ...slice, colorSlot: 0 })),
     },
   ];
 }
+
+const ROW_CLASS = 'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm';
+const ROW_BUTTON_CLASS = cn(
+  ROW_CLASS,
+  'outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/70',
+);
 
 /** Rosca + lista de gastos por categoria (RF053), com valores e percentuais visíveis. */
 export function CategoryDonut({
@@ -49,6 +60,8 @@ export function CategoryDonut({
   onSelect,
   actions,
 }: CategoryDonutProps) {
+  const [otherOpen, setOtherOpen] = useState(false);
+  const otherListId = useId();
   const data = foldSlices(slices);
   const total = sumCents(data.map((slice) => slice.valueCents));
 
@@ -82,6 +95,41 @@ export function CategoryDonut({
       </tfoot>
     </table>
   );
+
+  const rowContent = (slice: CategorySlice) => (
+    <>
+      <span
+        aria-hidden
+        className="size-2.5 shrink-0 rounded-[3px]"
+        style={{ background: chartSlotColor(slice.colorSlot) }}
+      />
+      <span className="flex min-w-0 flex-1 items-center gap-1">
+        <span className="truncate">{slice.label}</span>
+        {slice.grouped && (
+          <ChevronDown
+            aria-hidden
+            className={cn(
+              'size-4 shrink-0 text-muted-foreground transition-transform',
+              otherOpen && 'rotate-180',
+            )}
+          />
+        )}
+      </span>
+      <span className="text-muted-foreground tabular-nums">
+        {formatPercent(percentOfTotal(slice.valueCents, total))}
+      </span>
+      <MoneyValue cents={slice.valueCents} className="min-w-22 text-right font-medium" />
+    </>
+  );
+
+  const renderRow = (slice: CategorySlice) =>
+    onSelect ? (
+      <button type="button" onClick={() => onSelect(slice)} className={ROW_BUTTON_CLASS}>
+        {rowContent(slice)}
+      </button>
+    ) : (
+      <div className={ROW_CLASS}>{rowContent(slice)}</div>
+    );
 
   return (
     <ChartCard title={title} description={description} table={table} actions={actions}>
@@ -134,40 +182,36 @@ export function CategoryDonut({
           </div>
 
           <ul className="space-y-1" aria-label={`${title}: valores por categoria`}>
-            {data.map((slice) => {
-              const content = (
-                <>
-                  <span
-                    aria-hidden
-                    className="size-2.5 shrink-0 rounded-[3px]"
-                    style={{ background: chartSlotColor(slice.colorSlot) }}
-                  />
-                  <span className="min-w-0 flex-1 truncate">{slice.label}</span>
-                  <span className="text-muted-foreground tabular-nums">
-                    {formatPercent(percentOfTotal(slice.valueCents, total))}
-                  </span>
-                  <MoneyValue
-                    cents={slice.valueCents}
-                    className="min-w-22 text-right font-medium"
-                  />
-                </>
-              );
-              return (
-                <li key={slice.id}>
-                  {onSelect && slice.id !== OTHER_ID ? (
+            {data.map((slice) => (
+              <li key={slice.id}>
+                {slice.grouped ? (
+                  <>
                     <button
                       type="button"
-                      onClick={() => onSelect(slice)}
-                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/70"
+                      onClick={() => setOtherOpen((open) => !open)}
+                      aria-expanded={otherOpen}
+                      aria-controls={otherOpen ? otherListId : undefined}
+                      className={ROW_BUTTON_CLASS}
                     >
-                      {content}
+                      {rowContent(slice)}
                     </button>
-                  ) : (
-                    <div className="flex items-center gap-2 px-2 py-1.5 text-sm">{content}</div>
-                  )}
-                </li>
-              );
-            })}
+                    {otherOpen && (
+                      <ul
+                        id={otherListId}
+                        aria-label={`${title}: categorias reunidas em Outras`}
+                        className="mt-1 ml-3 space-y-1 border-l pl-1"
+                      >
+                        {slice.grouped.map((item) => (
+                          <li key={item.id}>{renderRow(item)}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                ) : (
+                  renderRow(slice)
+                )}
+              </li>
+            ))}
           </ul>
         </div>
       </div>
