@@ -34,3 +34,83 @@ test('os detalhes da fatia ficam por cima do total no centro da rosca', async ({
   });
   expect(covered).toBe(false);
 });
+
+test('"Outras" abre as categorias reunidas, e cada uma mostra os seus gastos (Q-46)', async ({
+  page,
+  user,
+}) => {
+  const login = await page.request.post('/api/v1/auth/login', {
+    data: { email: user.email, password: user.password },
+  });
+  const { accessToken } = (await login.json()) as { accessToken: string };
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+
+  const account = await page.request.post('/api/v1/accounts', {
+    headers,
+    data: {
+      name: 'Conta Corrente',
+      type: 'checking',
+      initialBalanceCents: 500_000,
+      initialBalanceDate: today,
+      color: 'blue',
+      icon: 'landmark',
+    },
+  });
+  expect(account.status(), await account.text()).toBe(201);
+  const { id: accountId } = (await account.json()) as { id: string };
+  const list = await page.request.get('/api/v1/categories', { headers });
+  const categories = (
+    (await list.json()) as { id: string; name: string; type: string; parentId: string | null }[]
+  )
+    .filter((item) => item.type === 'expense' && !item.parentId)
+    .slice(0, 9);
+  expect(categories).toHaveLength(9);
+  // Da maior (R$ 90) para a menor (R$ 10): as duas últimas ficam em "Outras".
+  for (const [index, category] of categories.entries()) {
+    const created = await page.request.post('/api/v1/transactions', {
+      headers,
+      data: {
+        type: 'expense',
+        accountId,
+        categoryId: category.id,
+        description: `Gasto ${index + 1}`,
+        amountCents: (9 - index) * 1_000,
+        date: today,
+        dueDate: today,
+        settledOn: today,
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+  }
+  const names = categories.slice(-2).map((item) => item.name);
+
+  for (const [url, title] of [
+    ['/', 'Gastos por categoria'],
+    ['/gastos', 'Gastos realizados'],
+  ] as const) {
+    await page.goto(url);
+    const chart = page.getByRole('region', { name: title });
+    const other = chart.getByRole('button', { name: /^Outras \(2\)/ });
+    const grouped = chart.getByRole('list', { name: `${title}: categorias reunidas em Outras` });
+    await expect(other).toContainText(/R\$\s30,00/);
+    await expect(grouped).toHaveCount(0);
+    await other.click();
+    await expect(grouped.getByRole('button')).toHaveText([
+      new RegExp(`${names[0]}.*R\\$\\s20,00`),
+      new RegExp(`${names[1]}.*R\\$\\s10,00`),
+    ]);
+
+    await grouped.getByRole('button').last().click();
+    const entries = page.getByRole('dialog', { name: names[1] });
+    await expect(entries.getByText('Gasto 9')).toBeVisible();
+    await expect(entries.getByText('Gasto 8')).toHaveCount(0);
+
+    // Ao fechar, a lista continua aberta para ver a próxima.
+    await page.keyboard.press('Escape');
+    await expect(entries).toBeHidden();
+    await expect(grouped).toBeVisible();
+    await other.click();
+    await expect(grouped).toHaveCount(0);
+  }
+});

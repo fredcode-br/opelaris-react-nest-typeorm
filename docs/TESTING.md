@@ -20,7 +20,7 @@ Integração: usa `DATABASE_URL_TEST` (nome obrigatoriamente terminado em `_test
 | api (unitários)             | ✅ 29/29                                                                                         |
 | web (unitários/componentes) | ✅ 68/68                                                                                         |
 | Integração API + PostgreSQL | ✅ 185/185                                                                                       |
-| E2E (desktop + mobile)      | ✅ 150/150 + 6 ignorados por dispositivo (testes só de desktop ou só de celular), com a API real |
+| E2E (desktop + mobile)      | ✅ 152/152 + 6 ignorados por dispositivo (testes só de desktop ou só de celular), com a API real |
 
 Na execução completa, 2 dos E2E (`dashboard.spec`, a demonstração nos dois dispositivos) falharam por depender do dia do mês, falha que já existia na `main`: no dia 1º ainda não há compra de supermercado. O teste passou a usar uma categoria presente o mês todo e foi repetido com sucesso. Em `credit.spec`, "1/2" também casava com a data 01/01/2027; agora a busca é exata.
 
@@ -120,6 +120,7 @@ O `setup.ts` da web simula `matchMedia` (tema e breakpoints) e `ResizeObserver` 
 | Q-44 — categoria e subcategoria cadastradas dentro do lançamento                                                     | `category-select.test`; `e2e/quick-category.spec.ts`                                                                        | ✅                                  |
 | Q-45 — texto cortado aparece completo com o mouse; texto que cabe não mostra nada                                    | `truncated-text.spec` (E2E)                                                                                                 | ✅                                  |
 | RF053 — detalhes da fatia por cima do total no centro da rosca                                                       | `category-donut.spec` (E2E)                                                                                                 | ✅                                  |
+| Q-46 — "Outras" abre as categorias reunidas e os gastos de cada uma                                                  | `planning-format.test`; `category-donut.spec` (E2E)                                                                         | ✅                                  |
 | Q-30 / RF118 — guardar e resgatar não mudam saldo, extrato, receitas nem despesas                                    | `piggy-banks.integration`; `e2e/piggy-banks.spec.ts`                                                                        | ✅                                  |
 | Q-30 — só guarda o disponível, mesmo com depósitos simultâneos; encerrar devolve e preserva                          | `piggy-banks.integration`; `e2e/piggy-banks.spec.ts`                                                                        | ✅                                  |
 | CT003 — cofrinho de outro usuário → 404                                                                              | `piggy-banks.integration` › CT003                                                                                           | ✅                                  |

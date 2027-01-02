@@ -456,7 +456,7 @@ export default function DashboardPage() {
                 }
                 onSelect={(slice) => {
                   const name = categoryNames.get(slice.id);
-                  if (!name) return; // "Outras" reúne várias categorias.
+                  if (!name) return;
                   setDrill({
                     title: name,
                     description: `${monthLabel}: lançamentos da categoria e subcategorias.`,

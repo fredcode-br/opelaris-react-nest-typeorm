@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 01/01/2027 — detalhes do gráfico de categorias por cima do total.
+Última atualização: 01/01/2027 — "Outras" do gráfico abre as categorias reunidas (Q-46).
 
 ## Concluído
 
@@ -216,6 +216,10 @@ Planejamento (`ETAPA_1_PLANEJAMENTO.md`) aprovado pelo PO em 14/12/2026, com as 
 ### Correção: detalhes do gráfico de categorias
 
 - Ao passar o mouse na rosca de gastos por categoria, os detalhes da fatia ficavam atrás do total no centro. Agora ficam por cima, no Início e em Gastos.
+
+### Categorias reunidas em "Outras" (Q-46)
+
+- **Pedido do PO (01/01/2027):** clicar em "Outras" mostra quais são as categorias, e clicar em uma mostra os gastos dela. Vale para o Início (categorias e subcategorias) e para Gastos por categoria — ADR-080.
 
 ## Em andamento
 

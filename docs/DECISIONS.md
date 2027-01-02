@@ -522,3 +522,9 @@ Também: no máximo 3 navegadores na máquina local (com 4 a 6, a disputa de CPU
 - **Por que não o `title` do navegador:** apareceria também em texto completo, demora mais e não segue o tema.
 - **Toque:** não há mouse parado no celular; lá o texto completo continua no detalhe do item.
 - **Campos de conta, cartão e pessoa:** nome longo é cortado em vez de alargar o formulário.
+
+## ADR-080 — "Outras" do gráfico abre as categorias reunidas (Q-46)
+
+- **Abre na própria lista, sem outra janela:** ao clicar em "Outras", as categorias aparecem logo abaixo, da maior para a menor, com valor e percentual do total. Ao fechar os gastos de uma, a lista continua aberta para ver a próxima.
+- **Mesmos gastos das outras categorias:** clicar em uma usa o mesmo painel de lançamentos das 7 maiores.
+- **Cor:** as reunidas ficam em cinza, a cor da fatia "Outras" a que pertencem; o limite de 8 cores continua.
